@@ -9,5 +9,5 @@ export const metaTheme = () => {
   const themeColorMeta = document.querySelector("meta[name=theme-color]");
   const color = document.body.style.getPropertyValue("--surface-container");
 
-  themeColorMeta?.setAttribute('content', color);
+  themeColorMeta?.setAttribute("content", color);
 };

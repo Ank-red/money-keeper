@@ -51,11 +51,14 @@ bun run dev
 詳細な開発状況や実装予定の機能については、[CONTRIBUTING.md](README/CONTRIBUTING.md)の機能リストをご確認ください。
 
 ## 開発メンバー
+
 - [紅都由旅 (ANKRED)](https://akamachi.jp)
 - 【AI】Gemini / Antigravity
 
 ## ライセンス
+
 GPL
 
 ## 更新履歴
+
 [更新履歴](README/CHANGELOG.md)

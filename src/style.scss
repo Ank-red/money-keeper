@@ -1,23 +1,24 @@
 @font-face {
-  font-family: 'Kananashi23';
-  src: url('./assets/fonts/Kananashi23-Regular.woff2');
+  font-family: "Kananashi23";
+  src: url("./assets/fonts/Kananashi23-Regular.woff2");
   font-weight: 400;
 }
 
 @font-face {
-  font-family: 'Kananashi23';
-  src: url('./assets/fonts/Kananashi23-Medium.woff2');
+  font-family: "Kananashi23";
+  src: url("./assets/fonts/Kananashi23-Medium.woff2");
   font-weight: 500;
 }
 
 @font-face {
-  font-family: 'Kananashi23';
-  src: url('./assets/fonts/Kananashi23-Bold.woff2');
+  font-family: "Kananashi23";
+  src: url("./assets/fonts/Kananashi23-Bold.woff2");
   font-weight: 700;
 }
 
 * {
-  transition: color 0.2s ease,
+  transition:
+    color 0.2s ease,
     background 0.2s ease;
 }
 
