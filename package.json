@@ -30,7 +30,7 @@
     "preview": "bun run build && vite preview",
     "update": "bun update",
     "context": "ank-context",
-    "changelog": "git-cliff -o README/CHANGELOG.md",
+    "changelog": "ank-changelog",
     "release:patch": "ank-release patch",
     "release:minor": "ank-release minor",
     "release:major": "ank-release major",
@@ -38,16 +38,22 @@
     "release:r": "ank-release release"
   },
   "toolkitDev": {
+    "release": {
+      "changelogFile": "README/CHANGELOG.md"
+    },
     "context": {
       "outputFile": "context_money-keeper.md",
-      "extraIgnore": ["src/public/", "src/assets/"]
+      "extraIgnore": [
+        "src/public/",
+        "src/assets/"
+      ]
     },
     "releaseNotes": {
       "intro": "MoneyKeeper の最新リリースです。"
     }
   },
   "devDependencies": {
-    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.2",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.3",
     "@sveltejs/vite-plugin-svelte": "^5.1.1",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.4.5",

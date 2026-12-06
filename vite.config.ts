@@ -1,47 +1,50 @@
-import { defineConfig, loadEnv } from "vite";
 import { resolve } from "node:path";
-import { svelte } from "@sveltejs/vite-plugin-svelte"
+import { createAppDefines, extractAppMeta } from "@ankred/toolkit-dev/vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
-import packageJson from "./package.json";
+import packageJson from "./package.json" with { type: "json" };
 
 export default defineConfig(({ mode }) => {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) };
 
-  const rawRepoUrl =
-    typeof packageJson.repository === "string"
-      ? packageJson.repository
-      : (packageJson.repository?.url ?? "");
-  const normalizedRepoUrl =
-    rawRepoUrl.replace(/^git\+/, "").replace(/\.git$/, "") ||
-    "https://github.com/Ank-red/machirun-driver";
+  const baseMeta = extractAppMeta(packageJson, {
+    APP_TITLE: packageJson.appTitle || "MoneyKeeper",
+    APP_VERSION:
+      (packageJson.version || "0.0.0") + (mode === "development" ? "-DEV" : ""),
+  });
 
-  const appMeta: Record<string, string> = {
-    APP_TITLE: packageJson.appTitle || "Machirun Driver",
-    APP_VERSION: packageJson.version || "0.0.0",
-    APP_HOMEPAGE: packageJson.homepage || normalizedRepoUrl,
-    APP_DESCRIPTION: packageJson.description || "",
-    APP_AUTHOR_NAME: packageJson.author?.name || "ANKRED",
-    APP_AUTHOR_URL: packageJson.author?.url || "https://ank.red",
-    APP_REPOSITORY_URL: normalizedRepoUrl,
-    APP_LICENSE: packageJson.license || "GPL-3.0-only",
+  const legacyMeta: Record<string, string> = {
+    ...baseMeta,
+    APP_SHORT_TITLE: process.env.VITE_APP_SHORT_TITLE || baseMeta.APP_TITLE,
+    APP_URL: process.env.VITE_APP_URL || baseMeta.APP_HOMEPAGE,
+    APP_PROVIDER: process.env.VITE_APP_PROVIDER || baseMeta.APP_AUTHOR_NAME,
+    APP_PROVIDER_URL:
+      process.env.VITE_APP_PROVIDER_URL || baseMeta.APP_AUTHOR_URL,
+    APP_PROVIDER_TWITTER: process.env.VITE_APP_PROVIDER_TWITTER || "@_ankred",
   };
+
+  const standardDefines = createAppDefines({
+    packageJson,
+    includeChangelog: true,
+    overrides: {
+      APP_TITLE: baseMeta.APP_TITLE,
+      APP_VERSION: baseMeta.APP_VERSION,
+    },
+  });
+
+  const legacyDefines = Object.fromEntries(
+    Object.entries(legacyMeta).map(([key, val]) => [key, JSON.stringify(val)]),
+  );
 
   return {
     root: resolve(import.meta.dirname, "src"),
     publicDir: resolve(import.meta.dirname, "public"),
     define: {
-      __APP_TITLE__: JSON.stringify(appMeta.APP_TITLE),
-      __APP_VERSION__: JSON.stringify(appMeta.APP_VERSION),
-      __APP_HOMEPAGE__: JSON.stringify(appMeta.APP_HOMEPAGE),
-      __APP_DESCRIPTION__: JSON.stringify(appMeta.APP_DESCRIPTION),
-      __APP_AUTHOR_NAME__: JSON.stringify(appMeta.APP_AUTHOR_NAME),
-      __APP_AUTHOR_URL__: JSON.stringify(appMeta.APP_AUTHOR_URL),
-      __APP_REPOSITORY_URL__: JSON.stringify(appMeta.APP_REPOSITORY_URL),
-      __APP_LICENSE__: JSON.stringify(appMeta.APP_LICENSE),
+      ...standardDefines,
+      ...legacyDefines,
     },
-    base: process.env.GITHUB_PAGES
-      ? `/${define.APP_REPOSITORY_NAME}/`
-      : "/",
+    base: process.env.GITHUB_PAGES ? `/${baseMeta.APP_REPOSITORY_NAME}/` : "/",
     build: {
       outDir: "../dist",
       emptyOutDir: true,
@@ -59,8 +62,10 @@ export default defineConfig(({ mode }) => {
         transformIndexHtml: {
           order: "pre" as const,
           handler: (html: string): string =>
-            html.replace(/{(.*?)}/g, (match, p1) =>
-              define[p1] ?? match),
+            html.replace(
+              /\{(.*?)\}/g,
+              (match, p1: string) => legacyMeta[p1] ?? match,
+            ),
         },
       },
       svelte(),
@@ -68,10 +73,10 @@ export default defineConfig(({ mode }) => {
         injectRegister: "inline",
         registerType: "autoUpdate",
         manifest: {
-          name: define.APP_TITLE,
-          short_name: define.APP_SHORT_TITLE,
-          id: define.APP_REPOSITORY_NAME,
-          description: define.APP_DESCRIPTION,
+          name: baseMeta.APP_TITLE,
+          short_name: legacyMeta.APP_SHORT_TITLE,
+          id: baseMeta.APP_REPOSITORY_NAME,
+          description: baseMeta.APP_DESCRIPTION,
           orientation: "portrait",
           display: "standalone",
           start_url: "dashboard",
@@ -94,59 +99,57 @@ export default defineConfig(({ mode }) => {
               sizes: "512x512",
               purpose: "any",
               type: "image/png",
-            }
+            },
           ],
           screenshots: [
             {
-              "src": "pwa/screenshot_wide00.webp",
-              "sizes": "1280x720",
-              "type": "image/webp",
-              "form_factor": "wide",
+              src: "pwa/screenshot_wide00.webp",
+              sizes: "1280x720",
+              type: "image/webp",
+              form_factor: "wide",
             },
             {
-              "src": "pwa/screenshot_wide01.webp",
-              "sizes": "1280x720",
-              "type": "image/webp",
-              "form_factor": "wide",
+              src: "pwa/screenshot_wide01.webp",
+              sizes: "1280x720",
+              type: "image/webp",
+              form_factor: "wide",
             },
             {
-              "src": "pwa/screenshot_wide02.webp",
-              "sizes": "1280x720",
-              "type": "image/webp",
-              "form_factor": "wide",
+              src: "pwa/screenshot_wide02.webp",
+              sizes: "1280x720",
+              type: "image/webp",
+              form_factor: "wide",
             },
             {
-              "src": "pwa/screenshot_narrow00.webp",
-              "sizes": "1138x2554",
-              "type": "image/webp",
-              "form_factor": "narrow",
-              "platform": "android",
+              src: "pwa/screenshot_narrow00.webp",
+              sizes: "1138x2554",
+              type: "image/webp",
+              form_factor: "narrow",
+              platform: "android",
             },
             {
-              "src": "pwa/screenshot_narrow01.webp",
-              "sizes": "1138x2554",
-              "type": "image/webp",
-              "form_factor": "narrow",
-              "platform": "android",
+              src: "pwa/screenshot_narrow01.webp",
+              sizes: "1138x2554",
+              type: "image/webp",
+              form_factor: "narrow",
+              platform: "android",
             },
             {
-              "src": "pwa/screenshot_narrow02.webp",
-              "sizes": "1138x2554",
-              "type": "image/webp",
-              "form_factor": "narrow",
-              "platform": "android",
+              src: "pwa/screenshot_narrow02.webp",
+              sizes: "1138x2554",
+              type: "image/webp",
+              form_factor: "narrow",
+              platform: "android",
             },
             {
-              "src": "pwa/screenshot_narrow03.webp",
-              "sizes": "1138x2554",
-              "type": "image/webp",
-              "form_factor": "narrow",
-              "platform": "android",
+              src: "pwa/screenshot_narrow03.webp",
+              sizes: "1138x2554",
+              type: "image/webp",
+              form_factor: "narrow",
+              platform: "android",
             },
           ],
-          display_override: [
-            "window-controls-overlay",
-          ],
+          display_override: ["window-controls-overlay"],
         },
         devOptions: {
           enabled: false,
@@ -164,7 +167,7 @@ export default defineConfig(({ mode }) => {
                 cacheName: "google-fonts-cache",
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365, // <== 365 days
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
                   statuses: [0, 200],
@@ -178,20 +181,16 @@ export default defineConfig(({ mode }) => {
                 cacheName: "gstatic-fonts-cache",
                 expiration: {
                   maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365 // <== 365 days
+                  maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200]
+                  statuses: [0, 200],
                 },
-              }
+              },
             },
           ],
         },
       }),
     ],
-    define: Object.fromEntries(
-      Object.entries(define).map(([key, val]) => [key, JSON.stringify(val)])
-    ),
   };
 });
-

@@ -1,5 +1,4 @@
-import { writable } from 'svelte/store';
-import { v4 as uuidv4 } from 'uuid'; // ID生成のためにuuidをインポート
+import { writable } from "svelte/store";
 
 export interface Account {
   id: string;
@@ -8,10 +7,10 @@ export interface Account {
 
 // 初期口座データ（仮）
 const initialAccounts: Account[] = [
-  { id: uuidv4(), name: '現金' },
-  { id: uuidv4(), name: '銀行A' },
-  { id: uuidv4(), name: 'PayPay' },
-  { id: uuidv4(), name: 'クレジットカード' },
+  { id: crypto.randomUUID(), name: "現金" },
+  { id: crypto.randomUUID(), name: "銀行A" },
+  { id: crypto.randomUUID(), name: "PayPay" },
+  { id: crypto.randomUUID(), name: "クレジットカード" },
 ];
 
 // 口座情報を管理するwritableストア

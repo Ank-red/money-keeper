@@ -1,6 +1,5 @@
 <script lang="ts">
   import { accounts } from "../stores/accounts";
-  import { v4 as uuidv4 } from "uuid";
   let {
     addTransaction,
   }: { addTransaction: (transaction: Transaction) => void } = $props();
@@ -38,7 +37,7 @@
       amount >= 0 ? "income" : "expense";
 
     const newTransaction: Transaction = {
-      id: uuidv4(),
+      id: crypto.randomUUID(),
       date: date,
       amount: Math.abs(amount),
       description: description.trim(),
