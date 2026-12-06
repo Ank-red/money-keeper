@@ -1,31 +1,49 @@
 import { defineConfig, loadEnv } from "vite";
+import { resolve } from "node:path";
 import { svelte } from "@sveltejs/vite-plugin-svelte"
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json";
 
 export default defineConfig(({ mode }) => {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) };
-  const define = {
-    APP_TITLE: process.env.VITE_APP_TITLE ? process.env.VITE_APP_TITLE : "Unknown App Title",
-    APP_SHORT_TITLE: process.env.VITE_APP_SHORT_TITLE ? process.env.VITE_APP_SHORT_TITLE : "UnknownApp",
-    APP_URL: process.env.VITE_APP_URL ? process.env.VITE_APP_URL : "UnknownApp",
-    APP_PROVIDER: process.env.VITE_APP_PROVIDER ? process.env.VITE_APP_PROVIDER : "Unknown App Provider",
-    APP_PROVIDER_URL: process.env.VITE_APP_PROVIDER_URL ? process.env.VITE_APP_PROVIDER_URL : "",
-    APP_PROVIDER_TWITTER: process.env.VITE_APP_PROVIDER_TWITTER ? process.env.VITE_APP_PROVIDER_TWITTER : "",
-    APP_VERSION: packageJson.version ? packageJson.version + (mode === "development" ? "-DEV" : "") : "Unknown Version",
-    APP_DESCRIPTION: packageJson.description ? packageJson.description : "",
-    APP_REPOSITORY_URL: packageJson.repository.url ? packageJson.repository.url.replace(/^git\+|\.git$/g, "") : "",
-    APP_REPOSITORY_NAME: packageJson.repository.url ? packageJson.repository.url.replace(/^git\+|\.git$/g, "").replace(/^https:\/\/github.com\/.*\//, "") : "",
+
+  const rawRepoUrl =
+    typeof packageJson.repository === "string"
+      ? packageJson.repository
+      : (packageJson.repository?.url ?? "");
+  const normalizedRepoUrl =
+    rawRepoUrl.replace(/^git\+/, "").replace(/\.git$/, "") ||
+    "https://github.com/Ank-red/machirun-driver";
+
+  const appMeta: Record<string, string> = {
+    APP_TITLE: packageJson.appTitle || "Machirun Driver",
+    APP_VERSION: packageJson.version || "0.0.0",
+    APP_HOMEPAGE: packageJson.homepage || normalizedRepoUrl,
+    APP_DESCRIPTION: packageJson.description || "",
+    APP_AUTHOR_NAME: packageJson.author?.name || "ANKRED",
+    APP_AUTHOR_URL: packageJson.author?.url || "https://ank.red",
+    APP_REPOSITORY_URL: normalizedRepoUrl,
+    APP_LICENSE: packageJson.license || "GPL-3.0-only",
   };
+
   return {
-    root: "src",
+    root: resolve(import.meta.dirname, "src"),
+    publicDir: resolve(import.meta.dirname, "public"),
+    define: {
+      __APP_TITLE__: JSON.stringify(appMeta.APP_TITLE),
+      __APP_VERSION__: JSON.stringify(appMeta.APP_VERSION),
+      __APP_HOMEPAGE__: JSON.stringify(appMeta.APP_HOMEPAGE),
+      __APP_DESCRIPTION__: JSON.stringify(appMeta.APP_DESCRIPTION),
+      __APP_AUTHOR_NAME__: JSON.stringify(appMeta.APP_AUTHOR_NAME),
+      __APP_AUTHOR_URL__: JSON.stringify(appMeta.APP_AUTHOR_URL),
+      __APP_REPOSITORY_URL__: JSON.stringify(appMeta.APP_REPOSITORY_URL),
+      __APP_LICENSE__: JSON.stringify(appMeta.APP_LICENSE),
+    },
     base: process.env.GITHUB_PAGES
       ? `/${define.APP_REPOSITORY_NAME}/`
       : "/",
-    publicDir: "public",
     build: {
       outDir: "../dist",
-      minify: "terser",
       emptyOutDir: true,
       copyPublicDir: true,
     },
@@ -176,3 +194,4 @@ export default defineConfig(({ mode }) => {
     ),
   };
 });
+
