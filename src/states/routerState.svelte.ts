@@ -139,10 +139,24 @@ export const routerState = new RouterState();
 /**
  * `<a>` 要素をベースパス対応の SPA リンクへ変換する Svelte アクション
  */
-export function routeLink(node: HTMLAnchorElement): { destroy: () => void } {
-  const rawHref = node.getAttribute("href") ?? "";
-  const targetPath = normalizeRoutePath(rawHref);
-  node.setAttribute("href", routerState.resolveHref(targetPath));
+export function routeLink(
+  node: HTMLAnchorElement,
+  routePath?: string,
+): { update: (nextPath?: string) => void; destroy: () => void } {
+  const resolveTargetPath = (explicitPath?: string): string => {
+    if (typeof explicitPath === "string") {
+      return normalizeRoutePath(explicitPath);
+    }
+    const rawHref = node.getAttribute("href") ?? "";
+    const resolvedBase = normalizeBasePath(import.meta.env.BASE_URL ?? "/");
+    if (rawHref.startsWith(resolvedBase)) {
+      return stripBasePath(resolvedBase, rawHref);
+    }
+    return normalizeRoutePath(rawHref);
+  };
+
+  let currentTargetPath = resolveTargetPath(routePath);
+  node.setAttribute("href", routerState.resolveHref(currentTargetPath));
 
   const handleClick = (event: MouseEvent) => {
     if (
@@ -166,12 +180,16 @@ export function routeLink(node: HTMLAnchorElement): { destroy: () => void } {
     }
 
     event.preventDefault();
-    routerState.navigate(targetPath);
+    routerState.navigate(currentTargetPath);
   };
 
   node.addEventListener("click", handleClick);
 
   return {
+    update(nextPath?: string) {
+      currentTargetPath = resolveTargetPath(nextPath);
+      node.setAttribute("href", routerState.resolveHref(currentTargetPath));
+    },
     destroy() {
       node.removeEventListener("click", handleClick);
     },

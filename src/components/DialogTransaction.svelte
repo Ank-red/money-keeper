@@ -24,7 +24,9 @@
 
 <dialog id={TRANSACTION_DIALOG_ID} class="transaction-dialog">
   <header class="row no-margin dialog-header">
-    <h5 class="max no-margin">新しい取引を追加</h5>
+    <h5 class="max no-margin">
+      {transactionModal.isEditing ? "取引を編集" : "新しい取引を追加"}
+    </h5>
     <button
       type="button"
       class="circle transparent"
@@ -161,7 +163,45 @@
       </label>
     </div>
 
-    <nav class="right-align no-margin dialog-actions">
+    {#if transactionModal.isEditing && transactionModal.confirmingDelete}
+      <article class="error-container no-margin delete-confirm-bar">
+        <div class="row wrap no-margin">
+          <span class="max bold"
+            >この取引を削除しますか？（生ログは保持されます）</span
+          >
+          <button
+            type="button"
+            class="transparent link"
+            onclick={() => transactionModal.cancelDelete()}
+          >
+            やめる
+          </button>
+          <button
+            type="button"
+            class="error"
+            disabled={transactionModal.isSubmitting}
+            onclick={() => void transactionModal.confirmDelete()}
+          >
+            <i>delete</i>
+            <span>削除を確定</span>
+          </button>
+        </div>
+      </article>
+    {/if}
+
+    <nav class="row wrap no-margin dialog-actions">
+      {#if transactionModal.isEditing && !transactionModal.confirmingDelete}
+        <button
+          type="button"
+          class="transparent error-text"
+          disabled={transactionModal.isSubmitting}
+          onclick={() => transactionModal.requestDelete()}
+        >
+          <i>delete</i>
+          <span>削除</span>
+        </button>
+      {/if}
+      <div class="max"></div>
       <button
         type="button"
         class="transparent link"
@@ -174,8 +214,8 @@
         class="primary"
         disabled={transactionModal.isSubmitting}
       >
-        <i>add</i>
-        <span>取引を追加</span>
+        <i>{transactionModal.isEditing ? "save" : "add"}</i>
+        <span>{transactionModal.isEditing ? "変更を保存" : "取引を追加"}</span>
       </button>
     </nav>
   </form>
@@ -183,9 +223,9 @@
 
 <style lang="scss">
   .transaction-dialog {
-    inline-size: min(92vw, 30rem);
+    inline-size: min(92vw, 31rem);
     min-inline-size: 0;
-    max-block-size: min(86dvh, 44rem);
+    max-block-size: min(88dvh, 48rem);
     inset: 50% auto auto 50%;
     transform: translate(-50%, calc(-50% - 1.5rem));
     padding-block-end: calc(1.5rem + var(--bottom, 0px));
@@ -217,7 +257,12 @@
     font-size: 0.9rem;
   }
 
+  .delete-confirm-bar {
+    padding: 0.75rem;
+  }
+
   .dialog-actions {
     padding-block-start: 0.25rem;
+    gap: 0.5rem;
   }
 </style>

@@ -1,0 +1,599 @@
+<script lang="ts">
+  import { calculateMonthlySummary } from "../core/balance";
+  import type { Transaction, TransactionType } from "../core/types";
+  import { ledgerState } from "../states/ledgerState.svelte";
+  import { transactionModal } from "../states/transactionModal.svelte";
+
+  let showAllMonths = $state(false);
+  let searchQuery = $state("");
+  let filterType = $state<"all" | TransactionType>("all");
+  let filterAccountId = $state("");
+  let filterCategoryId = $state("");
+
+  let expandedTxIds = $state<Set<string>>(new Set());
+  let selectedTxIds = $state<Set<string>>(new Set());
+  let selectionMode = $state(false);
+  let statusMessage = $state<string | null>(null);
+  let isProcessing = $state(false);
+
+  const RECONCILIATION_BADGE: Record<string, string> = {
+    transfer_chain: "振替統合",
+    duplicate: "重複名寄せ",
+    manual: "手動統合",
+  };
+
+  const monthSummary = $derived(
+    calculateMonthlySummary(
+      ledgerState.transactions,
+      ledgerState.selectedYearMonth,
+    ),
+  );
+
+  const filteredTransactions = $derived.by<Transaction[]>(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return ledgerState.sortedTransactions.filter((tx) => {
+      if (
+        !showAllMonths &&
+        !tx.date.startsWith(`${ledgerState.selectedYearMonth}-`)
+      ) {
+        return false;
+      }
+      if (filterType !== "all" && tx.type !== filterType) {
+        return false;
+      }
+      if (
+        filterAccountId &&
+        tx.accountId !== filterAccountId &&
+        tx.toAccountId !== filterAccountId
+      ) {
+        return false;
+      }
+      if (filterCategoryId && tx.categoryId !== filterCategoryId) {
+        return false;
+      }
+      if (query) {
+        const rawEvents = ledgerState.getRawEventsForTransaction(tx);
+        const haystack = [
+          tx.payee,
+          tx.description,
+          ledgerState.getAccountName(tx.accountId),
+          tx.toAccountId ? ledgerState.getAccountName(tx.toAccountId) : "",
+          tx.categoryId ? ledgerState.getCategoryName(tx.categoryId) : "",
+          String(tx.amount),
+          ...rawEvents.map(
+            (ev) => `${ev.payee ?? ""} ${ev.description} ${ev.source}`,
+          ),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(query)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  });
+
+  const toggleExpandRawEvents = (txId: string) => {
+    const next = new Set(expandedTxIds);
+    if (next.has(txId)) {
+      next.delete(txId);
+    } else {
+      next.add(txId);
+    }
+    expandedTxIds = next;
+  };
+
+  const toggleSelection = (txId: string) => {
+    const next = new Set(selectedTxIds);
+    if (next.has(txId)) {
+      next.delete(txId);
+    } else {
+      next.add(txId);
+    }
+    selectedTxIds = next;
+  };
+
+  const toggleSelectionMode = () => {
+    selectionMode = !selectionMode;
+    if (!selectionMode) {
+      selectedTxIds = new Set();
+    }
+  };
+
+  const handleSplit = async (txId: string) => {
+    if (isProcessing) {
+      return;
+    }
+    isProcessing = true;
+    statusMessage = null;
+    try {
+      const splitted = await ledgerState.splitTransactionById(txId);
+      statusMessage = `統合を解除し、${splitted.length} 件の個別取引へ分割しました（元の生ログは保持されています）。`;
+    } catch (err) {
+      statusMessage =
+        err instanceof Error ? err.message : "分割処理に失敗しました。";
+    } finally {
+      isProcessing = false;
+    }
+  };
+
+  const handleMergeSelected = async (asTransfer: boolean) => {
+    if (isProcessing || selectedTxIds.size < 2) {
+      return;
+    }
+    isProcessing = true;
+    statusMessage = null;
+    try {
+      await ledgerState.mergeTransactionsByIds(
+        Array.from(selectedTxIds),
+        asTransfer,
+      );
+      statusMessage = asTransfer
+        ? `${selectedTxIds.size} 件の取引を口座間振替として統合しました。`
+        : `${selectedTxIds.size} 件の取引を 1 件へ統合しました。`;
+      selectedTxIds = new Set();
+      selectionMode = false;
+    } catch (err) {
+      statusMessage =
+        err instanceof Error ? err.message : "統合処理に失敗しました。";
+    } finally {
+      isProcessing = false;
+    }
+  };
+
+  const handleAutoReconcile = async () => {
+    if (isProcessing) {
+      return;
+    }
+    isProcessing = true;
+    statusMessage = null;
+    try {
+      const res = await ledgerState.reconcileExistingTransactions();
+      statusMessage = `自動名寄せ完了: 重複統合 ${res.duplicatesMergedCount} 件 / 振替チェーン統合 ${res.transferChainsMergedCount} 件`;
+    } catch (err) {
+      statusMessage =
+        err instanceof Error ? err.message : "自動名寄せに失敗しました。";
+    } finally {
+      isProcessing = false;
+    }
+  };
+
+  const formatAmount = (tx: Transaction): string => {
+    const prefix =
+      tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄ ";
+    return `${prefix}¥${tx.amount.toLocaleString()}`;
+  };
+
+  const formatAccountLabel = (tx: Transaction): string => {
+    const fromName = ledgerState.getAccountName(tx.accountId);
+    if (tx.type === "transfer") {
+      return `${fromName} → ${ledgerState.getAccountName(tx.toAccountId)}`;
+    }
+    return fromName;
+  };
+</script>
+
+<section id="page-timeline" class="timeline-page">
+  <header class="row wrap no-margin timeline-header">
+    <h3 class="max no-margin">タイムライン</h3>
+    <button
+      type="button"
+      class="border"
+      disabled={isProcessing}
+      onclick={() => void handleAutoReconcile()}
+    >
+      <i>merge_type</i>
+      <span>自動名寄せ実行</span>
+    </button>
+    <button
+      type="button"
+      class:primary={selectionMode}
+      class:border={!selectionMode}
+      onclick={toggleSelectionMode}
+    >
+      <i>checklist</i>
+      <span>{selectionMode ? "選択モード終了" : "手動再統合"}</span>
+    </button>
+    <button
+      type="button"
+      class="primary"
+      onclick={() => transactionModal.open("expense")}
+    >
+      <i>add</i>
+      <span>取引を追加</span>
+    </button>
+  </header>
+
+  <article class="fill no-margin month-bar">
+    <div class="row wrap no-margin month-bar-row">
+      <div class="row no-margin">
+        <button
+          type="button"
+          class="circle transparent"
+          aria-label="前月"
+          disabled={showAllMonths}
+          onclick={() => ledgerState.shiftSelectedMonth(-1)}
+        >
+          <i>chevron_left</i>
+        </button>
+        <input
+          type="month"
+          aria-label="対象年月"
+          class="month-input"
+          disabled={showAllMonths}
+          bind:value={ledgerState.selectedYearMonth}
+        />
+        <button
+          type="button"
+          class="circle transparent"
+          aria-label="翌月"
+          disabled={showAllMonths}
+          onclick={() => ledgerState.shiftSelectedMonth(1)}
+        >
+          <i>chevron_right</i>
+        </button>
+      </div>
+
+      <label class="switch">
+        <input type="checkbox" bind:checked={showAllMonths} />
+        <span>全期間表示</span>
+      </label>
+
+      <div class="max"></div>
+
+      {#if !showAllMonths}
+        <div class="row wrap no-margin month-chips">
+          <span class="chip small"
+            >収入 +¥{monthSummary.incomeTotal.toLocaleString()}</span
+          >
+          <span class="chip small"
+            >支出 -¥{monthSummary.expenseTotal.toLocaleString()}</span
+          >
+          <span class="chip small"
+            >振替 ¥{monthSummary.transferTotal.toLocaleString()}</span
+          >
+        </div>
+      {/if}
+    </div>
+  </article>
+
+  <article class="no-margin border filter-card">
+    <div class="grid no-margin">
+      <div class="s12 m4">
+        <div class="field label border no-margin">
+          <input
+            type="search"
+            id="timeline-search"
+            bind:value={searchQuery}
+            placeholder=" "
+          />
+          <label for="timeline-search" class:active={searchQuery.length > 0}>
+            キーワード検索（店舗・メモ・生ログ）
+          </label>
+        </div>
+      </div>
+
+      <div class="s12 m2">
+        <div class="field label border no-margin">
+          <select id="timeline-filter-type" bind:value={filterType}>
+            <option value="all">すべて</option>
+            <option value="expense">支出</option>
+            <option value="income">収入</option>
+            <option value="transfer">振替</option>
+          </select>
+          <label for="timeline-filter-type" class="active">種別</label>
+        </div>
+      </div>
+
+      <div class="s12 m3">
+        <div class="field label border no-margin">
+          <select id="timeline-filter-account" bind:value={filterAccountId}>
+            <option value="">すべての口座</option>
+            {#each ledgerState.sortedAccounts as account (account.id)}
+              <option value={account.id}>{account.name}</option>
+            {/each}
+          </select>
+          <label for="timeline-filter-account" class="active">口座</label>
+        </div>
+      </div>
+
+      <div class="s12 m3">
+        <div class="field label border no-margin">
+          <select id="timeline-filter-category" bind:value={filterCategoryId}>
+            <option value="">すべてのカテゴリ</option>
+            {#each ledgerState.sortedCategories as category (category.id)}
+              <option value={category.id}>{category.name}</option>
+            {/each}
+          </select>
+          <label for="timeline-filter-category" class="active">カテゴリ</label>
+        </div>
+      </div>
+    </div>
+  </article>
+
+  {#if statusMessage}
+    <article class="no-margin secondary-container">
+      <div class="row no-margin">
+        <i class="small">info</i>
+        <span class="max">{statusMessage}</span>
+        <button
+          type="button"
+          class="circle transparent small"
+          aria-label="通知を閉じる"
+          onclick={() => (statusMessage = null)}
+        >
+          <i>close</i>
+        </button>
+      </div>
+    </article>
+  {/if}
+
+  {#if selectionMode}
+    <article class="no-margin primary-container merge-bar">
+      <div class="row wrap no-margin">
+        <span class="max bold">
+          {selectedTxIds.size} 件を選択中（2 件以上選択して統合できます）
+        </span>
+        <button
+          type="button"
+          class="border"
+          disabled={selectedTxIds.size < 2 || isProcessing}
+          onclick={() => void handleMergeSelected(false)}
+        >
+          <i>call_merge</i>
+          <span>同一取引として統合</span>
+        </button>
+        <button
+          type="button"
+          class="primary"
+          disabled={selectedTxIds.size < 2 || isProcessing}
+          onclick={() => void handleMergeSelected(true)}
+        >
+          <i>swap_horiz</i>
+          <span>口座間振替として統合</span>
+        </button>
+      </div>
+    </article>
+  {/if}
+
+  {#if filteredTransactions.length === 0}
+    <article class="no-margin center-align">
+      <p class="no-margin">条件に一致する取引はありません。</p>
+    </article>
+  {:else}
+    <div class="timeline-list">
+      {#each filteredTransactions as tx (tx.id)}
+        {@const rawEvents = ledgerState.getRawEventsForTransaction(tx)}
+        {@const isExpanded = expandedTxIds.has(tx.id)}
+        {@const isConsolidated =
+          tx.rawEventIds.length > 1 || tx.reconciliationKind !== undefined}
+        <article class="no-margin border tx-card">
+          <div class="row wrap no-margin tx-main-row">
+            {#if selectionMode}
+              <label class="checkbox">
+                <input
+                  type="checkbox"
+                  checked={selectedTxIds.has(tx.id)}
+                  onchange={() => toggleSelection(tx.id)}
+                />
+                <span></span>
+              </label>
+            {/if}
+
+            <div class="max tx-info">
+              <div class="row wrap no-margin tx-title-line">
+                <span class="bold">{tx.date}</span>
+                <span>・</span>
+                <span class="bold">
+                  {tx.type === "transfer"
+                    ? "口座間振替"
+                    : ledgerState.getCategoryName(tx.categoryId)}
+                </span>
+                {#if tx.reconciliationKind}
+                  <span class="chip small fill">
+                    {RECONCILIATION_BADGE[tx.reconciliationKind] ?? "統合"}
+                  </span>
+                {/if}
+                {#if rawEvents.length > 1}
+                  <span class="chip small">
+                    生ログ {rawEvents.length} 件
+                  </span>
+                {/if}
+                {#if tx.skipAutoReconcile}
+                  <span class="chip small">手動分割済み</span>
+                {/if}
+              </div>
+
+              <div class="tx-detail-line">
+                <span>{formatAccountLabel(tx)}</span>
+                {#if tx.payee}
+                  <span> / {tx.payee}</span>
+                {/if}
+                {#if tx.description}
+                  <span>（{tx.description}）</span>
+                {/if}
+              </div>
+            </div>
+
+            <div
+              class="bold large-text tx-amount"
+              class:error-text={tx.type === "expense"}
+              class:primary-text={tx.type === "income"}
+            >
+              {formatAmount(tx)}
+            </div>
+
+            <div class="row no-margin tx-buttons">
+              <button
+                type="button"
+                class="transparent small"
+                aria-expanded={isExpanded}
+                onclick={() => toggleExpandRawEvents(tx.id)}
+              >
+                <i>{isExpanded ? "expand_less" : "expand_more"}</i>
+                <span>生ログ ({rawEvents.length})</span>
+              </button>
+
+              {#if isConsolidated && rawEvents.length > 1}
+                <button
+                  type="button"
+                  class="transparent small"
+                  disabled={isProcessing}
+                  onclick={() => void handleSplit(tx.id)}
+                >
+                  <i>call_split</i>
+                  <span>統合解除</span>
+                </button>
+              {/if}
+
+              <button
+                type="button"
+                class="circle transparent small"
+                aria-label="取引を編集"
+                onclick={() => transactionModal.openEdit(tx)}
+              >
+                <i>edit</i>
+              </button>
+            </div>
+          </div>
+
+          {#if isExpanded}
+            <div class="raw-events-drawer">
+              <div class="small-text bold">統合元の生ログ（RawEvent）</div>
+              {#if rawEvents.length === 0}
+                <div class="small-text">
+                  参照元の生ログが見つかりません（ID: {tx.rawEventIds.join(
+                    ", ",
+                  ) || "なし"}）。
+                </div>
+              {:else}
+                <ul class="list border no-margin">
+                  {#each rawEvents as ev (ev.id)}
+                    <li class="raw-event-row">
+                      <div class="max raw-event-meta">
+                        <div class="bold small-text">
+                          [{ev.source}] {ev.occurredDate}
+                          {#if ev.accountId}
+                            ・{ledgerState.getAccountName(ev.accountId)}
+                          {/if}
+                        </div>
+                        <div class="small-text">
+                          {ev.payee || "(相手先なし)"}
+                          {#if ev.description}
+                            — {ev.description}
+                          {/if}
+                          {#if ev.externalId}
+                            <span class="ext-id">({ev.externalId})</span>
+                          {/if}
+                        </div>
+                      </div>
+                      <span class="bold small-text">
+                        {ev.amount >= 0 ? "+" : "-"}¥{Math.abs(
+                          ev.amount,
+                        ).toLocaleString()}
+                      </span>
+                    </li>
+                  {/each}
+                </ul>
+              {/if}
+            </div>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  {/if}
+</section>
+
+<style lang="scss">
+  .timeline-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+
+  .timeline-header {
+    padding: 0;
+    min-block-size: auto;
+    gap: 0.5rem;
+  }
+
+  .month-bar-row {
+    gap: 0.75rem;
+  }
+
+  .month-input {
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.5rem;
+    padding: 0.35rem 0.5rem;
+    background: var(--surface);
+    color: var(--on-surface);
+  }
+
+  .month-chips {
+    gap: 0.35rem;
+  }
+
+  .timeline-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+
+  .tx-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    min-inline-size: 0;
+  }
+
+  .tx-main-row {
+    gap: 0.65rem;
+  }
+
+  .tx-info {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .tx-title-line {
+    gap: 0.35rem;
+    align-items: center;
+  }
+
+  .tx-detail-line {
+    font-size: 0.9rem;
+    opacity: 0.88;
+  }
+
+  .tx-amount {
+    white-space: nowrap;
+  }
+
+  .tx-buttons {
+    gap: 0.25rem;
+  }
+
+  .raw-events-drawer {
+    padding: 0.75rem;
+    border-radius: 0.75rem;
+    background-color: var(--surface-container-low);
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .raw-event-row {
+    gap: 0.5rem;
+  }
+
+  .raw-event-meta {
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .ext-id {
+    opacity: 0.65;
+  }
+</style>
