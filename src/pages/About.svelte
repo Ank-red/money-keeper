@@ -1,7 +1,7 @@
 <script lang="ts">
   import assetsFavicon from "../assets/favicon.webp";
   // import assetsIconProvider from "../assets/icon_provider.svg";
-  import assetsIconDeveloperADE from "../assets/developers/ade.svg";
+  import assetsIconDeveloper from "../assets/developers/ade.svg";
 </script>
 
 <section id="page-about">
@@ -16,7 +16,7 @@
             </h6>
             <div></div>
             <div>{APP_DESCRIPTION}</div>
-            <div>Copyleft 🄯 ADE All Rights Reversed.</div>
+            <div>Copyleft 🄯 ANKRED All Rights Reversed.</div>
           </div>
         </div>
         <nav>
@@ -47,11 +47,11 @@
       <div class="grid no-space transparent">
         <img
           class="s4 responsive right-round"
-          src={assetsIconDeveloperADE}
+          src={assetsIconDeveloper}
           alt=""
         />
         <div class="s8 padding transparent">
-          <h6 class="bold">あかいろ空想空間 (ADE)</h6>
+          <h6 class="bold">ANKRED</h6>
           <span>開発者</span>
         </div>
       </div>
