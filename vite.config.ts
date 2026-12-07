@@ -68,7 +68,9 @@ export default defineConfig(({ mode }) => {
             ),
         },
       },
-      svelte(),
+      svelte({
+        configFile: resolve(import.meta.dirname, "svelte.config.ts"),
+      }),
       VitePWA({
         injectRegister: "inline",
         registerType: "autoUpdate",

@@ -1,0 +1,125 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "リリース対象の Git タグ（省略時は最新タグ）"
+        required: false
+        type: string
+      prerelease:
+        description: "プレリリース指定の上書き（true / false、省略時はタグ名から自動判定）"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Type check & Format check
+        run: bun run check:ci
+
+      - name: Unit tests
+        run: bun test
+
+      - name: Build
+        run: bun run build
+
+      - name: Resolve tag & generate release notes
+        id: meta
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ -n "${INPUT_TAG}" ]; then
+              TAG="${INPUT_TAG}"
+            else
+              TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
+            fi
+          else
+            TAG="${REF_NAME}"
+          fi
+
+          if [ -z "${TAG}" ]; then
+            echo "::error::リリース対象のタグが見つかりません。タグを作成して push するか、inputs.tag を指定してください。"
+            exit 1
+          fi
+
+          if ! git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "::error::指定されたタグ '${TAG}' はリポジトリに存在しません。"
+            exit 1
+          fi
+
+          if [ -n "${INPUT_PRERELEASE}" ]; then
+            if [ "${INPUT_PRERELEASE}" != "true" ] && [ "${INPUT_PRERELEASE}" != "false" ]; then
+              echo "::error::inputs.prerelease には 'true' または 'false' を指定してください（入力値: ${INPUT_PRERELEASE}）。"
+              exit 1
+            fi
+            IS_PRE="${INPUT_PRERELEASE}"
+          else
+            IS_PRE="$(bunx ank-release-notes --check-prerelease "${TAG}")"
+          fi
+
+          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          bunx ank-release-notes --tag "${TAG}" > "${NOTES_FILE}"
+          if [ ! -s "${NOTES_FILE}" ]; then
+            printf 'MoneyKeeper %s をリリースしました。\n' "${TAG}" > "${NOTES_FILE}"
+          fi
+
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+          echo "is_prerelease=${IS_PRE}" >> "${GITHUB_OUTPUT}"
+          echo "notes_file=${NOTES_FILE}" >> "${GITHUB_OUTPUT}"
+
+      - name: Create or update GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          IS_PRE: ${{ steps.meta.outputs.is_prerelease }}
+          NOTES_FILE: ${{ steps.meta.outputs.notes_file }}
+        run: |
+          set -euo pipefail
+
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            if [ "${IS_PRE}" = "true" ]; then
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease
+            else
+              gh release edit "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease=false
+            fi
+          else
+            if [ "${IS_PRE}" = "true" ]; then
+              gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}" --prerelease
+            else
+              gh release create "${TAG}" --title "${TAG}" --notes-file "${NOTES_FILE}"
+            fi
+          fi

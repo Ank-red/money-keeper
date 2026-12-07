@@ -19,6 +19,7 @@ dist-ssr
 
 # Local notes
 資料
+context*.md
 
 # Editor & OS
 .vscode/*
