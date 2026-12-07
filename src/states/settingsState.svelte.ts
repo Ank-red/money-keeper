@@ -2,15 +2,29 @@
  * アプリ設定状態管理（Svelte 5 Runes）
  *
  * テーマカラー・テーマモード（`auto | light | dark`）・動きの軽減（`auto | on | off`）・
- * ダッシュボード並び順を Dexie に永続化し、OS のメディアクエリ変更にも連動させる。
+ * サニタイズ済みカスタム CSS・メニューレイアウト設定・PBKDF2 PIN ロックを Dexie v2 に永続化する。
  */
 
-import { createDefaultAppSettings, db, initializeDatabase } from "../core/db";
+import {
+  type CssSanitizeResult,
+  sanitizeCustomCss,
+} from "../core/cssSanitizer";
+import {
+  createDefaultAppSettings,
+  createDefaultMenuLayoutConfig,
+  db,
+  initializeDatabase,
+  normalizeMenuLayoutConfig,
+  upgradeAppSettingsV1ToV2,
+} from "../core/db";
+import { createPinRecord, verifyPin } from "../core/pinLock";
 import {
   type AppSettings,
   DEFAULT_DASHBOARD_ORDER,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
+  type MenuLayoutConfig,
+  type MenuLayoutItem,
   type ReducedMotionSetting,
   type ThemeModeSetting,
 } from "../core/types";
@@ -19,6 +33,7 @@ import {
 const CACHE_KEY_THEME_COLOR = "mk:theme-color";
 const CACHE_KEY_THEME_MODE = "mk:theme-mode";
 const CACHE_KEY_REDUCED_MOTION = "mk:reduced-motion";
+const CUSTOM_CSS_STYLE_ELEMENT_ID = "mk-custom-css";
 
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
@@ -89,12 +104,20 @@ function getSystemReducedMotionPreference(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** テーマ・アクセシビリティ・ダッシュボード設定のリアクティブ状態クラス */
+/** テーマ・アクセシビリティ・カスタム CSS・メニュー・PIN ロックのリアクティブ状態クラス */
 class SettingsState {
   themeColor = $state<string>(DEFAULT_THEME_COLOR);
   themeMode = $state<ThemeModeSetting>("auto");
   reducedMotion = $state<ReducedMotionSetting>("auto");
   dashboardOrder = $state<string[]>([...DEFAULT_DASHBOARD_ORDER]);
+  customCss = $state<string>("");
+  menuLayout = $state<MenuLayoutConfig>(createDefaultMenuLayoutConfig());
+  pinHash = $state<string | undefined>(undefined);
+  pinSalt = $state<string | undefined>(undefined);
+  pinIterations = $state<number | undefined>(undefined);
+  isLocked = $state<boolean>(false);
+  isMenuEditUnlocked = $state<boolean>(false);
+
   systemPrefersDark = $state<boolean>(getSystemDarkPreference());
   systemPrefersReducedMotion = $state<boolean>(
     getSystemReducedMotionPreference(),
@@ -119,6 +142,39 @@ class SettingsState {
       : this.reducedMotion === "on",
   );
 
+  /** PIN ロックが設定済みかどうか */
+  readonly hasPinConfigured = $derived<boolean>(
+    Boolean(this.pinHash && this.pinSalt && this.pinIterations),
+  );
+
+  /** メニュー設定編集が PIN で保護ロックされているか */
+  readonly isMenuEditingLocked = $derived<boolean>(
+    this.hasPinConfigured &&
+      this.menuLayout.lockMenuEditingWithPin &&
+      !this.isMenuEditUnlocked,
+  );
+
+  /** アプリバーに表示する有効メニュー項目（表示順） */
+  readonly appBarMenuItems = $derived<MenuLayoutItem[]>(
+    [...this.menuLayout.items]
+      .filter((item) => item.showInAppBar)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
+  );
+
+  /** 下部タブバーに表示する有効メニュー項目（表示順） */
+  readonly tabBarMenuItems = $derived<MenuLayoutItem[]>(
+    [...this.menuLayout.items]
+      .filter((item) => item.showInTabBar)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
+  );
+
+  /** ナビゲーションドロワーに表示する有効メニュー項目（表示順） */
+  readonly drawerMenuItems = $derived<MenuLayoutItem[]>(
+    [...this.menuLayout.items]
+      .filter((item) => item.showInDrawer)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
+  );
+
   constructor() {
     const cachedColor = readSafeStorage(CACHE_KEY_THEME_COLOR);
     if (cachedColor && HEX_COLOR_PATTERN.test(cachedColor)) {
@@ -131,7 +187,7 @@ class SettingsState {
   }
 
   /**
-   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion）および
+   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion / customCss）および
    * OS メディアクエリ監視を初期化する
    */
   async init(): Promise<void> {
@@ -140,9 +196,20 @@ class SettingsState {
     await this.applyThemeToDom();
 
     await initializeDatabase();
-    const stored =
-      (await db.appSettings.get(DEFAULT_SETTINGS_ID)) ??
-      createDefaultAppSettings();
+    await this.loadFromDatabase(true);
+    this.initialized = true;
+  }
+
+  /** バックアップ復元後などに Dexie から設定を再読込し即時反映する */
+  async reloadFromDatabase(): Promise<void> {
+    await this.loadFromDatabase(false);
+  }
+
+  private async loadFromDatabase(applyInitialLock: boolean): Promise<void> {
+    const storedRaw = await db.appSettings.get(DEFAULT_SETTINGS_ID);
+    const stored = storedRaw
+      ? upgradeAppSettingsV1ToV2(storedRaw)
+      : createDefaultAppSettings();
 
     this.themeColor = HEX_COLOR_PATTERN.test(stored.themeColor)
       ? stored.themeColor
@@ -153,10 +220,25 @@ class SettingsState {
       stored.dashboardOrder.length > 0
         ? [...stored.dashboardOrder]
         : [...DEFAULT_DASHBOARD_ORDER];
-    this.initialized = true;
+    this.customCss = sanitizeCustomCss(stored.customCss).css;
+    this.menuLayout = normalizeMenuLayoutConfig(stored.menuLayout);
+    this.pinHash = stored.pinHash;
+    this.pinSalt = stored.pinSalt;
+    this.pinIterations = stored.pinIterations;
+
+    if (applyInitialLock) {
+      this.isLocked = Boolean(
+        this.pinHash && this.pinSalt && this.pinIterations,
+      );
+      this.isMenuEditUnlocked = false;
+    } else if (!this.hasPinConfigured) {
+      this.isLocked = false;
+      this.isMenuEditUnlocked = false;
+    }
 
     this.syncLightweightCache();
     this.applyReducedMotionToDom();
+    this.applyCustomCssToDom();
     await this.applyThemeToDom();
   }
 
@@ -199,6 +281,189 @@ class SettingsState {
   async setDashboardOrder(orderedIds: readonly string[]): Promise<void> {
     this.dashboardOrder = [...orderedIds];
     await this.persist();
+  }
+
+  /**
+   * カスタム CSS をサニタイズした上で適用・永続化する
+   */
+  async setCustomCss(rawCss: string): Promise<CssSanitizeResult> {
+    const sanitized = sanitizeCustomCss(rawCss);
+    this.customCss = sanitized.css;
+    this.applyCustomCssToDom();
+    await this.persist();
+    return sanitized;
+  }
+
+  /** メニューレイアウト項目の表示設定を更新する */
+  async updateMenuItem(
+    itemId: string,
+    patch: Partial<
+      Pick<
+        MenuLayoutItem,
+        "label" | "showInAppBar" | "showInTabBar" | "showInDrawer"
+      >
+    >,
+  ): Promise<void> {
+    if (this.isMenuEditingLocked) {
+      throw new Error("メニュー設定は暗証番号で保護されています。");
+    }
+    const nextItems = this.menuLayout.items.map((item) =>
+      item.id === itemId ? { ...item, ...patch } : item,
+    );
+    this.menuLayout = normalizeMenuLayoutConfig({
+      ...this.menuLayout,
+      items: nextItems,
+    });
+    await this.persist();
+  }
+
+  /** メニュー項目の並び順を上下へ移動する */
+  async moveMenuItem(itemId: string, direction: "up" | "down"): Promise<void> {
+    if (this.isMenuEditingLocked) {
+      throw new Error("メニュー設定は暗証番号で保護されています。");
+    }
+    const items = [...this.menuLayout.items].sort(
+      (a, b) => a.sortOrder - b.sortOrder,
+    );
+    const idx = items.findIndex((item) => item.id === itemId);
+    if (idx < 0) {
+      return;
+    }
+    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (targetIdx < 0 || targetIdx >= items.length) {
+      return;
+    }
+    const [moved] = items.splice(idx, 1);
+    items.splice(targetIdx, 0, moved);
+    this.menuLayout = normalizeMenuLayoutConfig({
+      ...this.menuLayout,
+      items: items.map((item, sortOrder) => ({ ...item, sortOrder })),
+    });
+    await this.persist();
+  }
+
+  /** メニューレイアウト設定を初期値へ戻す */
+  async resetMenuLayout(): Promise<void> {
+    if (this.isMenuEditingLocked) {
+      throw new Error("メニュー設定は暗証番号で保護されています。");
+    }
+    this.menuLayout = createDefaultMenuLayoutConfig();
+    await this.persist();
+  }
+
+  /** メニュー設定編集の PIN ロック要否を切り替える */
+  async setMenuEditPinLock(enabled: boolean): Promise<void> {
+    if (enabled && !this.hasPinConfigured) {
+      throw new Error("先に暗証番号（PIN）を設定してください。");
+    }
+    if (!enabled && this.isMenuEditingLocked) {
+      throw new Error("メニュー設定ロックを解除してから変更してください。");
+    }
+    this.menuLayout = {
+      ...$state.snapshot(this.menuLayout),
+      lockMenuEditingWithPin: enabled,
+    };
+    if (!enabled) {
+      this.isMenuEditUnlocked = false;
+    }
+    await this.persist();
+  }
+
+  /**
+   * 暗証番号（PIN）を新規設定する
+   */
+  async setupPin(newPin: string): Promise<void> {
+    if (this.hasPinConfigured) {
+      throw new Error(
+        "すでに暗証番号が設定されています。変更機能を使用してください。",
+      );
+    }
+    const record = await createPinRecord(newPin);
+    this.pinHash = record.pinHash;
+    this.pinSalt = record.pinSalt;
+    this.pinIterations = record.pinIterations;
+    this.isLocked = false;
+    this.isMenuEditUnlocked = true;
+    await this.persist();
+  }
+
+  /**
+   * 現在の PIN を検証した上で新しい PIN へ変更する
+   */
+  async changePin(currentPin: string, newPin: string): Promise<boolean> {
+    const valid = await this.verifyCurrentPin(currentPin);
+    if (!valid) {
+      return false;
+    }
+    const record = await createPinRecord(newPin);
+    this.pinHash = record.pinHash;
+    this.pinSalt = record.pinSalt;
+    this.pinIterations = record.pinIterations;
+    await this.persist();
+    return true;
+  }
+
+  /**
+   * 現在の PIN を検証した上で PIN ロック設定を解除（削除）する
+   */
+  async disablePin(currentPin: string): Promise<boolean> {
+    const valid = await this.verifyCurrentPin(currentPin);
+    if (!valid) {
+      return false;
+    }
+    this.pinHash = undefined;
+    this.pinSalt = undefined;
+    this.pinIterations = undefined;
+    this.isLocked = false;
+    this.isMenuEditUnlocked = false;
+    this.menuLayout = {
+      ...$state.snapshot(this.menuLayout),
+      lockMenuEditingWithPin: false,
+    };
+    await this.persist();
+    return true;
+  }
+
+  /** 起動画面ロックを手動で即時有効化する */
+  lockNow(): void {
+    if (this.hasPinConfigured) {
+      this.isLocked = true;
+      this.isMenuEditUnlocked = false;
+    }
+  }
+
+  /** 入力された PIN で画面全体のロックを解除する */
+  async unlockApp(pin: string): Promise<boolean> {
+    const valid = await this.verifyCurrentPin(pin);
+    if (valid) {
+      this.isLocked = false;
+    }
+    return valid;
+  }
+
+  /** 入力された PIN でメニュー設定編集のロックを一時解除する */
+  async unlockMenuEditing(pin: string): Promise<boolean> {
+    const valid = await this.verifyCurrentPin(pin);
+    if (valid) {
+      this.isMenuEditUnlocked = true;
+    }
+    return valid;
+  }
+
+  /** メニュー設定編集を再ロックする */
+  lockMenuEditing(): void {
+    this.isMenuEditUnlocked = false;
+  }
+
+  private async verifyCurrentPin(pin: string): Promise<boolean> {
+    if (!this.hasPinConfigured) {
+      return false;
+    }
+    return verifyPin(pin, {
+      pinHash: this.pinHash,
+      pinSalt: this.pinSalt,
+      pinIterations: this.pinIterations,
+    });
   }
 
   private bindMediaListeners(): void {
@@ -250,6 +515,26 @@ class SettingsState {
       : "off";
   }
 
+  private applyCustomCssToDom(): void {
+    if (typeof document === "undefined") {
+      return;
+    }
+    let styleEl = document.getElementById(
+      CUSTOM_CSS_STYLE_ELEMENT_ID,
+    ) as HTMLStyleElement | null;
+    if (!this.customCss) {
+      styleEl?.remove();
+      return;
+    }
+    if (!styleEl) {
+      styleEl = document.createElement("style");
+      styleEl.id = CUSTOM_CSS_STYLE_ELEMENT_ID;
+      document.head.appendChild(styleEl);
+    }
+    // innerHTML は使わず textContent で安全に CSS のみを注入する
+    styleEl.textContent = this.customCss;
+  }
+
   private updateMetaThemeColor(): void {
     if (typeof document === "undefined") {
       return;
@@ -279,6 +564,11 @@ class SettingsState {
       themeMode: this.themeMode,
       reducedMotion: this.reducedMotion,
       dashboardOrder: [...$state.snapshot(this.dashboardOrder)],
+      customCss: this.customCss,
+      pinHash: this.pinHash,
+      pinSalt: this.pinSalt,
+      pinIterations: this.pinIterations,
+      menuLayout: structuredClone($state.snapshot(this.menuLayout)),
       updatedAt: new Date().toISOString(),
     };
     await db.appSettings.put(payload);

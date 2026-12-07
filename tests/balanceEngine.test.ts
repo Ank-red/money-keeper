@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
+  buildFormulaVariables,
   calculateAccountBalance,
   calculateAllAccountBalances,
   calculateAllBudgetProgresses,
   calculateBudgetProgress,
   calculateCategoryExpenses,
+  calculateDailyCashflows,
   calculateMonthlySummary,
   calculateTotalAssets,
   filterTransactionsByMonth,
-} from "../src/core/balanceEngine";
+} from "../src/core/balance";
 import {
   type Account,
   type Budget,
@@ -373,5 +375,32 @@ describe("balanceEngine: 予算消化率算出", () => {
     const aprilBudget = progresses.find((p) => p.budgetId === "b-april");
     expect(aprilBudget?.spentAmount).toBe(12_000);
     expect(aprilBudget?.usagePercent).toBe(40);
+  });
+});
+
+describe("balance: 日別収支集計と数式変数マップ構築", () => {
+  test("月内の日別収支サマリを日付昇順で算出する", () => {
+    const daily = calculateDailyCashflows(sampleTransactions, "2026-04");
+    expect(daily.length).toBe(6);
+    expect(daily[0]?.date).toBe("2026-04-01");
+    expect(daily[0]?.incomeTotal).toBe(250_000);
+    expect(daily[0]?.expenseTotal).toBe(0);
+    expect(daily[3]?.date).toBe("2026-04-04");
+    expect(daily[3]?.expenseTotal).toBe(12_000);
+  });
+
+  test("数式ウィジェット向けの変数マップに総残高・当月収支・カテゴリ支出が正しく登録される", () => {
+    const vars = buildFormulaVariables(
+      sampleAccounts,
+      sampleTransactions,
+      sampleCategories,
+      "2026-04",
+    );
+    expect(vars.get("総残高")).toBe(435_000);
+    expect(vars.get("total_assets")).toBe(435_000);
+    expect(vars.get("今月の収入")).toBe(250_000);
+    expect(vars.get("今月の支出")).toBe(20_000);
+    expect(vars.get("食費")).toBe(12_000);
+    expect(vars.get("交通費")).toBe(2_000);
   });
 });

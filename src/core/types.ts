@@ -88,6 +88,9 @@ export interface RawEvent {
 /** 統合済み取引の種別 */
 export type TransactionType = "expense" | "income" | "transfer";
 
+/** 名寄せ統合の由来種別 */
+export type ReconciliationKind = "transfer_chain" | "duplicate" | "manual";
+
 /**
  * 2 層データモデルの 2 層目：統合済み取引
  *
@@ -114,6 +117,10 @@ export interface Transaction {
   description: string;
   /** 統合元となった生ログ ID 一覧 */
   rawEventIds: string[];
+  /** 名寄せエンジンによる統合種別（任意） */
+  reconciliationKind?: ReconciliationKind;
+  /** 手動解除後に自動名寄せ対象から除外するフラグ（任意） */
+  skipAutoReconcile?: boolean;
   /** 作成日時（ISO 8601） */
   createdAt: string;
   /** 更新日時（ISO 8601） */
@@ -138,6 +145,96 @@ export type ThemeModeSetting = "auto" | "light" | "dark";
 /** 動き軽減設定値 */
 export type ReducedMotionSetting = "auto" | "on" | "off";
 
+/** ダッシュボードウィジェットの種別 */
+export type DashboardWidgetType =
+  | "summary"
+  | "categories"
+  | "balances"
+  | "recent"
+  | "formula"
+  | "budget"
+  | "calendar";
+
+/** ダッシュボードウィジェット設定（Dexie v2 永続化） */
+export interface DashboardWidgetConfig {
+  /** ウィジェット ID */
+  id: string;
+  /** ウィジェット種別 */
+  type: DashboardWidgetType;
+  /** 表示見出し */
+  title: string;
+  /** 表示順（昇順） */
+  sortOrder: number;
+  /** 表示有効フラグ */
+  enabled: boolean;
+  /** `type === "formula"` 時の計算式 */
+  formula?: string;
+  /** `type === "formula"` 時の単位（例: `"円"`, `"%"`） */
+  unit?: string;
+  /** `type === "budget"` 時の対象予算 ID（未指定時は最初の有効予算） */
+  budgetId?: string;
+  /** 補助説明 */
+  description?: string;
+}
+
+/** カスタムページ定義（Dexie v2 永続化） */
+export interface CustomPage {
+  /** ページ ID */
+  id: string;
+  /** URL スラッグ（`/pages/<slug>` で参照） */
+  slug: string;
+  /** ページタイトル */
+  title: string;
+  /** Material Symbols アイコン名 */
+  icon: string;
+  /** Markdown 本文 */
+  markdown: string;
+  /** 表示順（昇順） */
+  sortOrder: number;
+  /** 作成日時（ISO 8601） */
+  createdAt: string;
+  /** 更新日時（ISO 8601） */
+  updatedAt: string;
+}
+
+/** メニュー項目として登録可能な標準ルート ID */
+export type MenuRouteId =
+  | "dashboard"
+  | "timeline"
+  | "accounts"
+  | "import"
+  | "pages"
+  | "settings"
+  | "about";
+
+/** アプリバー / タブバー / ドロワーに表示するメニュー項目設定 */
+export interface MenuLayoutItem {
+  /** 識別 ID（標準ルート ID 等） */
+  id: string;
+  /** 相対ルートパス */
+  path: string;
+  /** 表示ラベル */
+  label: string;
+  /** Material Symbols アイコン名 */
+  icon: string;
+  /** 上部アプリバー表示 */
+  showInAppBar: boolean;
+  /** モバイル下部タブバー表示 */
+  showInTabBar: boolean;
+  /** ナビゲーションドロワー表示 */
+  showInDrawer: boolean;
+  /** 表示順（昇順） */
+  sortOrder: number;
+}
+
+/** メニューレイアウト全体設定 */
+export interface MenuLayoutConfig {
+  /** メニュー項目一覧 */
+  items: MenuLayoutItem[];
+  /** メニュー設定編集を暗証番号（PIN）で保護するか */
+  lockMenuEditingWithPin: boolean;
+}
+
 /** アプリ設定（Dexie のシングルトンレコード） */
 export interface AppSettings {
   /** シングルトン固定 ID（`"default"`） */
@@ -148,8 +245,18 @@ export interface AppSettings {
   themeMode: ThemeModeSetting;
   /** 動き軽減設定 */
   reducedMotion: ReducedMotionSetting;
-  /** ダッシュボードカードの並び順 */
+  /** ダッシュボードカードの並び順（v1 互換維持） */
   dashboardOrder: string[];
+  /** サニタイズ済みカスタム CSS（Dexie v2） */
+  customCss: string;
+  /** PIN ロック用 PBKDF2 ハッシュ（Base64・Dexie v2） */
+  pinHash?: string;
+  /** PIN ロック用ソルト（Base64・16B・Dexie v2） */
+  pinSalt?: string;
+  /** PIN ロック用反復回数（Dexie v2） */
+  pinIterations?: number;
+  /** メニューレイアウト設定（Dexie v2） */
+  menuLayout: MenuLayoutConfig;
   /** 更新日時（ISO 8601） */
   updatedAt: string;
 }
@@ -181,6 +288,20 @@ export interface MonthlySummary {
   /** 月間の口座間振替総額 */
   transferTotal: number;
   /** 対象月の総取引件数 */
+  transactionCount: number;
+}
+
+/** 日別収支サマリ（カレンダー表示用） */
+export interface DailyCashflowSummary {
+  /** 日付（`YYYY-MM-DD`） */
+  date: string;
+  /** 当日の収入合計 */
+  incomeTotal: number;
+  /** 当日の支出合計 */
+  expenseTotal: number;
+  /** 当日の収支差額 */
+  netAmount: number;
+  /** 当日の取引件数 */
   transactionCount: number;
 }
 
@@ -250,10 +371,87 @@ export const DEFAULT_SETTINGS_ID = "default" as const;
 /** 既定のテーマカラー */
 export const DEFAULT_THEME_COLOR = "#804040";
 
+/** PIN ハッシュ導出時の既定 PBKDF2 反復回数 */
+export const DEFAULT_PIN_ITERATIONS = 210_000;
+
 /** 既定のダッシュボードカード並び順 */
 export const DEFAULT_DASHBOARD_ORDER: readonly string[] = [
   "summary",
   "categories",
   "balances",
   "recent",
+];
+
+/** 既定のメニューレイアウト項目一覧 */
+export const DEFAULT_MENU_LAYOUT_ITEMS: readonly MenuLayoutItem[] = [
+  {
+    id: "dashboard",
+    path: "dashboard",
+    label: "ダッシュボード",
+    icon: "dashboard",
+    showInAppBar: true,
+    showInTabBar: true,
+    showInDrawer: true,
+    sortOrder: 0,
+  },
+  {
+    id: "timeline",
+    path: "timeline",
+    label: "タイムライン",
+    icon: "receipt_long",
+    showInAppBar: true,
+    showInTabBar: true,
+    showInDrawer: true,
+    sortOrder: 1,
+  },
+  {
+    id: "accounts",
+    path: "accounts",
+    label: "口座",
+    icon: "account_balance_wallet",
+    showInAppBar: true,
+    showInTabBar: false,
+    showInDrawer: true,
+    sortOrder: 2,
+  },
+  {
+    id: "import",
+    path: "import",
+    label: "取り込み",
+    icon: "upload_file",
+    showInAppBar: false,
+    showInTabBar: false,
+    showInDrawer: true,
+    sortOrder: 3,
+  },
+  {
+    id: "pages",
+    path: "pages",
+    label: "カスタムページ",
+    icon: "article",
+    showInAppBar: false,
+    showInTabBar: false,
+    showInDrawer: true,
+    sortOrder: 4,
+  },
+  {
+    id: "settings",
+    path: "settings",
+    label: "設定",
+    icon: "settings",
+    showInAppBar: false,
+    showInTabBar: true,
+    showInDrawer: true,
+    sortOrder: 5,
+  },
+  {
+    id: "about",
+    path: "about",
+    label: "MoneyKeeperについて",
+    icon: "info",
+    showInAppBar: false,
+    showInTabBar: false,
+    showInDrawer: true,
+    sortOrder: 6,
+  },
 ];

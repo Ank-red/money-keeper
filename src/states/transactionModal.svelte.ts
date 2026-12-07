@@ -1,11 +1,11 @@
 /**
- * 取引追加ダイアログの状態管理（Svelte 5 Runes）
+ * 取引追加・編集・削除ダイアログの状態管理（Svelte 5 Runes）
  *
  * 全画面共通のグローバルダイアログ（`#dialog-transaction`）の開閉、
- * 入力値、インラインバリデーション、および登録処理を一元管理する。
+ * 新規登録・既存編集・削除確認、インラインバリデーションを一元管理する。
  */
 
-import type { Category, TransactionType } from "../core/types";
+import type { Category, Transaction, TransactionType } from "../core/types";
 import { ledgerState } from "./ledgerState.svelte";
 
 /** ダイアログ要素の固定 ID */
@@ -22,8 +22,11 @@ function getTodayIsoDate(): string {
   return `${year}-${month}-${day}`;
 }
 
-/** 取引追加ダイアログのリアクティブ状態クラス */
+/** 取引追加・編集ダイアログのリアクティブ状態クラス */
 class TransactionModalState {
+  editingTransactionId = $state<string | null>(null);
+  confirmingDelete = $state<boolean>(false);
+
   type = $state<TransactionType>("expense");
   date = $state<string>(getTodayIsoDate());
   amountInput = $state<string>("");
@@ -34,6 +37,9 @@ class TransactionModalState {
   description = $state<string>("");
   validationError = $state<string | null>(null);
   isSubmitting = $state<boolean>(false);
+
+  /** 既存取引の編集モードかどうか */
+  readonly isEditing = $derived<boolean>(this.editingTransactionId !== null);
 
   /** 選択中の取引種別に応じた利用可能カテゴリ一覧 */
   readonly availableCategories = $derived<Category[]>(
@@ -58,9 +64,11 @@ class TransactionModalState {
   }
 
   /**
-   * 取引追加ダイアログを開く
+   * 取引新規作成ダイアログを開く
    */
   open(initialType: TransactionType = "expense"): void {
+    this.editingTransactionId = null;
+    this.confirmingDelete = false;
     this.type = initialType;
     this.date = getTodayIsoDate();
     this.amountInput = "";
@@ -75,17 +83,40 @@ class TransactionModalState {
   }
 
   /**
-   * 取引追加ダイアログを閉じる
+   * 既存取引を編集モードで開く
+   */
+  openEdit(tx: Transaction): void {
+    this.editingTransactionId = tx.id;
+    this.confirmingDelete = false;
+    this.type = tx.type;
+    this.date = tx.date;
+    this.amountInput = String(Math.abs(tx.amount));
+    this.accountId = tx.accountId;
+    this.toAccountId = tx.toAccountId ?? "";
+    this.categoryId = tx.categoryId ?? "";
+    this.payee = tx.payee;
+    this.description = tx.description;
+    this.validationError = null;
+    this.syncDefaultSelections();
+
+    if (!this.isDialogElementOpen()) {
+      this.toggleBeerDialog();
+    }
+  }
+
+  /**
+   * 取引追加・編集ダイアログを閉じる
    */
   close(): void {
     this.validationError = null;
+    this.confirmingDelete = false;
     if (this.isDialogElementOpen()) {
       this.toggleBeerDialog();
     }
   }
 
   /**
-   * 入力内容を検証し、問題なければ Dexie へ取引を登録してダイアログを閉じる
+   * 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる
    */
   async submit(): Promise<boolean> {
     if (this.isSubmitting) {
@@ -125,7 +156,7 @@ class TransactionModalState {
 
     this.isSubmitting = true;
     try {
-      await ledgerState.addManualTransaction({
+      const payload = {
         date: this.date,
         type: this.type,
         amount: Math.round(parsedAmount),
@@ -134,8 +165,15 @@ class TransactionModalState {
         categoryId: this.isTransfer ? undefined : this.categoryId || undefined,
         payee: this.payee,
         description: this.description,
-      });
+      };
 
+      if (this.editingTransactionId) {
+        await ledgerState.updateTransaction(this.editingTransactionId, payload);
+      } else {
+        await ledgerState.addManualTransaction(payload);
+      }
+
+      this.editingTransactionId = null;
       this.amountInput = "";
       this.payee = "";
       this.description = "";
@@ -146,6 +184,38 @@ class TransactionModalState {
       this.validationError =
         err instanceof Error ? err.message : "取引の保存に失敗しました。";
       return false;
+    } finally {
+      this.isSubmitting = false;
+    }
+  }
+
+  /** 削除確認インラインステップを開始する */
+  requestDelete(): void {
+    if (!this.editingTransactionId) {
+      return;
+    }
+    this.confirmingDelete = true;
+  }
+
+  /** 削除確認をキャンセルする */
+  cancelDelete(): void {
+    this.confirmingDelete = false;
+  }
+
+  /** 編集中の取引を削除してダイアログを閉じる */
+  async confirmDelete(): Promise<void> {
+    if (!this.editingTransactionId || this.isSubmitting) {
+      return;
+    }
+    this.isSubmitting = true;
+    try {
+      await ledgerState.deleteTransaction(this.editingTransactionId);
+      this.editingTransactionId = null;
+      this.confirmingDelete = false;
+      this.close();
+    } catch (err) {
+      this.validationError =
+        err instanceof Error ? err.message : "取引の削除に失敗しました。";
     } finally {
       this.isSubmitting = false;
     }
@@ -209,5 +279,5 @@ class TransactionModalState {
   }
 }
 
-/** アプリ全体で共有する取引追加ダイアログ状態インスタンス */
+/** アプリ全体で共有する取引追加・編集ダイアログ状態インスタンス */
 export const transactionModal = new TransactionModalState();
