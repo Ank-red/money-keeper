@@ -1,5 +1,9 @@
 <script lang="ts">
   import ColorPicker from "svelte-awesome-color-picker";
+  import BackupSection from "../components/settings/BackupSection.svelte";
+  import CategoriesAndBudgetsSection from "../components/settings/CategoriesAndBudgetsSection.svelte";
+  import MenuLayoutSection from "../components/settings/MenuLayoutSection.svelte";
+  import PinLockSection from "../components/settings/PinLockSection.svelte";
   import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
   import {
     settingsState,
@@ -30,8 +34,17 @@
   let isColorPickerOpen = $state(false);
   let pickerAnchorElement = $state<HTMLDivElement | null>(null);
 
+  // カスタム CSS エディタ状態
+  let customCssInput = $state(settingsState.customCss);
+  let cssWarnings = $state<string[]>([]);
+  let cssStatusMessage = $state<string | null>(null);
+
   $effect(() => {
     pickerHex = settingsState.themeColor;
+  });
+
+  $effect(() => {
+    customCssInput = settingsState.customCss;
   });
 
   const handleColorInput = (event: { hex: string | null }) => {
@@ -60,6 +73,23 @@
     if (isColorPickerOpen && event.key === "Escape") {
       isColorPickerOpen = false;
     }
+  };
+
+  const handleApplyCustomCss = async () => {
+    const res = await settingsState.setCustomCss(customCssInput);
+    customCssInput = res.css;
+    cssWarnings = res.warnings;
+    cssStatusMessage =
+      res.removedCount > 0
+        ? `安全でない記述（${res.removedCount} 箇所）を自動除去した上で適用しました。`
+        : "カスタム CSS を適用・保存しました。";
+  };
+
+  const handleClearCustomCss = async () => {
+    customCssInput = "";
+    cssWarnings = [];
+    await settingsState.setCustomCss("");
+    cssStatusMessage = "カスタム CSS をクリアしました。";
   };
 </script>
 
@@ -148,6 +178,61 @@
       {/each}
     </nav>
   </article>
+
+  <article class="no-margin custom-css-section">
+    <h5 class="no-margin">カスタム CSS</h5>
+    <hr class="medium" />
+    <p class="no-margin small-text">
+      `@import`、`javascript:`、`expression(`、外部 `url(...)`
+      等の危険な構文は自動的に除去されます。
+    </p>
+
+    {#if cssStatusMessage}
+      <p class="primary-text no-margin small-text">{cssStatusMessage}</p>
+    {/if}
+
+    {#if cssWarnings.length > 0}
+      <ul class="no-margin error-text small-text">
+        {#each cssWarnings as warn (warn)}
+          <li>{warn}</li>
+        {/each}
+      </ul>
+    {/if}
+
+    <div class="field textarea label border no-margin">
+      <textarea
+        id="custom-css-editor"
+        rows="5"
+        bind:value={customCssInput}
+        placeholder=" "></textarea>
+      <label for="custom-css-editor" class:active={customCssInput.length > 0}>
+        カスタム CSS
+      </label>
+    </div>
+
+    <nav class="right-align no-margin">
+      <button
+        type="button"
+        class="transparent link"
+        onclick={() => void handleClearCustomCss()}
+      >
+        クリア
+      </button>
+      <button
+        type="button"
+        class="primary"
+        onclick={() => void handleApplyCustomCss()}
+      >
+        <i>css</i>
+        <span>サニタイズして適用</span>
+      </button>
+    </nav>
+  </article>
+
+  <MenuLayoutSection />
+  <CategoriesAndBudgetsSection />
+  <BackupSection />
+  <PinLockSection />
 </section>
 
 <style lang="scss">
@@ -176,5 +261,11 @@
     --cp-border-color: var(--outline-variant);
     --cp-text-color: var(--on-surface);
     --cp-input-color: var(--surface);
+  }
+
+  .custom-css-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
   }
 </style>

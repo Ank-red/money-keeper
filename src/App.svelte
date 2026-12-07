@@ -2,14 +2,19 @@
   import { onMount } from "svelte";
   import DialogTransaction from "./components/DialogTransaction.svelte";
   import Header from "./components/Header.svelte";
-  import AboutView from "./views/AboutView.svelte";
-  import DashboardView from "./views/DashboardView.svelte";
-  import IntroductionView from "./views/IntroductionView.svelte";
-  import NotFoundView from "./views/NotFoundView.svelte";
-  import SettingsView from "./views/SettingsView.svelte";
+  import PinLockOverlay from "./components/PinLockOverlay.svelte";
   import { ledgerState } from "./states/ledgerState.svelte";
   import { routerState } from "./states/routerState.svelte";
   import { settingsState } from "./states/settingsState.svelte";
+  import AboutView from "./views/AboutView.svelte";
+  import AccountsView from "./views/AccountsView.svelte";
+  import CustomPageView from "./views/CustomPageView.svelte";
+  import DashboardView from "./views/DashboardView.svelte";
+  import ImportView from "./views/ImportView.svelte";
+  import IntroductionView from "./views/IntroductionView.svelte";
+  import NotFoundView from "./views/NotFoundView.svelte";
+  import SettingsView from "./views/SettingsView.svelte";
+  import TimelineView from "./views/TimelineView.svelte";
 
   onMount(() => {
     const cleanupRouter = routerState.init();
@@ -17,22 +22,39 @@
     void ledgerState.init();
     return cleanupRouter;
   });
+
+  const isCustomPageRoute = $derived(
+    routerState.currentPath === "pages" ||
+      routerState.currentPath.startsWith("pages/"),
+  );
 </script>
 
-<div class="app-shell">
-  <Header />
-  <main class="responsive">
-    {#if routerState.currentPath === ""}
-      <IntroductionView />
-    {:else if routerState.currentPath === "dashboard"}
-      <DashboardView />
-    {:else if routerState.currentPath === "settings"}
-      <SettingsView />
-    {:else if routerState.currentPath === "about"}
-      <AboutView />
-    {:else}
-      <NotFoundView />
-    {/if}
-  </main>
-  <DialogTransaction />
-</div>
+{#if settingsState.isLocked}
+  <PinLockOverlay />
+{:else}
+  <div class="app-shell">
+    <Header />
+    <main class="responsive">
+      {#if routerState.currentPath === ""}
+        <IntroductionView />
+      {:else if routerState.currentPath === "dashboard"}
+        <DashboardView />
+      {:else if routerState.currentPath === "timeline"}
+        <TimelineView />
+      {:else if routerState.currentPath === "accounts"}
+        <AccountsView />
+      {:else if routerState.currentPath === "import"}
+        <ImportView />
+      {:else if isCustomPageRoute}
+        <CustomPageView />
+      {:else if routerState.currentPath === "settings"}
+        <SettingsView />
+      {:else if routerState.currentPath === "about"}
+        <AboutView />
+      {:else}
+        <NotFoundView />
+      {/if}
+    </main>
+    <DialogTransaction />
+  </div>
+{/if}

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { routeLink, routerState } from "../states/routerState.svelte";
+  import { settingsState } from "../states/settingsState.svelte";
   import { transactionModal } from "../states/transactionModal.svelte";
   import ThemeModeChange from "./ThemeModeChange.svelte";
 
@@ -11,6 +12,11 @@
   // 全画面共通の取引追加ダイアログを開く
   const openTransactionDialog = () => {
     transactionModal.open("expense");
+  };
+
+  const lockWithDrawerClose = () => {
+    toggleNavDrawer();
+    settingsState.lockNow();
   };
 </script>
 
@@ -34,29 +40,43 @@
     >
       <i>add</i>
     </button>
-    <a
-      href="dashboard"
-      class="ripple l m"
-      class:active={routerState.isActive("dashboard")}
-      use:routeLink
-    >
-      <i>dashboard</i>
-      <span>ダッシュボード</span>
-    </a>
+    {#each settingsState.appBarMenuItems as item (item.id)}
+      <a
+        href={routerState.resolveHref(item.path)}
+        class="ripple l m"
+        class:active={routerState.isActive(item.path)}
+        use:routeLink={item.path}
+      >
+        <i>{item.icon}</i>
+        <span>{item.label}</span>
+      </a>
+    {/each}
+    {#if settingsState.hasPinConfigured}
+      <button
+        type="button"
+        class="ripple circle transparent l m"
+        aria-label="画面をロック"
+        onclick={() => settingsState.lockNow()}
+      >
+        <i>lock</i>
+      </button>
+    {/if}
     <ThemeModeChange />
   </nav>
 </header>
 
 <!-- タブバー（スマホ） -->
 <nav class="bottom s">
-  <a
-    href="dashboard"
-    class:active={routerState.isActive("dashboard")}
-    aria-label="ダッシュボード"
-    use:routeLink
-  >
-    <i>dashboard</i>
-  </a>
+  {#each settingsState.tabBarMenuItems as item (item.id)}
+    <a
+      href={routerState.resolveHref(item.path)}
+      class:active={routerState.isActive(item.path)}
+      aria-label={item.label}
+      use:routeLink={item.path}
+    >
+      <i>{item.icon}</i>
+    </a>
+  {/each}
   <button
     type="button"
     class="ripple square round extra s"
@@ -65,14 +85,6 @@
   >
     <i>add</i>
   </button>
-  <a
-    href="settings"
-    class:active={routerState.isActive("settings")}
-    aria-label="設定"
-    use:routeLink
-  >
-    <i>settings</i>
-  </a>
 </nav>
 
 <!-- ナビゲーションドロワー -->
@@ -89,42 +101,32 @@
     </button>
   </header>
   <ul class="list nav-drawer-list">
-    <li class="nav-drawer-item">
-      <a
-        href="dashboard"
-        class="wave nav-drawer-link"
-        class:active={routerState.isActive("dashboard")}
-        onclick={toggleNavDrawer}
-        use:routeLink
-      >
-        <i>dashboard</i>
-        <span>ダッシュボード</span>
-      </a>
-    </li>
-    <li class="nav-drawer-item">
-      <a
-        href="settings"
-        class="wave nav-drawer-link"
-        class:active={routerState.isActive("settings")}
-        onclick={toggleNavDrawer}
-        use:routeLink
-      >
-        <i>settings</i>
-        <span>設定</span>
-      </a>
-    </li>
-    <li class="nav-drawer-item">
-      <a
-        href="about"
-        class="wave nav-drawer-link"
-        class:active={routerState.isActive("about")}
-        onclick={toggleNavDrawer}
-        use:routeLink
-      >
-        <i>info</i>
-        <span>{APP_TITLE}について</span>
-      </a>
-    </li>
+    {#each settingsState.drawerMenuItems as item (item.id)}
+      <li class="nav-drawer-item">
+        <a
+          href={routerState.resolveHref(item.path)}
+          class="wave nav-drawer-link"
+          class:active={routerState.isActive(item.path)}
+          onclick={toggleNavDrawer}
+          use:routeLink={item.path}
+        >
+          <i>{item.icon}</i>
+          <span>{item.label}</span>
+        </a>
+      </li>
+    {/each}
+    {#if settingsState.hasPinConfigured}
+      <li class="nav-drawer-item">
+        <button
+          type="button"
+          class="wave nav-drawer-link transparent max left-align"
+          onclick={lockWithDrawerClose}
+        >
+          <i>lock</i>
+          <span>画面をロック</span>
+        </button>
+      </li>
+    {/if}
   </ul>
 </dialog>
 
