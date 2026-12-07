@@ -6,6 +6,7 @@
     "module": "ESNext",
     "resolveJsonModule": true,
     "lib": ["DOM", "DOM.Iterable", "ESNext"],
+    "types": ["bun"],
     "skipLibCheck": true,
     "removeComments": true,
     /* Bundler mode */
@@ -16,10 +17,11 @@
     "noEmit": true,
     /* Linting */
     "strict": true,
+    "erasableSyntaxOnly": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true
   },
-  "include": ["src"]
+  "include": ["src", "tests"]
 }

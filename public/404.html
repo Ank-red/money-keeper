@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>MoneyKeeper</title>
+    <script>
+      (function () {
+        var repoBase = "/money-keeper/";
+        var pathname = window.location.pathname;
+        var base = pathname.indexOf(repoBase) === 0 ? repoBase : "/";
+        var target =
+          window.location.pathname +
+          window.location.search +
+          window.location.hash;
+        try {
+          window.sessionStorage.setItem("mk:spa-redirect", target);
+        } catch (_err) {
+          // sessionStorage が利用できない環境でも安全にベースへ戻す
+        }
+        window.location.replace(base);
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p>JavaScript を有効にして MoneyKeeper を開いてください。</p>
+    </noscript>
+  </body>
+</html>
