@@ -1,5 +1,22 @@
 # 更新履歴
 
+## [0.1.5-pre.2] - 2026-12-07
+
+### ✨ 追加
+
+- ウィジェット永続化・カスタムページ・メニュー設定・PIN ロック画面・設定拡張を実装 ([`6f77600`](https://github.com/Ank-red/money-keeper/commit/6f77600))
+- AccountsView・TimelineView・ImportView・取引編集削除対応を実装 ([`ddf993b`](https://github.com/Ank-red/money-keeper/commit/ddf993b))
+- 安全数式パーサー・XSS 安全 Markdown・CSV/非実行メールインポーターを実装 ([`e0a05a0`](https://github.com/Ank-red/money-keeper/commit/e0a05a0))
+- Dexie v2 マイグレーション・名寄せエンジン・バックアップ・PIN ロック・状態層を整備 ([`8de9ea4`](https://github.com/Ank-red/money-keeper/commit/8de9ea4))
+
+### 🛠️ 変更・改善
+
+- 画面コンポーネントを src/pages から src/views へ再編 ([`efb0618`](https://github.com/Ank-red/money-keeper/commit/efb0618))
+
+### 🐛 修正
+
+- PIN ロック有効時の起動直後チラつきを軽量キャッシュと描画ガードで防止 ([`f1ce2a1`](https://github.com/Ank-red/money-keeper/commit/f1ce2a1))
+
 ## [0.1.5-pre.1] - 2026-12-07
 
 ### ✨ 追加
