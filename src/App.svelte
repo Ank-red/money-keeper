@@ -2,11 +2,11 @@
   import { onMount } from "svelte";
   import DialogTransaction from "./components/DialogTransaction.svelte";
   import Header from "./components/Header.svelte";
-  import About from "./pages/About.svelte";
-  import DashBoard from "./pages/Dashboard.svelte";
-  import Introduction from "./pages/Introduction.svelte";
-  import NotFound from "./pages/NotFound.svelte";
-  import Settings from "./pages/Settings.svelte";
+  import AboutView from "./views/AboutView.svelte";
+  import DashboardView from "./views/DashboardView.svelte";
+  import IntroductionView from "./views/IntroductionView.svelte";
+  import NotFoundView from "./views/NotFoundView.svelte";
+  import SettingsView from "./views/SettingsView.svelte";
   import { ledgerState } from "./states/ledgerState.svelte";
   import { routerState } from "./states/routerState.svelte";
   import { settingsState } from "./states/settingsState.svelte";
@@ -23,15 +23,15 @@
   <Header />
   <main class="responsive">
     {#if routerState.currentPath === ""}
-      <Introduction />
+      <IntroductionView />
     {:else if routerState.currentPath === "dashboard"}
-      <DashBoard />
+      <DashboardView />
     {:else if routerState.currentPath === "settings"}
-      <Settings />
+      <SettingsView />
     {:else if routerState.currentPath === "about"}
-      <About />
+      <AboutView />
     {:else}
-      <NotFound />
+      <NotFoundView />
     {/if}
   </main>
   <DialogTransaction />
