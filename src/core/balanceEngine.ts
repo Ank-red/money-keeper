@@ -1,0 +1,277 @@
+/**
+ * 残高・月次収支・カテゴリ別支出・予算消化率の純粋集計エンジン
+ *
+ * Svelte や IndexedDB に一切依存しない純粋関数群として実装する。
+ */
+
+import {
+  type Account,
+  type AccountBalanceSummary,
+  type Budget,
+  type BudgetProgress,
+  type Category,
+  type CategoryExpenseSummary,
+  type MonthlySummary,
+  type Transaction,
+  UNCATEGORIZED_CATEGORY_ID,
+} from "./types";
+
+/**
+ * 指定口座の現在残高および収支・振替内訳を算出する
+ */
+export function calculateAccountBalance(
+  account: Account,
+  transactions: readonly Transaction[],
+): AccountBalanceSummary {
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let transferInTotal = 0;
+  let transferOutTotal = 0;
+
+  for (const tx of transactions) {
+    const amount = Math.abs(tx.amount);
+    if (tx.type === "income") {
+      if (tx.accountId === account.id) {
+        incomeTotal += amount;
+      }
+    } else if (tx.type === "expense") {
+      if (tx.accountId === account.id) {
+        expenseTotal += amount;
+      }
+    } else if (tx.type === "transfer") {
+      if (tx.accountId === account.id) {
+        transferOutTotal += amount;
+      }
+      if (tx.toAccountId === account.id) {
+        transferInTotal += amount;
+      }
+    }
+  }
+
+  const currentBalance =
+    account.initialBalance +
+    incomeTotal -
+    expenseTotal +
+    transferInTotal -
+    transferOutTotal;
+
+  return {
+    accountId: account.id,
+    accountName: account.name,
+    accountType: account.type,
+    archived: account.archived,
+    initialBalance: account.initialBalance,
+    incomeTotal,
+    expenseTotal,
+    transferInTotal,
+    transferOutTotal,
+    currentBalance,
+  };
+}
+
+/**
+ * 全口座の現在残高サマリを一括算出する
+ */
+export function calculateAllAccountBalances(
+  accounts: readonly Account[],
+  transactions: readonly Transaction[],
+): AccountBalanceSummary[] {
+  return accounts.map((account) =>
+    calculateAccountBalance(account, transactions),
+  );
+}
+
+/**
+ * 口座残高サマリ一覧から総資産額を算出する
+ *
+ * 既定ではアーカイブ済み口座を除外する。
+ */
+export function calculateTotalAssets(
+  balances: readonly AccountBalanceSummary[],
+  includeArchived: boolean = false,
+): number {
+  let total = 0;
+  for (const summary of balances) {
+    if (!includeArchived && summary.archived) {
+      continue;
+    }
+    total += summary.currentBalance;
+  }
+  return total;
+}
+
+/**
+ * 指定年月（`YYYY-MM`）に該当する取引のみを抽出する
+ */
+export function filterTransactionsByMonth(
+  transactions: readonly Transaction[],
+  yearMonth: string,
+): Transaction[] {
+  const prefix = `${yearMonth}-`;
+  return transactions.filter((tx) => tx.date.startsWith(prefix));
+}
+
+/**
+ * 指定年月（`YYYY-MM`）の月次収支サマリを算出する
+ *
+ * 口座間振替は総収入・総支出には計上せず、`transferTotal` に分離集計する。
+ */
+export function calculateMonthlySummary(
+  transactions: readonly Transaction[],
+  yearMonth: string,
+): MonthlySummary {
+  const monthlyTransactions = filterTransactionsByMonth(
+    transactions,
+    yearMonth,
+  );
+  let incomeTotal = 0;
+  let expenseTotal = 0;
+  let transferTotal = 0;
+
+  for (const tx of monthlyTransactions) {
+    const amount = Math.abs(tx.amount);
+    if (tx.type === "income") {
+      incomeTotal += amount;
+    } else if (tx.type === "expense") {
+      expenseTotal += amount;
+    } else if (tx.type === "transfer") {
+      transferTotal += amount;
+    }
+  }
+
+  return {
+    yearMonth,
+    incomeTotal,
+    expenseTotal,
+    netAmount: incomeTotal - expenseTotal,
+    transferTotal,
+    transactionCount: monthlyTransactions.length,
+  };
+}
+
+/**
+ * カテゴリ別の支出合計と構成比を算出する（支出額降順）
+ *
+ * `yearMonth` を指定した場合は対象月の支出のみを集計する。
+ */
+export function calculateCategoryExpenses(
+  transactions: readonly Transaction[],
+  categories: readonly Category[],
+  yearMonth?: string,
+): CategoryExpenseSummary[] {
+  const targetTransactions = yearMonth
+    ? filterTransactionsByMonth(transactions, yearMonth)
+    : transactions;
+
+  const categoryMap = new Map<string, Category>();
+  for (const category of categories) {
+    categoryMap.set(category.id, category);
+  }
+
+  const bucketMap = new Map<
+    string,
+    { amount: number; transactionCount: number }
+  >();
+  let grandTotal = 0;
+
+  for (const tx of targetTransactions) {
+    if (tx.type !== "expense") {
+      continue;
+    }
+    const amount = Math.abs(tx.amount);
+    const key =
+      tx.categoryId && categoryMap.has(tx.categoryId)
+        ? tx.categoryId
+        : UNCATEGORIZED_CATEGORY_ID;
+
+    const current = bucketMap.get(key);
+    if (current) {
+      current.amount += amount;
+      current.transactionCount += 1;
+    } else {
+      bucketMap.set(key, { amount, transactionCount: 1 });
+    }
+    grandTotal += amount;
+  }
+
+  const summaries: CategoryExpenseSummary[] = [];
+  for (const [categoryId, stats] of bucketMap.entries()) {
+    const category = categoryMap.get(categoryId);
+    const percentage =
+      grandTotal > 0 ? Math.round((stats.amount / grandTotal) * 1000) / 10 : 0;
+
+    summaries.push({
+      categoryId,
+      categoryName: category?.name ?? "未分類",
+      color: category?.color ?? "#9e9e9e",
+      icon: category?.icon ?? "label",
+      amount: stats.amount,
+      percentage,
+      transactionCount: stats.transactionCount,
+    });
+  }
+
+  summaries.sort(
+    (a, b) => b.amount - a.amount || a.categoryId.localeCompare(b.categoryId),
+  );
+  return summaries;
+}
+
+/**
+ * 単一の予算設定に対する消化状況を算出する
+ */
+export function calculateBudgetProgress(
+  budget: Budget,
+  transactions: readonly Transaction[],
+  targetYearMonth?: string,
+): BudgetProgress {
+  const effectiveYearMonth = budget.yearMonth ?? targetYearMonth;
+  const scopedTransactions = effectiveYearMonth
+    ? filterTransactionsByMonth(transactions, effectiveYearMonth)
+    : transactions;
+
+  let spentAmount = 0;
+  for (const tx of scopedTransactions) {
+    if (tx.type !== "expense") {
+      continue;
+    }
+    if (budget.categoryId && tx.categoryId !== budget.categoryId) {
+      continue;
+    }
+    spentAmount += Math.abs(tx.amount);
+  }
+
+  const limitAmount = Math.max(0, budget.limitAmount);
+  const remainingAmount = limitAmount - spentAmount;
+  const usageRate = limitAmount > 0 ? spentAmount / limitAmount : 0;
+  const usagePercent = Math.round(usageRate * 1000) / 10;
+
+  return {
+    budgetId: budget.id,
+    categoryId: budget.categoryId,
+    yearMonth: effectiveYearMonth,
+    limitAmount,
+    spentAmount,
+    remainingAmount,
+    usageRate,
+    usagePercent,
+    isOverBudget: spentAmount > limitAmount,
+  };
+}
+
+/**
+ * 指定年月に適用される全予算の消化状況を一括算出する
+ */
+export function calculateAllBudgetProgresses(
+  budgets: readonly Budget[],
+  transactions: readonly Transaction[],
+  targetYearMonth: string,
+): BudgetProgress[] {
+  return budgets
+    .filter(
+      (budget) => !budget.yearMonth || budget.yearMonth === targetYearMonth,
+    )
+    .map((budget) =>
+      calculateBudgetProgress(budget, transactions, targetYearMonth),
+    );
+}
