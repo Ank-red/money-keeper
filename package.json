@@ -24,8 +24,8 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "vite",
-    "check": "svelte-check --tsconfig ./tsconfig.json && bun check --no-script && bun fmt",
-    "check:ci": "svelte-check --tsconfig ./tsconfig.json && bun check --no-script && bun fmt --check",
+    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
+    "check:ci": "svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
     "test": "bun test",
     "build": "bun run check:ci && vite build",
     "preview": "bun run build && vite preview",
@@ -58,6 +58,7 @@
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.4.5",
+    "@typescript/native": "npm:typescript@7",
     "beercss": "^5.0.3",
     "material-dynamic-colors": "^1.2.0",
     "sass": "^1.108.2",

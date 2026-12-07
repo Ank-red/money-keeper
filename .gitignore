@@ -8,6 +8,7 @@ node_modules
 # Build outputs
 dist
 dist-ssr
+.svelte-check
 
 # Environment & Secrets
 .env.local
