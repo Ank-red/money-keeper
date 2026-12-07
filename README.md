@@ -57,7 +57,7 @@ bun run dev
 
 ## ライセンス
 
-GPL
+本プロジェクトは [GNU General Public License v3.0 (`GPL-3.0-only`)](./LICENSE) の下で公開されています。
 
 ## 更新履歴
 
