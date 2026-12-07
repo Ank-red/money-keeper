@@ -9,7 +9,7 @@
         "svelte-dnd-action": "^0.9.81",
       },
       "devDependencies": {
-        "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.5",
+        "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.6",
         "@sveltejs/vite-plugin-svelte": "^7.3.3",
         "@tsconfig/svelte": "^5.0.9",
         "@types/bun": "^1.4.5",
@@ -27,7 +27,7 @@
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#0853e9f", { "bin": { "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-0853e9f", "sha512-Th5EPB9I8hXiMcJ6KJ5MZ5eXCalGCLxuNW9KlgYq38x6cxpCMYFpNElFUUugEfAKTA10JbsOoDr6lAJTgwBiFg=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#ebe6346", { "bin": { "toolkit-dev": "./cli.ts", "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-ebe6346", "sha512-UphguUId/tyA4OjP+WLh7L6JcLrjrMWLixqm07/2XyEF7F54XbXeG/IiuhVloeTwqGzRheQxVzLWD4DRN2N8Yg=="],
 
     "@apideck/better-ajv-errors": ["@apideck/better-ajv-errors@0.3.7", "", { "dependencies": { "jsonpointer": "^5.0.1", "leven": "^3.1.0" }, "peerDependencies": { "ajv": ">=8" } }, "sha512-TajUJwGWbDwkCx/CZi7tRE8PVB7simCvKJfHUsSdvps+aTM/PDPP4gkLmKnc+x3CE//y9i/nj74GqdL/hwk7Iw=="],
 
