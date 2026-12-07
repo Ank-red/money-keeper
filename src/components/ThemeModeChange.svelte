@@ -1,18 +1,20 @@
 <script lang="ts">
-  import { metaTheme } from "./theme";
+  import { settingsState } from "../states/settingsState.svelte";
 
-  let themeMode = $state(ui("mode"));
-  const themeModeButton = $derived(
-    `${themeMode == "dark" ? "light" : "dark"}_mode`,
+  const iconName = $derived(
+    settingsState.resolvedThemeMode === "dark" ? "light_mode" : "dark_mode",
   );
 
-  const onclick = () => {
-    themeMode = ui("mode") === "dark" ? "light" : "dark";
-    ui("mode", themeMode);
-    metaTheme();
+  const handleToggle = () => {
+    void settingsState.toggleLightDark();
   };
 </script>
 
-<button class="ripple circle fill" aria-label="テーマ切り替え" {onclick}>
-  <i>{themeModeButton}</i>
+<button
+  type="button"
+  class="ripple circle fill"
+  aria-label="テーマ切り替え"
+  onclick={handleToggle}
+>
+  <i>{iconName}</i>
 </button>

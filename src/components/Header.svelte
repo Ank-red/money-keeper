@@ -1,127 +1,112 @@
 <script lang="ts">
   import { link } from "svelte-routing";
+  import { routerState } from "../states/routerState.svelte";
+  import { transactionModal } from "../states/transactionModal.svelte";
   import ThemeModeChange from "./ThemeModeChange.svelte";
 
-  let path = $state(location.pathname.replace(/\/+$/, "").split("/").pop());
-
-  // ナビゲーションドロワーのリンクがクリックされたとき
-  const onclickNavDrawer = () => {
+  // ナビゲーションドロワーを開閉する
+  const toggleNavDrawer = () => {
     ui("#nav-drawer");
   };
-  const toggleDialog = () => {
-    ui("#dialog-transaction");
-  };
 
-  // リンクが押されたときにパスを更新する
-  document.addEventListener("DOMContentLoaded", () => {
-    document.querySelectorAll("a:not(.button)[href]").forEach((link) => {
-      link.addEventListener(
-        "click",
-        () => (path = location.pathname.replace(/\/+$/, "").split("/").pop()),
-      );
-    });
-  });
-
-  // 現在のページパスかどうかを判定する
-  const isActivePath = (href: string | any[]) => {
-    return path === href;
+  // 全画面共通の取引追加ダイアログを開く
+  const openTransactionDialog = () => {
+    transactionModal.open("expense");
   };
 </script>
 
 <!-- アプリバー -->
 <header class="fixed transparent center-align margin">
   <nav class="toolbar elevate primary">
-    <button class="circle transparent" onclick={onclickNavDrawer}>
+    <button
+      type="button"
+      class="circle transparent"
+      aria-label="メニューを開く"
+      onclick={toggleNavDrawer}
+    >
       <i>menu</i>
     </button>
     <div class="max"></div>
-    <button class="ripple transparent l m" onclick={toggleDialog}>
+    <button
+      type="button"
+      class="ripple transparent l m"
+      aria-label="取引を追加"
+      onclick={openTransactionDialog}
+    >
       <i>add</i>
     </button>
-    <a href="dashboard" class="button ripple transparent l m" use:link>
+    <a
+      href="dashboard"
+      class="button ripple transparent l m"
+      class:active={routerState.isActive("dashboard")}
+      use:link
+    >
       <i>dashboard</i>
       <span>ダッシュボード</span>
     </a>
     <ThemeModeChange />
-    <!-- <a class="button ripple circle fill">
-        <i>more_vert</i>
-      </a> -->
   </nav>
 </header>
+
 <!-- タブバー（スマホ） -->
 <nav class="bottom max s">
-  <a href="dashboard" class:active={isActivePath("dashboard")} use:link>
+  <a
+    href="dashboard"
+    class:active={routerState.isActive("dashboard")}
+    aria-label="ダッシュボード"
+    use:link
+  >
     <i>dashboard</i>
   </a>
-  <!-- <a href="/" class:active={isActivePath("/")} use:link>
-        <i>timeline</i>
-      </a> -->
-  <button class="ripple square round extra s" onclick={toggleDialog}>
+  <button
+    type="button"
+    class="ripple square round extra s"
+    aria-label="取引を追加"
+    onclick={openTransactionDialog}
+  >
     <i>add</i>
   </button>
-  <!-- <a href="/" class:active={isActivePath("/")} use:link>
-        <i>calendar_month</i>
-      </a>
-      <a href="/" class:active={isActivePath("/")} use:link>
-        <i>pie_chart</i>
-      </a> -->
+  <a
+    href="settings"
+    class:active={routerState.isActive("settings")}
+    aria-label="設定"
+    use:link
+  >
+    <i>settings</i>
+  </a>
 </nav>
 
+<!-- ナビゲーションドロワー -->
 <dialog id="nav-drawer" class="left">
   <div class="large-space"></div>
   <header>
     <h5 class="max">{APP_TITLE}</h5>
+    <button
+      type="button"
+      class="circle transparent"
+      aria-label="メニューを閉じる"
+      onclick={toggleNavDrawer}
+    >
+      <i>close</i>
+    </button>
   </header>
   <ul class="list">
     <li class="wave round">
       <a
         href="dashboard"
-        class:active={isActivePath("dashboard")}
-        onclick={onclickNavDrawer}
+        class:active={routerState.isActive("dashboard")}
+        onclick={toggleNavDrawer}
         use:link
       >
         <i>dashboard</i>
         <span>ダッシュボード</span>
       </a>
     </li>
-    <!-- <li class="wave round">
-        <a
-          href="/"
-          class:active={isActivePath("/")}
-          onclick={onclickNavDrawer}
-          use:link
-        >
-          <i>timeline</i>
-          <span>タイムライン</span>
-        </a>
-      </li> -->
-    <!-- <li class="wave round">
-        <a
-          href="/"
-          class:active={isActivePath("/")}
-          onclick={onclickNavDrawer}
-          use:link
-        >
-          <i>calendar_month</i>
-          <span>カレンダー</span>
-        </a>
-      </li> -->
-    <!-- <li class="wave round">
-        <a
-          href="/"
-          class:active={isActivePath("/")}
-          onclick={onclickNavDrawer}
-          use:link
-        >
-          <i>pie_chart</i>
-          <span>グラフ</span>
-        </a>
-      </li> -->
     <li class="wave round">
       <a
         href="settings"
-        class:active={isActivePath("settings")}
-        onclick={onclickNavDrawer}
+        class:active={routerState.isActive("settings")}
+        onclick={toggleNavDrawer}
         use:link
       >
         <i>settings</i>
@@ -131,8 +116,8 @@
     <li class="wave round">
       <a
         href="about"
-        class:active={isActivePath("about")}
-        onclick={onclickNavDrawer}
+        class:active={routerState.isActive("about")}
+        onclick={toggleNavDrawer}
         use:link
       >
         <i>info</i>

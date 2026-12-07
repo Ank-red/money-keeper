@@ -1,10 +1,17 @@
 <script lang="ts">
-  export let id: string; // カードを識別するためのID
-  export let title: string; // カードのタイトル
-  export let content: string; // カードの内容 (今回は簡単な文字列)
+  interface Props {
+    /** カードを識別するための固定 ID */
+    id: string;
+    /** カードの見出し */
+    title: string;
+    /** カード本文 */
+    content: string;
+  }
+
+  let { id, title, content }: Props = $props();
 </script>
 
-<article class="fill s12 m6 l3">
+<article class="fill s12 m6 l3" data-card-id={id}>
   <h5>{title}</h5>
   <p>{content}</p>
 </article>

@@ -1,114 +1,110 @@
 <script lang="ts">
   import { dndzone } from "svelte-dnd-action";
-  import { onMount } from "svelte";
   import DashboardCard from "../components/widgets/DashboardCard.svelte";
-  import TransactionForm from "../components/DialogTransaction.svelte";
-  import type { Transaction } from "../components/DialogTransaction.svelte";
-  import { accounts, type Account } from "../stores/accounts"; // accountsストアをインポート
+  import { DEFAULT_DASHBOARD_ORDER, type Transaction } from "../core/types";
+  import { ledgerState } from "../states/ledgerState.svelte";
+  import { settingsState } from "../states/settingsState.svelte";
+  import { transactionModal } from "../states/transactionModal.svelte";
 
-  // カードのデータ型を定義
   interface DashboardItem {
-    id: string; // dndzone で必須
+    id: string;
     title: string;
     content: string;
   }
 
-  // onMount時に初期データとして使うために、別途保持しておく
-  const originalDashboardItems: DashboardItem[] = [
-    { id: "1", title: "今月の収支", content: "収入: ¥100,000, 支出: ¥80,000" },
-    {
-      id: "2",
-      title: "カテゴリー別支出",
-      content: "食費: ¥30,000, 交通費: ¥10,000",
-    },
-    { id: "3", title: "残高の推移", content: "グラフが表示されます" },
-    { id: "4", title: "最近の取引", content: "〇〇に¥500, △△に¥1,200" },
-  ];
+  const flipDurationMs = 200;
 
-  const flipDurationMs = 200; // ドラッグ後のアニメーション時間
+  // ドラッグ中のみ一時的な並び順を保持する
+  let dragOrderOverride = $state<string[] | null>(null);
 
-  // リアクティブ変数
-  let dashboardItems: DashboardItem[] = $state([...originalDashboardItems]);
-  let transactions: Transaction[] = $state([]);
-  let currentAccounts: Account[] = $state([]);
+  const cardContents = $derived.by<Record<string, DashboardItem>>(() => {
+    const monthly = ledgerState.currentMonthSummary;
+    const topCategory = ledgerState.currentMonthCategoryExpenses[0];
+    const recent = ledgerState.sortedTransactions[0];
 
-  // ドラッグ&ドロップのイベントハンドラ
-  function handleDndConsider(e: CustomEvent<{ items: DashboardItem[] }>) {
-    dashboardItems = e.detail.items;
+    return {
+      summary: {
+        id: "summary",
+        title: `今月の収支 (${monthly.yearMonth})`,
+        content: `収入: ¥${monthly.incomeTotal.toLocaleString()} / 支出: ¥${monthly.expenseTotal.toLocaleString()}`,
+      },
+      categories: {
+        id: "categories",
+        title: "カテゴリ別支出",
+        content: topCategory
+          ? `最多: ${topCategory.categoryName} ¥${topCategory.amount.toLocaleString()} (${topCategory.percentage}%)`
+          : "今月の支出はまだありません",
+      },
+      balances: {
+        id: "balances",
+        title: "総資産残高",
+        content: `¥${ledgerState.totalAssets.toLocaleString()}（${ledgerState.activeAccounts.length} 口座）`,
+      },
+      recent: {
+        id: "recent",
+        title: "最近の取引",
+        content: recent
+          ? `${recent.date} ${recent.payee || ledgerState.getCategoryName(recent.categoryId)} ¥${recent.amount.toLocaleString()}`
+          : "まだ取引が登録されていません",
+      },
+    };
+  });
+
+  const dashboardItems = $derived.by<DashboardItem[]>(() => {
+    const order = dragOrderOverride ?? settingsState.dashboardOrder;
+    const orderedIds = [
+      ...order.filter((id) => id in cardContents),
+      ...DEFAULT_DASHBOARD_ORDER.filter((id) => !order.includes(id)),
+    ];
+    return orderedIds.map((id) => cardContents[id]);
+  });
+
+  function handleDndConsider(event: CustomEvent<{ items: DashboardItem[] }>) {
+    dragOrderOverride = event.detail.items.map((item) => item.id);
   }
 
-  function handleDndFinalize(e: CustomEvent<{ items: DashboardItem[] }>) {
-    dashboardItems = e.detail.items;
-    // カードのIDの配列だけを保存する
-    const orderedIds = dashboardItems.map((item) => item.id);
-    localStorage.setItem("dashboardOrder", JSON.stringify(orderedIds));
-    console.log("Finalized order saved:", orderedIds);
+  function handleDndFinalize(event: CustomEvent<{ items: DashboardItem[] }>) {
+    const orderedIds = event.detail.items.map((item) => item.id);
+    dragOrderOverride = null;
+    void settingsState.setDashboardOrder(orderedIds);
   }
 
-  // TransactionFormからのイベントハンドラ
-  function handleAddTransaction(newTransaction: Transaction) {
-    transactions = [...transactions, newTransaction]; // 新しい取引を追加
+  function formatAmount(tx: Transaction): string {
+    const prefix =
+      tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄ ";
+    return `${prefix}¥${tx.amount.toLocaleString()}`;
   }
 
-  onMount(() => {
-    // ダッシュボードの順序を読み込むロジック
-    const storedOrder = localStorage.getItem("dashboardOrder");
-    if (storedOrder) {
-      const orderedIds: string[] = JSON.parse(storedOrder);
-      // 保存された順序に基づいてdashboardItemsを並べ替える
-      const reorderedItems: DashboardItem[] = [];
-      for (const id of orderedIds) {
-        const item = originalDashboardItems.find((d) => d.id === id); // originalDashboardItemsは初期データ
-        if (item) {
-          reorderedItems.push(item);
-        }
-      }
-      // もし新しいカードが追加されたり、古いカードが削除されたりした場合の考慮も必要
-      // 例えば、reorderedItemsに含まれていない新規カードを最後に追加するなど
-      const newItems = originalDashboardItems.filter(
-        (item) => !orderedIds.includes(item.id),
-      );
-      dashboardItems = [...reorderedItems, ...newItems];
+  function formatAccountLabel(tx: Transaction): string {
+    const fromName = ledgerState.getAccountName(tx.accountId);
+    if (tx.type === "transfer") {
+      return `${fromName} → ${ledgerState.getAccountName(tx.toAccountId)}`;
     }
-
-    // ローカルストレージから取引履歴を読み込む
-    const storedTransactions = localStorage.getItem("transactions");
-    if (storedTransactions) {
-      transactions = JSON.parse(storedTransactions);
-      console.log("Loaded transactions:", transactions);
-    }
-  });
-
-  // エフェクト
-  // transactionsが変更されたらローカルストレージに保存する
-  $effect(() => {
-    localStorage.setItem("transactions", JSON.stringify(transactions));
-    console.log("transactions changed, saving to localStorage:", transactions); // 保存時のログ
-  });
-
-  // $state()で定義したリアクティブ変数にストアの値を購読して反映させる
-  $effect(() => {
-    const unsubscribe = accounts.subscribe((value) => {
-      currentAccounts = value;
-    });
-    return unsubscribe;
-  });
+    return fromName;
+  }
 </script>
 
 <section id="page-home">
-  <h2>ダッシュボード（テスト用）</h2>
-  <article>
-    <progress class="max inverse-primary-text" value="1802" max="3000"
-    ></progress>
-    <span>食費</span>
-    <h2 class="no-margin">1802円</h2>
-    <span>/ 3000円</span>
-  </article>
+  <header class="row dashboard-header">
+    <h2 class="max no-margin">ダッシュボード</h2>
+    <button
+      type="button"
+      class="primary"
+      onclick={() => transactionModal.open("expense")}
+    >
+      <i>add</i>
+      <span>取引を追加</span>
+    </button>
+  </header>
 
-  <TransactionForm addTransaction={handleAddTransaction} />
+  {#if ledgerState.errorMessage}
+    <article class="error-container">
+      <p class="no-margin">{ledgerState.errorMessage}</p>
+    </article>
+  {/if}
 
   <div
-    class="grid"
+    class="grid dashboard-grid"
     use:dndzone={{ items: dashboardItems, flipDurationMs }}
     onconsider={handleDndConsider}
     onfinalize={handleDndFinalize}
@@ -118,19 +114,80 @@
     {/each}
   </div>
 
-  <h2 class="text-xl font-bold mt-8">取引履歴（テスト用）</h2>
-  <ul class="list">
-    {#each transactions as transaction (transaction.id)}
-      <li class="item p-2 my-2 variant-soft">
-        <span class="font-bold">{transaction.date}</span>:
-        {transaction.type === "expense"
-          ? "-"
-          : "+"}{transaction.amount.toLocaleString()}円 ({currentAccounts.find(
-          (a) => a.id === transaction.accountId,
-        )?.name || "不明"})
-        {transaction.payee ? ` - ${transaction.payee}` : ""}
-        {transaction.description ? ` (${transaction.description})` : ""}
-      </li>
-    {/each}
-  </ul>
+  <article class="transactions-section">
+    <h5 class="no-margin">取引履歴</h5>
+    <div class="small-space"></div>
+    {#if ledgerState.sortedTransactions.length === 0}
+      <p class="no-margin">
+        まだ取引がありません。右上の「取引を追加」ボタンから登録できます。
+      </p>
+    {:else}
+      <ul class="list border">
+        {#each ledgerState.sortedTransactions as transaction (transaction.id)}
+          <li class="transaction-row">
+            <div class="max transaction-meta">
+              <div class="bold">
+                {transaction.date}
+                {#if transaction.type !== "transfer"}
+                  ・{ledgerState.getCategoryName(transaction.categoryId)}
+                {:else}
+                  ・口座間振替
+                {/if}
+              </div>
+              <div>
+                <span>{formatAccountLabel(transaction)}</span>
+                {#if transaction.payee}
+                  <span> / {transaction.payee}</span>
+                {/if}
+                {#if transaction.description}
+                  <span>（{transaction.description}）</span>
+                {/if}
+              </div>
+            </div>
+            <span
+              class="bold transaction-amount"
+              class:error-text={transaction.type === "expense"}
+              class:primary-text={transaction.type === "income"}
+            >
+              {formatAmount(transaction)}
+            </span>
+            <button
+              type="button"
+              class="circle transparent"
+              aria-label="この取引を削除"
+              onclick={() => void ledgerState.deleteTransaction(transaction.id)}
+            >
+              <i>delete</i>
+            </button>
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </article>
 </section>
+
+<style lang="scss">
+  .dashboard-header {
+    margin-bottom: 1rem;
+  }
+
+  .dashboard-grid {
+    margin-bottom: 1.5rem;
+  }
+
+  .transactions-section {
+    margin-top: 1rem;
+  }
+
+  .transaction-row {
+    gap: 0.75rem;
+  }
+
+  .transaction-meta {
+    min-width: 0;
+  }
+
+  .transaction-amount {
+    white-space: nowrap;
+  }
+</style>
