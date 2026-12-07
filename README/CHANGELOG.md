@@ -1,243 +1,258 @@
 # 更新履歴
 
-## [Unreleased]
+## [0.1.5-pre.1] - 2026-12-07
+
+### ✨ 追加
+
+- コアデータモデル・Dexie 永続化基盤・残高集計エンジンを追加 ([`e56b0bd`](https://github.com/Ank-red/money-keeper/commit/e56b0bd))
+
+### 🛠️ 変更・改善
+
+- 全画面・ダイアログ・スタイルを BeerCSS v5 仕様へ適合 ([`a3a3439`](https://github.com/Ank-red/money-keeper/commit/a3a3439))
+- 全依存パッケージを最新化し svelte-routing を自前軽量ルータへ置換 ([`783068f`](https://github.com/Ank-red/money-keeper/commit/783068f))
+- Svelte 5 Runes 状態層へ移行し重大 UI バグと取引登録フローを修復 ([`e239427`](https://github.com/Ank-red/money-keeper/commit/e239427))
+
+### 🐛 修正
+
+- index.html の重複属性・zoom 制限および旧名義・ID 重複を修正 ([`f00e14f`](https://github.com/Ank-red/money-keeper/commit/f00e14f))
+- vite.config.ts と uuid 参照を修復し @ankred/toolkit-dev v1.0.0-pre.3 および Bun デプロイへ統一 ([`c9240fb`](https://github.com/Ank-red/money-keeper/commit/c9240fb))
 
 ### 📝 その他
 
-- 実装すべき機能を更新 ([`1637468`](https://github.com/ank-red/money-keeper/commit/1637468))
-- 活動名義変更に伴うAboutの変更 ([`5dd568b`](https://github.com/ank-red/money-keeper/commit/5dd568b))
-- スペルをミスってるファイルがなぜか放置されていたのを削除 ([`c39f18c`](https://github.com/ank-red/money-keeper/commit/c39f18c))
+- 実装すべき機能を更新 ([`1637468`](https://github.com/Ank-red/money-keeper/commit/1637468))
+- 活動名義変更に伴うAboutの変更 ([`5dd568b`](https://github.com/Ank-red/money-keeper/commit/5dd568b))
+- スペルをミスってるファイルがなぜか放置されていたのを削除 ([`c39f18c`](https://github.com/Ank-red/money-keeper/commit/c39f18c))
 
 ## [0.1.4] - 2025-06-11
 
 ### 🐛 修正
 
-- beercssの更新とそれに伴う改修 ([`1ffc5fa`](https://github.com/ank-red/money-keeper/commit/1ffc5fa))
+- beercssの更新とそれに伴う改修 ([`1ffc5fa`](https://github.com/Ank-red/money-keeper/commit/1ffc5fa))
 
 ### 📝 その他
 
-- AIによるコードの整理 ([`ac60fe6`](https://github.com/ank-red/money-keeper/commit/ac60fe6))
-- NPMパッケージアップデート ([`f246314`](https://github.com/ank-red/money-keeper/commit/f246314))
+- AIによるコードの整理 ([`ac60fe6`](https://github.com/Ank-red/money-keeper/commit/ac60fe6))
+- NPMパッケージアップデート ([`f246314`](https://github.com/Ank-red/money-keeper/commit/f246314))
 
 ## [0.1.3] - 2025-05-27
 
 ### ✨ 追加
 
-- アプリについてのページに開発者と協力してくれたAIを掲載。およびカードデザインを変更 ([`7b266eb`](https://github.com/ank-red/money-keeper/commit/7b266eb))
+- アプリについてのページに開発者と協力してくれたAIを掲載。およびカードデザインを変更 ([`7b266eb`](https://github.com/Ank-red/money-keeper/commit/7b266eb))
 
 ### 🐛 修正
 
-- スマホ表示の際に表示内容がタブバーの後ろに隠れることがある不具合の修正 ([`0d86216`](https://github.com/ank-red/money-keeper/commit/0d86216))
-- 新機能のデザインや挙動周りを調整 ([`6e4600c`](https://github.com/ank-red/money-keeper/commit/6e4600c))
+- スマホ表示の際に表示内容がタブバーの後ろに隠れることがある不具合の修正 ([`0d86216`](https://github.com/Ank-red/money-keeper/commit/0d86216))
+- 新機能のデザインや挙動周りを調整 ([`6e4600c`](https://github.com/Ank-red/money-keeper/commit/6e4600c))
 
 ### 📝 その他
 
-- NPMパッケージアップデート ([`2e8f28c`](https://github.com/ank-red/money-keeper/commit/2e8f28c))
-- README更新 ([`a667409`](https://github.com/ank-red/money-keeper/commit/a667409))
+- NPMパッケージアップデート ([`2e8f28c`](https://github.com/Ank-red/money-keeper/commit/2e8f28c))
+- README更新 ([`a667409`](https://github.com/Ank-red/money-keeper/commit/a667409))
 
 ## [0.1.2] - 2025-05-26
 
 ### ✨ 追加
 
-- 家計簿履歴機能の実装 ([`f2bec33`](https://github.com/ank-red/money-keeper/commit/f2bec33))
-- ダッシュボードにドラッグアンドドロップできるウィジェットを配置できる機能を実装 ([`08e6e32`](https://github.com/ank-red/money-keeper/commit/08e6e32))
+- 家計簿履歴機能の実装 ([`f2bec33`](https://github.com/Ank-red/money-keeper/commit/f2bec33))
+- ダッシュボードにドラッグアンドドロップできるウィジェットを配置できる機能を実装 ([`08e6e32`](https://github.com/Ank-red/money-keeper/commit/08e6e32))
 
 ### 📝 その他
 
-- NPMパッケージアップデート ([`cc6a7b6`](https://github.com/ank-red/money-keeper/commit/cc6a7b6))
-- ディレクトリの整理 ([`3a32fa6`](https://github.com/ank-red/money-keeper/commit/3a32fa6))
-- README関連ファイルのファイル名ミスを修正 ([`36924f7`](https://github.com/ank-red/money-keeper/commit/36924f7))
-- NPMパッケージアップデート ([`15697ce`](https://github.com/ank-red/money-keeper/commit/15697ce))
+- NPMパッケージアップデート ([`cc6a7b6`](https://github.com/Ank-red/money-keeper/commit/cc6a7b6))
+- ディレクトリの整理 ([`3a32fa6`](https://github.com/Ank-red/money-keeper/commit/3a32fa6))
+- README関連ファイルのファイル名ミスを修正 ([`36924f7`](https://github.com/Ank-red/money-keeper/commit/36924f7))
+- NPMパッケージアップデート ([`15697ce`](https://github.com/Ank-red/money-keeper/commit/15697ce))
 
 ## [0.1.1] - 2025-05-25
 
 ### ✨ 追加
 
-- ユーザーカラー設定にプリセットボタンを設置 ([`65de262`](https://github.com/ank-red/money-keeper/commit/65de262))
+- ユーザーカラー設定にプリセットボタンを設置 ([`65de262`](https://github.com/Ank-red/money-keeper/commit/65de262))
 
 ### 🐛 修正
 
-- metaタグのtheme-colorを修正 ([`93704c1`](https://github.com/ank-red/money-keeper/commit/93704c1))
+- metaタグのtheme-colorを修正 ([`93704c1`](https://github.com/Ank-red/money-keeper/commit/93704c1))
 
 ### 📝 その他
 
-- README.mdから「実装すべき機能」と「更新履歴の書き方」セクションをREADME/CONTRIBUTING.mdに移動 ([`b8d54d2`](https://github.com/ank-red/money-keeper/commit/b8d54d2))
+- README.mdから「実装すべき機能」と「更新履歴の書き方」セクションをREADME/CONTRIBUTING.mdに移動 ([`b8d54d2`](https://github.com/Ank-red/money-keeper/commit/b8d54d2))
 
 ## [0.1.0] - 2025-05-07
 
 ### ✨ 追加
 
-- 色選択用のカラーピッカーを導入 ([`8c24ad2`](https://github.com/ank-red/money-keeper/commit/8c24ad2))
+- 色選択用のカラーピッカーを導入 ([`8c24ad2`](https://github.com/Ank-red/money-keeper/commit/8c24ad2))
 
 ### 🛠️ 変更・改善
 
-- ボタンのクリック時のアニメーションをrippleに変更 ([`ab6ef5a`](https://github.com/ank-red/money-keeper/commit/ab6ef5a))
+- ボタンのクリック時のアニメーションをrippleに変更 ([`ab6ef5a`](https://github.com/Ank-red/money-keeper/commit/ab6ef5a))
 
 ### 🐛 修正
 
-- アプリバーのダッシュボードボタンのリンク先が誤っていたのを修正 ([`eebbe06`](https://github.com/ank-red/money-keeper/commit/eebbe06))
+- アプリバーのダッシュボードボタンのリンク先が誤っていたのを修正 ([`eebbe06`](https://github.com/Ank-red/money-keeper/commit/eebbe06))
 
 ### 🗑️ 削除
 
-- 設定から不要になったコードを削除 ([`448fb9e`](https://github.com/ank-red/money-keeper/commit/448fb9e))
+- 設定から不要になったコードを削除 ([`448fb9e`](https://github.com/Ank-red/money-keeper/commit/448fb9e))
 
 ### 📝 その他
 
-- README更新 ([`e2b9217`](https://github.com/ank-red/money-keeper/commit/e2b9217))
-- テーマモード切り替えボタンのコードを新しい記法に更新など ([`1cc9ac6`](https://github.com/ank-red/money-keeper/commit/1cc9ac6))
-- テーマモード切り替えボタンのコードを新しい記法に更新 ([`00a6030`](https://github.com/ank-red/money-keeper/commit/00a6030))
+- README更新 ([`e2b9217`](https://github.com/Ank-red/money-keeper/commit/e2b9217))
+- テーマモード切り替えボタンのコードを新しい記法に更新など ([`1cc9ac6`](https://github.com/Ank-red/money-keeper/commit/1cc9ac6))
+- テーマモード切り替えボタンのコードを新しい記法に更新 ([`00a6030`](https://github.com/Ank-red/money-keeper/commit/00a6030))
 
 ## [0.0.10] - 2025-05-07
 
 ### 🐛 修正
 
-- PWAが正常に動作しない不具合を修正 ([`1ce90ad`](https://github.com/ank-red/money-keeper/commit/1ce90ad))
+- PWAが正常に動作しない不具合を修正 ([`1ce90ad`](https://github.com/Ank-red/money-keeper/commit/1ce90ad))
 
 ### 📝 その他
 
-- Revert "test" ([`fe3bd80`](https://github.com/ank-red/money-keeper/commit/fe3bd80))
-- test ([`caa186e`](https://github.com/ank-red/money-keeper/commit/caa186e))
+- Revert "test" ([`fe3bd80`](https://github.com/Ank-red/money-keeper/commit/fe3bd80))
+- test ([`caa186e`](https://github.com/Ank-red/money-keeper/commit/caa186e))
 
 ## [0.0.9] - 2025-05-07
 
 ### ✨ 追加
 
-- OGP対応 ([`a6bf9c8`](https://github.com/ank-red/money-keeper/commit/a6bf9c8))
-- PWA対応 ([`76354ad`](https://github.com/ank-red/money-keeper/commit/76354ad))
+- OGP対応 ([`a6bf9c8`](https://github.com/Ank-red/money-keeper/commit/a6bf9c8))
+- PWA対応 ([`76354ad`](https://github.com/Ank-red/money-keeper/commit/76354ad))
 
 ### 🛠️ 変更・改善
 
-- ユーザーカラーに画像を設定する機能は廃止 ([`89f58fc`](https://github.com/ank-red/money-keeper/commit/89f58fc))
+- ユーザーカラーに画像を設定する機能は廃止 ([`89f58fc`](https://github.com/Ank-red/money-keeper/commit/89f58fc))
 
 ### 🐛 修正
 
-- イントロダクションがモバイルだと表示が崩れるのを修正 ([`b096af1`](https://github.com/ank-red/money-keeper/commit/b096af1))
+- イントロダクションがモバイルだと表示が崩れるのを修正 ([`b096af1`](https://github.com/Ank-red/money-keeper/commit/b096af1))
 
 ## [0.0.8] - 2025-05-07
 
 ### ✨ 追加
 
-- 各種フォントを指定、同梱 ([`0568813`](https://github.com/ank-red/money-keeper/commit/0568813))
-- イントロダクションページを追加 ([`d4fa147`](https://github.com/ank-red/money-keeper/commit/d4fa147))
+- 各種フォントを指定、同梱 ([`0568813`](https://github.com/Ank-red/money-keeper/commit/0568813))
+- イントロダクションページを追加 ([`d4fa147`](https://github.com/Ank-red/money-keeper/commit/d4fa147))
 
 ### 🛠️ 変更・改善
 
-- Introductionで使用する画像をWEBPに置き換え ([`3f3196c`](https://github.com/ank-red/money-keeper/commit/3f3196c))
-- ダッシュボードのパスはdashboardに変更。および相対パスの不具合を修正 ([`b8f8aee`](https://github.com/ank-red/money-keeper/commit/b8f8aee))
+- Introductionで使用する画像をWEBPに置き換え ([`3f3196c`](https://github.com/Ank-red/money-keeper/commit/3f3196c))
+- ダッシュボードのパスはdashboardに変更。および相対パスの不具合を修正 ([`b8f8aee`](https://github.com/Ank-red/money-keeper/commit/b8f8aee))
 
 ## [0.0.7] - 2025-05-07
 
 ### ✨ 追加
 
-- 現在表示されているページに合わせてタブバーのボタンとナビゲーションドロワーのボタンを強調 ([`4d42d82`](https://github.com/ank-red/money-keeper/commit/4d42d82))
+- 現在表示されているページに合わせてタブバーのボタンとナビゲーションドロワーのボタンを強調 ([`4d42d82`](https://github.com/Ank-red/money-keeper/commit/4d42d82))
 
 ### 🛠️ 変更・改善
 
-- デザイン微調整、未実装ボタンの削除、コード整理など ([`3a8d0a8`](https://github.com/ank-red/money-keeper/commit/3a8d0a8))
-- Linkタグをaタグでの指定に変更 ([`3da9aef`](https://github.com/ank-red/money-keeper/commit/3da9aef))
+- デザイン微調整、未実装ボタンの削除、コード整理など ([`3a8d0a8`](https://github.com/Ank-red/money-keeper/commit/3a8d0a8))
+- Linkタグをaタグでの指定に変更 ([`3da9aef`](https://github.com/Ank-red/money-keeper/commit/3da9aef))
 
 ### 📝 その他
 
-- viteconfig修正 ([`06d0abb`](https://github.com/ank-red/money-keeper/commit/06d0abb))
-- GithubActions整理 ([`f23ed9e`](https://github.com/ank-red/money-keeper/commit/f23ed9e))
-- GithubActions修正 ([`8a9c88f`](https://github.com/ank-red/money-keeper/commit/8a9c88f))
+- viteconfig修正 ([`06d0abb`](https://github.com/Ank-red/money-keeper/commit/06d0abb))
+- GithubActions整理 ([`f23ed9e`](https://github.com/Ank-red/money-keeper/commit/f23ed9e))
+- GithubActions修正 ([`8a9c88f`](https://github.com/Ank-red/money-keeper/commit/8a9c88f))
 
 ## [0.0.6] - 2025-05-07
 
 ### ✨ 追加
 
-- NotFoundページを追加 ([`6e60fca`](https://github.com/ank-red/money-keeper/commit/6e60fca))
+- NotFoundページを追加 ([`6e60fca`](https://github.com/Ank-red/money-keeper/commit/6e60fca))
 
 ### 🐛 修正
 
-- ベースパス変更時にルーティングが正常に動作しない不具合を修正 ([`eeed378`](https://github.com/ank-red/money-keeper/commit/eeed378))
+- ベースパス変更時にルーティングが正常に動作しない不具合を修正 ([`eeed378`](https://github.com/Ank-red/money-keeper/commit/eeed378))
 
 ### 📝 その他
 
-- NPMパッケージアップデート ([`f4dc619`](https://github.com/ank-red/money-keeper/commit/f4dc619))
-- シングルファイルでのビルドを廃止 ([`07f112b`](https://github.com/ank-red/money-keeper/commit/07f112b))
-- ローカルサーバーのポート番号を変更 ([`4384405`](https://github.com/ank-red/money-keeper/commit/4384405))
-- GithubActionsの設定ファイル名変更 ([`16db651`](https://github.com/ank-red/money-keeper/commit/16db651))
-- GithubActionsの設定がミスっていたので修正 ([`d69025e`](https://github.com/ank-red/money-keeper/commit/d69025e))
-- GitHub Pagesでも正常に表示できるようにビルド設定を更新できてなかったので修正 ([`d5452e5`](https://github.com/ank-red/money-keeper/commit/d5452e5))
-- GitHub Pagesでも正常に表示できるようにビルド設定を更新 ([`59c1054`](https://github.com/ank-red/money-keeper/commit/59c1054))
-- editorconfigを追加 ([`9c593c4`](https://github.com/ank-red/money-keeper/commit/9c593c4))
-- VSCode向けにワークスペースの推奨拡張機能を追加 ([`a152d45`](https://github.com/ank-red/money-keeper/commit/a152d45))
-- Changelog再生成 ([`53db95a`](https://github.com/ank-red/money-keeper/commit/53db95a))
-- npmスクリプトの整理 ([`8e56265`](https://github.com/ank-red/money-keeper/commit/8e56265))
-- README更新 ([`919be5f`](https://github.com/ank-red/money-keeper/commit/919be5f))
-- ブランチ名更新に合わせてGitHub Actionsの記述を更新 ([`291e06b`](https://github.com/ank-red/money-keeper/commit/291e06b))
-- gitignore修正 ([`3a77f4b`](https://github.com/ank-red/money-keeper/commit/3a77f4b))
-- VSCode向けにワークスペースの推奨拡張機能を追加 ([`759ee48`](https://github.com/ank-red/money-keeper/commit/759ee48))
-- README更新 ([`b7be392`](https://github.com/ank-red/money-keeper/commit/b7be392))
+- NPMパッケージアップデート ([`f4dc619`](https://github.com/Ank-red/money-keeper/commit/f4dc619))
+- シングルファイルでのビルドを廃止 ([`07f112b`](https://github.com/Ank-red/money-keeper/commit/07f112b))
+- ローカルサーバーのポート番号を変更 ([`4384405`](https://github.com/Ank-red/money-keeper/commit/4384405))
+- GithubActionsの設定ファイル名変更 ([`16db651`](https://github.com/Ank-red/money-keeper/commit/16db651))
+- GithubActionsの設定がミスっていたので修正 ([`d69025e`](https://github.com/Ank-red/money-keeper/commit/d69025e))
+- GitHub Pagesでも正常に表示できるようにビルド設定を更新できてなかったので修正 ([`d5452e5`](https://github.com/Ank-red/money-keeper/commit/d5452e5))
+- GitHub Pagesでも正常に表示できるようにビルド設定を更新 ([`59c1054`](https://github.com/Ank-red/money-keeper/commit/59c1054))
+- editorconfigを追加 ([`9c593c4`](https://github.com/Ank-red/money-keeper/commit/9c593c4))
+- VSCode向けにワークスペースの推奨拡張機能を追加 ([`a152d45`](https://github.com/Ank-red/money-keeper/commit/a152d45))
+- Changelog再生成 ([`53db95a`](https://github.com/Ank-red/money-keeper/commit/53db95a))
+- npmスクリプトの整理 ([`8e56265`](https://github.com/Ank-red/money-keeper/commit/8e56265))
+- README更新 ([`919be5f`](https://github.com/Ank-red/money-keeper/commit/919be5f))
+- ブランチ名更新に合わせてGitHub Actionsの記述を更新 ([`291e06b`](https://github.com/Ank-red/money-keeper/commit/291e06b))
+- gitignore修正 ([`3a77f4b`](https://github.com/Ank-red/money-keeper/commit/3a77f4b))
+- VSCode向けにワークスペースの推奨拡張機能を追加 ([`759ee48`](https://github.com/Ank-red/money-keeper/commit/759ee48))
+- README更新 ([`b7be392`](https://github.com/Ank-red/money-keeper/commit/b7be392))
 
 ## [0.0.5] - 2025-04-20
 
 ### 🛠️ 変更・改善
 
-- iconフォルダをassetsフォルダに変更 ([`a934429`](https://github.com/ank-red/money-keeper/commit/a934429))
+- iconフォルダをassetsフォルダに変更 ([`a934429`](https://github.com/Ank-red/money-keeper/commit/a934429))
 
 ### 🐛 修正
 
-- ビルド時にアセットが正常に読み込まれない不具合を修正 ([`e79b065`](https://github.com/ank-red/money-keeper/commit/e79b065))
-- ローカルストレージに保存されたテーマが正しく適用されない不具合を修正 ([`f93ecd7`](https://github.com/ank-red/money-keeper/commit/f93ecd7))
-- ダッシュボードの表記が「ダッシュボート」になっていたのを修正 ([`5592a6e`](https://github.com/ank-red/money-keeper/commit/5592a6e))
+- ビルド時にアセットが正常に読み込まれない不具合を修正 ([`e79b065`](https://github.com/Ank-red/money-keeper/commit/e79b065))
+- ローカルストレージに保存されたテーマが正しく適用されない不具合を修正 ([`f93ecd7`](https://github.com/Ank-red/money-keeper/commit/f93ecd7))
+- ダッシュボードの表記が「ダッシュボート」になっていたのを修正 ([`5592a6e`](https://github.com/Ank-red/money-keeper/commit/5592a6e))
 
 ### 📝 その他
 
-- Github Actionsのフォルダパスミスを修正 ([`7130955`](https://github.com/ank-red/money-keeper/commit/7130955))
-- GitHub Pagesにデプロイ結果を出力 ([`bf2bb3f`](https://github.com/ank-red/money-keeper/commit/bf2bb3f))
-- terser導入 ([`9d34140`](https://github.com/ank-red/money-keeper/commit/9d34140))
+- Github Actionsのフォルダパスミスを修正 ([`7130955`](https://github.com/Ank-red/money-keeper/commit/7130955))
+- GitHub Pagesにデプロイ結果を出力 ([`bf2bb3f`](https://github.com/Ank-red/money-keeper/commit/bf2bb3f))
+- terser導入 ([`9d34140`](https://github.com/Ank-red/money-keeper/commit/9d34140))
 
 ## [0.0.4] - 2025-04-20
 
 ### ✨ 追加
 
-- ルーティングの導入によるページごとのパスの付与、およびページごとのソースファイルを分割 ([`c9a0dee`](https://github.com/ank-red/money-keeper/commit/c9a0dee))
+- ルーティングの導入によるページごとのパスの付与、およびページごとのソースファイルを分割 ([`c9a0dee`](https://github.com/Ank-red/money-keeper/commit/c9a0dee))
 
 ### 🛠️ 変更・改善
 
-- テーマモードが変わるときになめらかに変化するよう変更 ([`8dce8cf`](https://github.com/ank-red/money-keeper/commit/8dce8cf))
+- テーマモードが変わるときになめらかに変化するよう変更 ([`8dce8cf`](https://github.com/Ank-red/money-keeper/commit/8dce8cf))
 
 ### 📝 その他
 
-- README更新 ([`ee4d2f5`](https://github.com/ank-red/money-keeper/commit/ee4d2f5))
+- README更新 ([`ee4d2f5`](https://github.com/Ank-red/money-keeper/commit/ee4d2f5))
 
 ## [0.0.3] - 2025-04-20
 
 ### 📝 その他
 
-- browserlistを別ファイル化 ([`03baeb7`](https://github.com/ank-red/money-keeper/commit/03baeb7))
-- README更新 ([`2edc44f`](https://github.com/ank-red/money-keeper/commit/2edc44f))
-- Svelte導入 ([`cc0212f`](https://github.com/ank-red/money-keeper/commit/cc0212f))
+- browserlistを別ファイル化 ([`03baeb7`](https://github.com/Ank-red/money-keeper/commit/03baeb7))
+- README更新 ([`2edc44f`](https://github.com/Ank-red/money-keeper/commit/2edc44f))
+- Svelte導入 ([`cc0212f`](https://github.com/Ank-red/money-keeper/commit/cc0212f))
 
 ## [0.0.2] - 2025-04-18
 
 ### ✨ 追加
 
-- テーマカラーを設定する機能を実装 ([`874d915`](https://github.com/ank-red/money-keeper/commit/874d915))
+- テーマカラーを設定する機能を実装 ([`874d915`](https://github.com/Ank-red/money-keeper/commit/874d915))
 
 ### 🐛 修正
 
-- リポジトリページへのURLが正しく反映されないのを修正 ([`1f063e7`](https://github.com/ank-red/money-keeper/commit/1f063e7))
-- アプリについてのページが特定の画面サイズ以下で崩れる不具合を修正 ([`7e83ce4`](https://github.com/ank-red/money-keeper/commit/7e83ce4))
+- リポジトリページへのURLが正しく反映されないのを修正 ([`1f063e7`](https://github.com/Ank-red/money-keeper/commit/1f063e7))
+- アプリについてのページが特定の画面サイズ以下で崩れる不具合を修正 ([`7e83ce4`](https://github.com/Ank-red/money-keeper/commit/7e83ce4))
 
 ### 📝 その他
 
-- NPMパッケージ更新 ([`c6b018d`](https://github.com/ank-red/money-keeper/commit/c6b018d))
-- コード整理 ([`188bcbe`](https://github.com/ank-red/money-keeper/commit/188bcbe))
-- bodyタグが二重になっていたのを修正 ([`c8b90cc`](https://github.com/ank-red/money-keeper/commit/c8b90cc))
-- README更新 ([`3a1353f`](https://github.com/ank-red/money-keeper/commit/3a1353f))
+- NPMパッケージ更新 ([`c6b018d`](https://github.com/Ank-red/money-keeper/commit/c6b018d))
+- コード整理 ([`188bcbe`](https://github.com/Ank-red/money-keeper/commit/188bcbe))
+- bodyタグが二重になっていたのを修正 ([`c8b90cc`](https://github.com/Ank-red/money-keeper/commit/c8b90cc))
+- README更新 ([`3a1353f`](https://github.com/Ank-red/money-keeper/commit/3a1353f))
 
 ## [0.0.1-INIT] - 2025-04-17
 
 ### ✨ 追加
 
-- 基本のページ、画面実装 ([`415afe7`](https://github.com/ank-red/money-keeper/commit/415afe7))
+- 基本のページ、画面実装 ([`415afe7`](https://github.com/Ank-red/money-keeper/commit/415afe7))
 
 ### 📝 その他
 
-- README更新 ([`990f2d1`](https://github.com/ank-red/money-keeper/commit/990f2d1))
-- NPMパッケージ更新 ([`b517eb9`](https://github.com/ank-red/money-keeper/commit/b517eb9))
-- CHANGELOG生成 ([`171e6b5`](https://github.com/ank-red/money-keeper/commit/171e6b5))
-- init Viteなどを導入などプロジェクト初期化 ([`c5304c2`](https://github.com/ank-red/money-keeper/commit/c5304c2))
+- README更新 ([`990f2d1`](https://github.com/Ank-red/money-keeper/commit/990f2d1))
+- NPMパッケージ更新 ([`b517eb9`](https://github.com/Ank-red/money-keeper/commit/b517eb9))
+- CHANGELOG生成 ([`171e6b5`](https://github.com/Ank-red/money-keeper/commit/171e6b5))
+- init Viteなどを導入などプロジェクト初期化 ([`c5304c2`](https://github.com/Ank-red/money-keeper/commit/c5304c2))
