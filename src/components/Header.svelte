@@ -1,6 +1,5 @@
 <script lang="ts">
-  import { link } from "svelte-routing";
-  import { routerState } from "../states/routerState.svelte";
+  import { routeLink, routerState } from "../states/routerState.svelte";
   import { transactionModal } from "../states/transactionModal.svelte";
   import ThemeModeChange from "./ThemeModeChange.svelte";
 
@@ -16,8 +15,8 @@
 </script>
 
 <!-- アプリバー -->
-<header class="fixed transparent center-align margin">
-  <nav class="toolbar elevate primary">
+<header class="fixed transparent app-header">
+  <nav class="toolbar elevate primary app-toolbar">
     <button
       type="button"
       class="circle transparent"
@@ -29,7 +28,7 @@
     <div class="max"></div>
     <button
       type="button"
-      class="ripple transparent l m"
+      class="ripple circle transparent l m"
       aria-label="取引を追加"
       onclick={openTransactionDialog}
     >
@@ -37,9 +36,9 @@
     </button>
     <a
       href="dashboard"
-      class="button ripple transparent l m"
+      class="ripple l m"
       class:active={routerState.isActive("dashboard")}
-      use:link
+      use:routeLink
     >
       <i>dashboard</i>
       <span>ダッシュボード</span>
@@ -49,12 +48,12 @@
 </header>
 
 <!-- タブバー（スマホ） -->
-<nav class="bottom max s">
+<nav class="bottom s">
   <a
     href="dashboard"
     class:active={routerState.isActive("dashboard")}
     aria-label="ダッシュボード"
-    use:link
+    use:routeLink
   >
     <i>dashboard</i>
   </a>
@@ -70,17 +69,16 @@
     href="settings"
     class:active={routerState.isActive("settings")}
     aria-label="設定"
-    use:link
+    use:routeLink
   >
     <i>settings</i>
   </a>
 </nav>
 
 <!-- ナビゲーションドロワー -->
-<dialog id="nav-drawer" class="left">
-  <div class="large-space"></div>
-  <header>
-    <h5 class="max">{APP_TITLE}</h5>
+<dialog id="nav-drawer" class="left nav-drawer">
+  <header class="row no-margin nav-drawer-header">
+    <h5 class="max no-margin">{APP_TITLE}</h5>
     <button
       type="button"
       class="circle transparent"
@@ -90,35 +88,38 @@
       <i>close</i>
     </button>
   </header>
-  <ul class="list">
-    <li class="wave round">
+  <ul class="list nav-drawer-list">
+    <li class="nav-drawer-item">
       <a
         href="dashboard"
+        class="wave nav-drawer-link"
         class:active={routerState.isActive("dashboard")}
         onclick={toggleNavDrawer}
-        use:link
+        use:routeLink
       >
         <i>dashboard</i>
         <span>ダッシュボード</span>
       </a>
     </li>
-    <li class="wave round">
+    <li class="nav-drawer-item">
       <a
         href="settings"
+        class="wave nav-drawer-link"
         class:active={routerState.isActive("settings")}
         onclick={toggleNavDrawer}
-        use:link
+        use:routeLink
       >
         <i>settings</i>
         <span>設定</span>
       </a>
     </li>
-    <li class="wave round">
+    <li class="nav-drawer-item">
       <a
         href="about"
+        class="wave nav-drawer-link"
         class:active={routerState.isActive("about")}
         onclick={toggleNavDrawer}
-        use:link
+        use:routeLink
       >
         <i>info</i>
         <span>{APP_TITLE}について</span>
@@ -126,3 +127,46 @@
     </li>
   </ul>
 </dialog>
+
+<style lang="scss">
+  .app-header {
+    justify-items: center;
+    padding: calc(var(--top, 0px) + 0.75rem) 1rem 0.25rem;
+    min-block-size: auto;
+    background: transparent;
+  }
+
+  .app-toolbar {
+    inline-size: min(100%, 73rem);
+  }
+
+  .nav-drawer {
+    inline-size: min(20rem, 85vw);
+    min-inline-size: 0;
+    padding-block-end: calc(1rem + var(--bottom, 0px));
+  }
+
+  .nav-drawer-header {
+    min-block-size: 3.5rem;
+    padding-inline: 0.5rem 0;
+  }
+
+  .nav-drawer-list {
+    gap: 0.25rem;
+    margin-block-start: 0.5rem;
+  }
+
+  .nav-drawer-item {
+    border-radius: 1.75rem;
+    overflow: hidden;
+  }
+
+  .nav-drawer-link {
+    border-radius: 1.75rem;
+  }
+
+  .nav-drawer-link.active {
+    background-color: var(--secondary-container);
+    color: var(--on-secondary-container);
+  }
+</style>

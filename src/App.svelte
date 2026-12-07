@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { Route, Router } from "svelte-routing";
   import DialogTransaction from "./components/DialogTransaction.svelte";
   import Header from "./components/Header.svelte";
   import About from "./pages/About.svelte";
@@ -12,8 +11,6 @@
   import { routerState } from "./states/routerState.svelte";
   import { settingsState } from "./states/settingsState.svelte";
 
-  const basepath = import.meta.env.BASE_URL;
-
   onMount(() => {
     const cleanupRouter = routerState.init();
     void settingsState.init();
@@ -22,27 +19,20 @@
   });
 </script>
 
-<div>
-  <Router {basepath}>
-    <Header />
-    <main class="responsive">
-      <div class="large-space"></div>
-      <Route path="/">
-        <Introduction />
-      </Route>
-      <Route path="dashboard">
-        <DashBoard />
-      </Route>
-      <Route path="settings">
-        <Settings />
-      </Route>
-      <Route path="about">
-        <About />
-      </Route>
-      <Route path="/*" component={NotFound} />
-      <div class="large-space s"></div>
-      <div class="large-space s"></div>
-    </main>
-    <DialogTransaction />
-  </Router>
+<div class="app-shell">
+  <Header />
+  <main class="responsive">
+    {#if routerState.currentPath === ""}
+      <Introduction />
+    {:else if routerState.currentPath === "dashboard"}
+      <DashBoard />
+    {:else if routerState.currentPath === "settings"}
+      <Settings />
+    {:else if routerState.currentPath === "about"}
+      <About />
+    {:else}
+      <NotFound />
+    {/if}
+  </main>
+  <DialogTransaction />
 </div>

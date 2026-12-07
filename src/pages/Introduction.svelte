@@ -1,21 +1,20 @@
 <script lang="ts">
-  import { navigate } from "svelte-routing";
   import Img01 from "../assets/Introduction/01.webp";
   import Img02 from "../assets/Introduction/02.webp";
+  import { routerState } from "../states/routerState.svelte";
 
   const getStart = () => {
-    navigate("dashboard");
+    routerState.navigate("dashboard");
   };
 </script>
 
-<section id="page-introduction">
-  <h2>お財布を守るアプリ「MoneyKeeper」</h2>
-  <div class="large-space"></div>
+<section id="page-introduction" class="intro-page">
+  <h2 class="no-margin">お財布を守るアプリ「MoneyKeeper」</h2>
 
-  <article class="no-padding">
+  <article class="no-padding no-margin intro-card">
     <div class="grid no-space">
-      <div class="l6 m4 s12">
-        <img class="responsive" src={Img01} alt="" />
+      <div class="l6 m4 s12 intro-media-wrap">
+        <img class="responsive intro-media" src={Img01} alt="" />
       </div>
       <div class="l6 m8 s12">
         <div class="padding large-text large-line">
@@ -42,9 +41,8 @@
       </div>
     </div>
   </article>
-  <div class="large-space"></div>
 
-  <article class="no-padding">
+  <article class="no-padding no-margin intro-card">
     <div class="grid no-space">
       <div class="l6 m8 s12">
         <div class="padding large-text large-line">
@@ -67,14 +65,13 @@
           </p>
         </div>
       </div>
-      <div class="l6 m4 s12">
-        <img class="responsive" src={Img02} alt="" />
+      <div class="l6 m4 s12 intro-media-wrap">
+        <img class="responsive intro-media" src={Img02} alt="" />
       </div>
     </div>
   </article>
-  <div class="large-space"></div>
 
-  <article class="center-align large-text">
+  <article class="center-align large-text no-margin">
     <p>
       もしこの考えに共感いただけるのであれば、
       ぜひあなたのアイデアを教えて下さい
@@ -85,20 +82,57 @@
       となれれば幸いです
     </p>
   </article>
-  <div class="large-space"></div>
 
-  <article class="fill large large-text middle-align center-align">
-    <div>
+  <article class="fill large-text center-align no-margin intro-cta">
+    <div class="intro-cta-inner">
       <i class="extra">wallet</i>
-      <h3>デモアプリを公開中です</h3>
-      <p>開発中のため、未実装の機能や重大な不具合があります</p>
-      <div class="space"></div>
-      <nav class="center-align">
-        <button class="ripple" onclick={getStart}>
-          わかった、使ってみる
+      <h3 class="no-margin">デモアプリを公開中です</h3>
+      <p class="no-margin">
+        開発中のため、未実装の機能や重大な不具合があります
+      </p>
+      <nav class="center-align no-margin">
+        <button type="button" class="ripple" onclick={getStart}>
+          <span>わかった、使ってみる</span>
           <i>arrow_right_alt</i>
         </button>
       </nav>
     </div>
   </article>
 </section>
+
+<style lang="scss">
+  .intro-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+  }
+
+  .intro-card {
+    overflow: hidden;
+  }
+
+  .intro-media-wrap {
+    border-radius: 0;
+  }
+
+  .intro-media {
+    inline-size: 100%;
+    block-size: 100%;
+    object-fit: cover;
+    border-radius: 0;
+  }
+
+  .intro-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+  }
+
+  .intro-cta-inner {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+  }
+</style>
