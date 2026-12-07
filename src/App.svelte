@@ -31,6 +31,15 @@
 
 {#if settingsState.isLocked}
   <PinLockOverlay />
+{:else if !settingsState.initialized}
+  <div
+    class="app-boot-placeholder"
+    role="status"
+    aria-busy="true"
+    aria-label="読み込み中"
+  >
+    <progress class="circle"></progress>
+  </div>
 {:else}
   <div class="app-shell">
     <Header />
@@ -58,3 +67,14 @@
     <DialogTransaction />
   </div>
 {/if}
+
+<style lang="scss">
+  .app-boot-placeholder {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--surface);
+  }
+</style>

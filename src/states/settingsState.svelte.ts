@@ -33,9 +33,38 @@ import {
 const CACHE_KEY_THEME_COLOR = "mk:theme-color";
 const CACHE_KEY_THEME_MODE = "mk:theme-mode";
 const CACHE_KEY_REDUCED_MOTION = "mk:reduced-motion";
+/** PIN ロック有効時の起動直後チラつき防止用の軽量真偽値フラグキャッシュキー */
+export const CACHE_KEY_PIN_ENABLED = "mk:pin-enabled";
 const CUSTOM_CSS_STYLE_ELEMENT_ID = "mk-custom-css";
 
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
+
+/** localStorage 互換の最小ストレージ抽象 */
+export interface SettingsStorageLike {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Dexie 設定永続化の最小アダプター（ユニットテストでの差し替え用） */
+export interface SettingsPersistenceAdapter {
+  initializeDatabase(): Promise<void>;
+  getAppSettings(): Promise<AppSettings | undefined>;
+  putAppSettings(settings: AppSettings): Promise<void>;
+}
+
+/** SettingsState 生成時のオプショナル依存注入 */
+export interface SettingsStateOptions {
+  storage?: SettingsStorageLike | null;
+  persistence?: SettingsPersistenceAdapter;
+}
+
+const DEFAULT_PERSISTENCE: SettingsPersistenceAdapter = {
+  initializeDatabase: () => initializeDatabase(),
+  getAppSettings: () => db.appSettings.get(DEFAULT_SETTINGS_ID),
+  putAppSettings: async (settings) => {
+    await db.appSettings.put(settings);
+  },
+};
 
 /** アプリ全体の設定プリセットカラー定義 */
 export interface ThemeColorPreset {
@@ -56,24 +85,47 @@ export const THEME_COLOR_PRESETS: readonly ThemeColorPreset[] = [
   { hex: "#a59aca", name: "藤紫", emoji: "🍇" },
 ];
 
-function readSafeStorage(key: string): string | null {
+function resolveStorage(
+  override?: SettingsStorageLike | null,
+): SettingsStorageLike | undefined {
+  if (override === null) {
+    return undefined;
+  }
+  if (override !== undefined) {
+    return override;
+  }
+  return typeof localStorage !== "undefined" ? localStorage : undefined;
+}
+
+function readSafeStorage(
+  key: string,
+  override?: SettingsStorageLike | null,
+): string | null {
   try {
-    return typeof localStorage !== "undefined"
-      ? localStorage.getItem(key)
-      : null;
+    return resolveStorage(override)?.getItem(key) ?? null;
   } catch {
     return null;
   }
 }
 
-function writeSafeStorage(key: string, value: string): void {
+function writeSafeStorage(
+  key: string,
+  value: string,
+  override?: SettingsStorageLike | null,
+): void {
   try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(key, value);
-    }
+    resolveStorage(override)?.setItem(key, value);
   } catch {
     // ストレージ制限環境ではキャッシュ書き込みを無視する
   }
+}
+
+function hasPinCredentials(state: {
+  pinHash?: string;
+  pinSalt?: string;
+  pinIterations?: number;
+}): boolean {
+  return Boolean(state.pinHash && state.pinSalt && state.pinIterations);
 }
 
 function parseThemeMode(raw: string | null): ThemeModeSetting {
@@ -105,7 +157,7 @@ function getSystemReducedMotionPreference(): boolean {
 }
 
 /** テーマ・アクセシビリティ・カスタム CSS・メニュー・PIN ロックのリアクティブ状態クラス */
-class SettingsState {
+export class SettingsState {
   themeColor = $state<string>(DEFAULT_THEME_COLOR);
   themeMode = $state<ThemeModeSetting>("auto");
   reducedMotion = $state<ReducedMotionSetting>("auto");
@@ -125,6 +177,8 @@ class SettingsState {
   initialized = $state<boolean>(false);
 
   private listenersBound = false;
+  private readonly storageOverride: SettingsStorageLike | null | undefined;
+  private readonly persistence: SettingsPersistenceAdapter;
 
   /** 実際に画面へ適用されているテーマモード（`light` または `dark`） */
   readonly resolvedThemeMode = $derived<"light" | "dark">(
@@ -143,9 +197,7 @@ class SettingsState {
   );
 
   /** PIN ロックが設定済みかどうか */
-  readonly hasPinConfigured = $derived<boolean>(
-    Boolean(this.pinHash && this.pinSalt && this.pinIterations),
-  );
+  readonly hasPinConfigured = $derived<boolean>(hasPinCredentials(this));
 
   /** メニュー設定編集が PIN で保護ロックされているか */
   readonly isMenuEditingLocked = $derived<boolean>(
@@ -175,15 +227,26 @@ class SettingsState {
       .sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
-  constructor() {
-    const cachedColor = readSafeStorage(CACHE_KEY_THEME_COLOR);
+  constructor(options?: SettingsStateOptions) {
+    this.storageOverride = options?.storage;
+    this.persistence = options?.persistence ?? DEFAULT_PERSISTENCE;
+
+    const cachedColor = readSafeStorage(
+      CACHE_KEY_THEME_COLOR,
+      this.storageOverride,
+    );
     if (cachedColor && HEX_COLOR_PATTERN.test(cachedColor)) {
       this.themeColor = cachedColor;
     }
-    this.themeMode = parseThemeMode(readSafeStorage(CACHE_KEY_THEME_MODE));
-    this.reducedMotion = parseReducedMotion(
-      readSafeStorage(CACHE_KEY_REDUCED_MOTION),
+    this.themeMode = parseThemeMode(
+      readSafeStorage(CACHE_KEY_THEME_MODE, this.storageOverride),
     );
+    this.reducedMotion = parseReducedMotion(
+      readSafeStorage(CACHE_KEY_REDUCED_MOTION, this.storageOverride),
+    );
+    // PIN 本体・ハッシュは保存せず、有効フラグのみで起動直後のロック状態を同期初期化する
+    this.isLocked =
+      readSafeStorage(CACHE_KEY_PIN_ENABLED, this.storageOverride) === "1";
   }
 
   /**
@@ -195,7 +258,7 @@ class SettingsState {
     this.applyReducedMotionToDom();
     await this.applyThemeToDom();
 
-    await initializeDatabase();
+    await this.persistence.initializeDatabase();
     await this.loadFromDatabase(true);
     this.initialized = true;
   }
@@ -206,7 +269,7 @@ class SettingsState {
   }
 
   private async loadFromDatabase(applyInitialLock: boolean): Promise<void> {
-    const storedRaw = await db.appSettings.get(DEFAULT_SETTINGS_ID);
+    const storedRaw = await this.persistence.getAppSettings();
     const stored = storedRaw
       ? upgradeAppSettingsV1ToV2(storedRaw)
       : createDefaultAppSettings();
@@ -226,12 +289,11 @@ class SettingsState {
     this.pinSalt = stored.pinSalt;
     this.pinIterations = stored.pinIterations;
 
+    const pinEnabled = hasPinCredentials(this);
     if (applyInitialLock) {
-      this.isLocked = Boolean(
-        this.pinHash && this.pinSalt && this.pinIterations,
-      );
+      this.isLocked = pinEnabled;
       this.isMenuEditUnlocked = false;
-    } else if (!this.hasPinConfigured) {
+    } else if (!pinEnabled) {
       this.isLocked = false;
       this.isMenuEditUnlocked = false;
     }
@@ -385,6 +447,7 @@ class SettingsState {
     this.isLocked = false;
     this.isMenuEditUnlocked = true;
     await this.persist();
+    this.syncLightweightCache();
   }
 
   /**
@@ -400,6 +463,7 @@ class SettingsState {
     this.pinSalt = record.pinSalt;
     this.pinIterations = record.pinIterations;
     await this.persist();
+    this.syncLightweightCache();
     return true;
   }
 
@@ -421,6 +485,7 @@ class SettingsState {
       lockMenuEditingWithPin: false,
     };
     await this.persist();
+    this.syncLightweightCache();
     return true;
   }
 
@@ -552,9 +617,26 @@ class SettingsState {
   }
 
   private syncLightweightCache(): void {
-    writeSafeStorage(CACHE_KEY_THEME_COLOR, this.themeColor);
-    writeSafeStorage(CACHE_KEY_THEME_MODE, this.themeMode);
-    writeSafeStorage(CACHE_KEY_REDUCED_MOTION, this.reducedMotion);
+    writeSafeStorage(
+      CACHE_KEY_THEME_COLOR,
+      this.themeColor,
+      this.storageOverride,
+    );
+    writeSafeStorage(
+      CACHE_KEY_THEME_MODE,
+      this.themeMode,
+      this.storageOverride,
+    );
+    writeSafeStorage(
+      CACHE_KEY_REDUCED_MOTION,
+      this.reducedMotion,
+      this.storageOverride,
+    );
+    writeSafeStorage(
+      CACHE_KEY_PIN_ENABLED,
+      hasPinCredentials(this) ? "1" : "0",
+      this.storageOverride,
+    );
   }
 
   private async persist(): Promise<void> {
@@ -571,7 +653,7 @@ class SettingsState {
       menuLayout: structuredClone($state.snapshot(this.menuLayout)),
       updatedAt: new Date().toISOString(),
     };
-    await db.appSettings.put(payload);
+    await this.persistence.putAppSettings(payload);
   }
 }
 
