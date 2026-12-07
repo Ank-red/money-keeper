@@ -24,8 +24,8 @@
   "license": "GPL-3.0-only",
   "scripts": {
     "dev": "vite",
-    "check": "svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
-    "check:ci": "svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
+    "check": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
+    "check:ci": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
     "test": "bun test",
     "build": "bun run check:ci && vite build",
     "preview": "bun run build && vite preview",
