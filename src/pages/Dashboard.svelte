@@ -84,9 +84,9 @@
   }
 </script>
 
-<section id="page-home">
-  <header class="row dashboard-header">
-    <h2 class="max no-margin">ダッシュボード</h2>
+<section id="page-home" class="dashboard-page">
+  <header class="row wrap no-margin dashboard-header">
+    <h3 class="max no-margin">ダッシュボード</h3>
     <button
       type="button"
       class="primary"
@@ -98,13 +98,13 @@
   </header>
 
   {#if ledgerState.errorMessage}
-    <article class="error-container">
+    <article class="error-container no-margin">
       <p class="no-margin">{ledgerState.errorMessage}</p>
     </article>
   {/if}
 
   <div
-    class="grid dashboard-grid"
+    class="grid no-margin dashboard-grid"
     use:dndzone={{ items: dashboardItems, flipDurationMs }}
     onconsider={handleDndConsider}
     onfinalize={handleDndFinalize}
@@ -114,15 +114,14 @@
     {/each}
   </div>
 
-  <article class="transactions-section">
+  <article class="no-margin transactions-section">
     <h5 class="no-margin">取引履歴</h5>
-    <div class="small-space"></div>
     {#if ledgerState.sortedTransactions.length === 0}
-      <p class="no-margin">
+      <p class="empty-message">
         まだ取引がありません。右上の「取引を追加」ボタンから登録できます。
       </p>
     {:else}
-      <ul class="list border">
+      <ul class="list border transactions-list">
         {#each ledgerState.sortedTransactions as transaction (transaction.id)}
           <li class="transaction-row">
             <div class="max transaction-meta">
@@ -167,16 +166,24 @@
 </section>
 
 <style lang="scss">
+  .dashboard-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
   .dashboard-header {
-    margin-bottom: 1rem;
+    padding: 0;
+    min-block-size: auto;
+    gap: 0.75rem;
   }
 
-  .dashboard-grid {
-    margin-bottom: 1.5rem;
+  .empty-message {
+    margin-block-start: 0.75rem;
   }
 
-  .transactions-section {
-    margin-top: 1rem;
+  .transactions-list {
+    margin-block-start: 0.75rem;
   }
 
   .transaction-row {
@@ -184,7 +191,9 @@
   }
 
   .transaction-meta {
-    min-width: 0;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .transaction-amount {

@@ -11,7 +11,18 @@
   let { id, title, content }: Props = $props();
 </script>
 
-<article class="fill s12 m6 l3" data-card-id={id}>
-  <h5>{title}</h5>
-  <p>{content}</p>
+<article class="fill s12 m6 l3 dashboard-card" data-card-id={id}>
+  <h6 class="bold no-margin">{title}</h6>
+  <p class="card-content">{content}</p>
 </article>
+
+<style lang="scss">
+  .dashboard-card {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .card-content {
+    margin-block-start: 0.5rem;
+  }
+</style>

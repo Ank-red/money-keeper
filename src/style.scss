@@ -22,11 +22,20 @@
 }
 
 body {
-  padding-top: env(safe-area-inset-top);
-  padding-bottom: env(safe-area-inset-bottom);
   transition:
     color 0.2s ease,
     background-color 0.2s ease;
+}
+
+.app-shell {
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease;
+}
+
+main.responsive {
+  inline-size: 100%;
+  padding: 1rem;
 }
 
 :root[data-reduced-motion="on"] *,

@@ -25,8 +25,10 @@
     { value: "off", label: "オフ" },
   ];
 
-  // ColorPicker との双方向バインディング用ローカル値
+  // ColorPicker との双方向バインディング用ローカル値と開閉状態
   let pickerHex = $state(settingsState.themeColor);
+  let isColorPickerOpen = $state(false);
+  let pickerAnchorElement = $state<HTMLDivElement | null>(null);
 
   $effect(() => {
     pickerHex = settingsState.themeColor;
@@ -37,19 +39,53 @@
       void settingsState.setThemeColor(event.hex);
     }
   };
+
+  const toggleColorPicker = () => {
+    isColorPickerOpen = !isColorPickerOpen;
+  };
+
+  const handleWindowClick = (event: MouseEvent) => {
+    if (!isColorPickerOpen || !pickerAnchorElement) {
+      return;
+    }
+    if (
+      event.target instanceof Node &&
+      !pickerAnchorElement.contains(event.target)
+    ) {
+      isColorPickerOpen = false;
+    }
+  };
+
+  const handleWindowKeydown = (event: KeyboardEvent) => {
+    if (isColorPickerOpen && event.key === "Escape") {
+      isColorPickerOpen = false;
+    }
+  };
 </script>
 
-<section id="page-settings">
-  <h2 class="center-align">設定</h2>
+<svelte:window onclick={handleWindowClick} onkeydown={handleWindowKeydown} />
 
-  <article>
-    <h5>テーマカラー</h5>
+<section id="page-settings" class="settings-page">
+  <h3 class="center-align no-margin">設定</h3>
+
+  <article class="no-margin">
+    <h5 class="no-margin">テーマカラー</h5>
     <hr class="medium" />
-    <div class="row wrap color-controls">
-      <button type="button" class="ripple active">
-        <i>palette</i>
-        <span>色選択</span>
-        <menu class="no-wrap transparent color-picker">
+    <div class="row wrap no-margin color-controls">
+      <div class="color-picker-anchor" bind:this={pickerAnchorElement}>
+        <button
+          type="button"
+          class="ripple primary"
+          aria-expanded={isColorPickerOpen}
+          onclick={toggleColorPicker}
+        >
+          <i>palette</i>
+          <span>色選択</span>
+        </button>
+        <menu
+          class="no-wrap transparent color-picker"
+          class:active={isColorPickerOpen}
+        >
           <ColorPicker
             bind:hex={pickerHex}
             isDialog={false}
@@ -58,7 +94,7 @@
             onInput={handleColorInput}
           />
         </menu>
-      </button>
+      </div>
 
       {#each THEME_COLOR_PRESETS as color (color.hex)}
         <button
@@ -76,16 +112,15 @@
     </div>
   </article>
 
-  <article>
-    <h5>テーマモード</h5>
+  <article class="no-margin">
+    <h5 class="no-margin">テーマモード</h5>
     <hr class="medium" />
-    <nav class="group connected" aria-label="テーマモード設定">
+    <nav class="group connected no-margin" aria-label="テーマモード設定">
       {#each themeModeOptions as option (option.value)}
         <button
           type="button"
           class="max"
-          class:fill={settingsState.themeMode === option.value}
-          class:border={settingsState.themeMode !== option.value}
+          class:active={settingsState.themeMode === option.value}
           aria-pressed={settingsState.themeMode === option.value}
           onclick={() => void settingsState.setThemeMode(option.value)}
         >
@@ -96,16 +131,15 @@
     </nav>
   </article>
 
-  <article>
-    <h5>アクセシビリティ（動きの軽減）</h5>
+  <article class="no-margin">
+    <h5 class="no-margin">アクセシビリティ（動きの軽減）</h5>
     <hr class="medium" />
-    <nav class="group connected" aria-label="動きの軽減設定">
+    <nav class="group connected no-margin" aria-label="動きの軽減設定">
       {#each reducedMotionOptions as option (option.value)}
         <button
           type="button"
           class="max"
-          class:fill={settingsState.reducedMotion === option.value}
-          class:border={settingsState.reducedMotion !== option.value}
+          class:active={settingsState.reducedMotion === option.value}
           aria-pressed={settingsState.reducedMotion === option.value}
           onclick={() => void settingsState.setReducedMotion(option.value)}
         >
@@ -116,15 +150,30 @@
   </article>
 </section>
 
-<style>
+<style lang="scss">
+  .settings-page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+  }
+
   .color-controls {
     gap: 0.5rem;
   }
 
+  .color-picker-anchor {
+    position: relative;
+    display: inline-flex;
+  }
+
   .color-picker {
+    padding: 0;
+    box-shadow: none;
+    overflow: visible;
+    max-block-size: none;
     --focus-color: var(--primary);
     --cp-bg-color: var(--surface-container);
-    --cp-border-color: transparent;
+    --cp-border-color: var(--outline-variant);
     --cp-text-color: var(--on-surface);
     --cp-input-color: var(--surface);
   }
