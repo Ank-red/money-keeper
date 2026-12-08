@@ -20,7 +20,12 @@ import {
   calculateMonthlySummary,
   calculateTotalAssets,
 } from "../core/balance";
-import { db, initializeDatabase } from "../core/db";
+import {
+  db,
+  initializeDatabase,
+  type MoneyKeeperDatabase,
+  upsertBudgetRecord,
+} from "../core/db";
 import {
   type ImportReconcilePreview,
   mergeTransactions,
@@ -46,7 +51,7 @@ import type {
   Transaction,
   TransactionType,
 } from "../core/types";
-import { settingsState } from "./settingsState.svelte";
+import { type SettingsState, settingsState } from "./settingsState.svelte";
 
 /** 手動取引登録・編集の入力パラメータ */
 export interface ManualTransactionInput {
@@ -127,8 +132,124 @@ function compareTransactionsDesc(a: Transaction, b: Transaction): number {
   return b.createdAt.localeCompare(a.createdAt);
 }
 
+/**
+ * Svelte `$state` Proxy や生の `Proxy` を再帰的に剥がしプレーン値へ変換する
+ */
+function unwrapPlainValue(
+  value: unknown,
+  seen: WeakMap<object, unknown> = new WeakMap(),
+): unknown {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+  if (value instanceof Date) {
+    return new Date(value.getTime());
+  }
+  if (value instanceof Uint8Array) {
+    return new Uint8Array(value);
+  }
+  if (seen.has(value)) {
+    return seen.get(value);
+  }
+  if (Array.isArray(value)) {
+    const out: unknown[] = [];
+    seen.set(value, out);
+    for (let i = 0; i < value.length; i++) {
+      out.push(unwrapPlainValue(value[i], seen));
+    }
+    return out;
+  }
+  const plain: Record<string, unknown> = {};
+  seen.set(value, plain);
+  for (const key of Object.keys(value)) {
+    plain[key] = unwrapPlainValue(
+      (value as Record<string, unknown>)[key],
+      seen,
+    );
+  }
+  return plain;
+}
+
+/**
+ * Svelte 5 `$state` Proxy や任意の JS `Proxy` を渡しても `DataCloneError` を起こさず
+ * 安全にプレーン値へディープクローンするヘルパー
+ */
+export function safeDeepClone<T>(value: T): T {
+  const snapped = $state.snapshot(value);
+  try {
+    return structuredClone(snapped) as T;
+  } catch {
+    return structuredClone(unwrapPlainValue(snapped)) as T;
+  }
+}
+
+/**
+ * 口座一覧の並び替え純粋計算ヘルパー
+ *
+ * `visibleOnly: true` のときはアーカイブ口座を跨いで実配列上の隣接表示口座と直接入れ替える。
+ */
+export function reorderAccountList(
+  accounts: readonly Account[],
+  accountId: string,
+  direction: "up" | "down",
+  visibleOnly: boolean = false,
+  now: string = new Date().toISOString(),
+): Account[] | null {
+  const sorted = [...accounts].sort((a, b) => a.sortOrder - b.sortOrder);
+  const idx = sorted.findIndex((a) => a.id === accountId);
+  if (idx < 0) {
+    return null;
+  }
+
+  let targetIdx = -1;
+  if (!visibleOnly) {
+    targetIdx = direction === "up" ? idx - 1 : idx + 1;
+  } else {
+    const step = direction === "up" ? -1 : 1;
+    for (
+      let cursor = idx + step;
+      cursor >= 0 && cursor < sorted.length;
+      cursor += step
+    ) {
+      if (!sorted[cursor].archived) {
+        targetIdx = cursor;
+        break;
+      }
+    }
+  }
+
+  if (targetIdx < 0 || targetIdx >= sorted.length) {
+    return null;
+  }
+
+  const next = [...sorted];
+  const temp = next[idx];
+  next[idx] = next[targetIdx];
+  next[targetIdx] = temp;
+
+  return next.map((acc, index) => ({
+    ...safeDeepClone(acc),
+    sortOrder: index,
+    updatedAt: now,
+  }));
+}
+
+/** LedgerState 生成時のオプショナル依存注入（ユニットテスト差し替え用） */
+export interface LedgerStateOptions {
+  database?: MoneyKeeperDatabase;
+  settings?: SettingsState;
+}
+
 /** 家計簿データのリアクティブ状態クラス */
-class LedgerState {
+export class LedgerState {
+  private readonly database: MoneyKeeperDatabase;
+  private readonly settings: SettingsState;
+
+  constructor(options?: LedgerStateOptions) {
+    this.database = options?.database ?? db;
+    this.settings = options?.settings ?? settingsState;
+  }
+
   accounts = $state<Account[]>([]);
   categories = $state<Category[]>([]);
   rawEvents = $state<RawEvent[]>([]);
@@ -258,7 +379,7 @@ class LedgerState {
     this.isLoading = true;
     this.errorMessage = null;
     try {
-      await initializeDatabase();
+      await initializeDatabase(this.database);
       await this.loadAllTables();
       this.initialized = true;
     } catch (err) {
@@ -267,6 +388,11 @@ class LedgerState {
     } finally {
       this.isLoading = false;
     }
+  }
+
+  /** 全財務データを読み込むエイリアス（PIN 解除後の遅延ロード等で使用） */
+  async loadAll(): Promise<void> {
+    await this.init();
   }
 
   /** Dexie から最新の全テーブルを再読込する */
@@ -342,10 +468,14 @@ class LedgerState {
       updatedAt: now,
     };
 
-    await db.transaction("rw", [db.rawEvents, db.transactions], async () => {
-      await db.rawEvents.add(rawEvent);
-      await db.transactions.add(transaction);
-    });
+    await this.database.transaction(
+      "rw",
+      [this.database.rawEvents, this.database.transactions],
+      async () => {
+        await this.database.rawEvents.add(rawEvent);
+        await this.database.transactions.add(transaction);
+      },
+    );
 
     this.rawEvents = [rawEvent, ...this.rawEvents];
     this.transactions = [transaction, ...this.transactions];
@@ -366,7 +496,7 @@ class LedgerState {
 
     const now = new Date().toISOString();
     const updated: Transaction = {
-      ...structuredClone($state.snapshot(existing)),
+      ...safeDeepClone(existing),
       date: input.date,
       type: input.type,
       amount: Math.abs(input.amount),
@@ -378,7 +508,7 @@ class LedgerState {
       updatedAt: now,
     };
 
-    await db.transactions.put(updated);
+    await this.database.transactions.put(safeDeepClone(updated));
     this.transactions = this.transactions.map((tx) =>
       tx.id === transactionId ? updated : tx,
     );
@@ -387,7 +517,7 @@ class LedgerState {
 
   /** 指定 ID の取引を削除する */
   async deleteTransaction(transactionId: string): Promise<void> {
-    await db.transactions.delete(transactionId);
+    await this.database.transactions.delete(transactionId);
     this.transactions = this.transactions.filter(
       (tx) => tx.id !== transactionId,
     );
@@ -410,17 +540,23 @@ class LedgerState {
       throw new Error("分割対象の取引が見つかりません。");
     }
 
-    const snapshotTx = structuredClone($state.snapshot(target));
+    const snapshotTx = safeDeepClone(target);
     const snapshotRawMap = new Map(
-      this.rawEvents.map((ev) => [ev.id, structuredClone($state.snapshot(ev))]),
+      this.rawEvents.map((ev) => [ev.id, safeDeepClone(ev)]),
     );
 
-    const splitted = splitTransaction(snapshotTx, snapshotRawMap);
-
-    await db.transaction("rw", [db.transactions], async () => {
-      await db.transactions.delete(transactionId);
-      await db.transactions.bulkPut(splitted);
+    const splitted = splitTransaction(snapshotTx, snapshotRawMap, {
+      categories: safeDeepClone(this.categories),
     });
+
+    await this.database.transaction(
+      "rw",
+      [this.database.transactions],
+      async () => {
+        await this.database.transactions.delete(transactionId);
+        await this.database.transactions.bulkPut(safeDeepClone(splitted));
+      },
+    );
 
     this.transactions = [
       ...splitted,
@@ -439,7 +575,7 @@ class LedgerState {
     const idSet = new Set(transactionIds);
     const targets = this.transactions
       .filter((tx) => idSet.has(tx.id))
-      .map((tx) => structuredClone($state.snapshot(tx)));
+      .map((tx) => safeDeepClone(tx));
 
     if (targets.length < 2) {
       throw new Error("統合するには 2 件以上の取引を選択してください。");
@@ -450,12 +586,16 @@ class LedgerState {
       .map((tx) => tx.id)
       .filter((id) => id !== merged.id);
 
-    await db.transaction("rw", [db.transactions], async () => {
-      if (removeIds.length > 0) {
-        await db.transactions.bulkDelete(removeIds);
-      }
-      await db.transactions.put(merged);
-    });
+    await this.database.transaction(
+      "rw",
+      [this.database.transactions],
+      async () => {
+        if (removeIds.length > 0) {
+          await this.database.transactions.bulkDelete(removeIds);
+        }
+        await this.database.transactions.put(safeDeepClone(merged));
+      },
+    );
 
     this.transactions = [
       merged,
@@ -471,22 +611,30 @@ class LedgerState {
     duplicatesMergedCount: number;
     transferChainsMergedCount: number;
   }> {
-    const snapshotTxs = structuredClone($state.snapshot(this.transactions));
-    const snapshotAccounts = structuredClone($state.snapshot(this.accounts));
+    const snapshotTxs = safeDeepClone(this.transactions);
+    const snapshotAccounts = safeDeepClone(this.accounts);
+    const snapshotCategories = safeDeepClone(this.categories);
     const rawMap = new Map(
-      this.rawEvents.map((ev) => [ev.id, structuredClone($state.snapshot(ev))]),
+      this.rawEvents.map((ev) => [ev.id, safeDeepClone(ev)]),
     );
 
     const result = reconcileTransactions(snapshotTxs, rawMap, {
       accounts: snapshotAccounts,
+      categories: snapshotCategories,
     });
 
-    await db.transaction("rw", [db.transactions], async () => {
-      await db.transactions.clear();
-      if (result.transactions.length > 0) {
-        await db.transactions.bulkPut(result.transactions);
-      }
-    });
+    await this.database.transaction(
+      "rw",
+      [this.database.transactions],
+      async () => {
+        await this.database.transactions.clear();
+        if (result.transactions.length > 0) {
+          await this.database.transactions.bulkPut(
+            safeDeepClone(result.transactions),
+          );
+        }
+      },
+    );
 
     this.transactions = result.transactions;
     return {
@@ -503,11 +651,12 @@ class LedgerState {
     options: ReconcileOptions = {},
   ): ImportReconcilePreview {
     return previewRawEventImport(
-      incomingRawEvents,
-      $state.snapshot(this.transactions),
-      $state.snapshot(this.rawEvents),
+      safeDeepClone(incomingRawEvents),
+      safeDeepClone(this.transactions),
+      safeDeepClone(this.rawEvents),
       {
-        accounts: $state.snapshot(this.accounts),
+        accounts: safeDeepClone(this.accounts),
+        categories: safeDeepClone(this.categories),
         ...options,
       },
     );
@@ -520,32 +669,41 @@ class LedgerState {
     incomingRawEvents: readonly RawEvent[],
     options: ReconcileOptions = {},
   ): Promise<ImportReconcilePreview> {
-    const cleanIncoming = structuredClone(incomingRawEvents);
+    const cleanIncoming = safeDeepClone(incomingRawEvents);
     const preview = previewRawEventImport(
       cleanIncoming,
-      structuredClone($state.snapshot(this.transactions)),
-      structuredClone($state.snapshot(this.rawEvents)),
+      safeDeepClone(this.transactions),
+      safeDeepClone(this.rawEvents),
       {
-        accounts: structuredClone($state.snapshot(this.accounts)),
+        accounts: safeDeepClone(this.accounts),
+        categories: safeDeepClone(this.categories),
         ...options,
       },
     );
 
-    await db.transaction("rw", [db.rawEvents, db.transactions], async () => {
-      if (preview.acceptedRawEvents.length > 0) {
-        await db.rawEvents.bulkPut(preview.acceptedRawEvents);
-      }
-      if (preview.transactionIdsToRemove.length > 0) {
-        await db.transactions.bulkDelete(preview.transactionIdsToRemove);
-      }
-      const upsertList = [
-        ...preview.transactionsToUpdate,
-        ...preview.transactionsToCreate,
-      ];
-      if (upsertList.length > 0) {
-        await db.transactions.bulkPut(upsertList);
-      }
-    });
+    await this.database.transaction(
+      "rw",
+      [this.database.rawEvents, this.database.transactions],
+      async () => {
+        if (preview.acceptedRawEvents.length > 0) {
+          await this.database.rawEvents.bulkPut(
+            safeDeepClone(preview.acceptedRawEvents),
+          );
+        }
+        if (preview.transactionIdsToRemove.length > 0) {
+          await this.database.transactions.bulkDelete(
+            preview.transactionIdsToRemove,
+          );
+        }
+        const upsertList = [
+          ...preview.transactionsToUpdate,
+          ...preview.transactionsToCreate,
+        ];
+        if (upsertList.length > 0) {
+          await this.database.transactions.bulkPut(safeDeepClone(upsertList));
+        }
+      },
+    );
 
     await this.loadAllTables();
     return preview;
@@ -572,7 +730,7 @@ class LedgerState {
 
     const record: Account = existing
       ? {
-          ...structuredClone($state.snapshot(existing)),
+          ...safeDeepClone(existing),
           name: trimmedName,
           type: input.type,
           initialBalance: Math.round(input.initialBalance),
@@ -596,7 +754,7 @@ class LedgerState {
           updatedAt: now,
         };
 
-    await db.accounts.put(record);
+    await this.database.accounts.put(safeDeepClone(record));
     if (existing) {
       this.accounts = this.accounts.map((a) =>
         a.id === record.id ? record : a,
@@ -607,31 +765,23 @@ class LedgerState {
     return record;
   }
 
-  /** 口座の並び順を上下へ移動する */
+  /** 口座の並び順を上下へ移動する（`visibleOnly` 指定時は非アーカイブ口座同士で直接入れ替える） */
   async moveAccount(
     accountId: string,
     direction: "up" | "down",
+    options: { visibleOnly?: boolean } = {},
   ): Promise<void> {
-    const sorted = [...this.sortedAccounts];
-    const idx = sorted.findIndex((a) => a.id === accountId);
-    if (idx < 0) {
+    const updated = reorderAccountList(
+      this.sortedAccounts,
+      accountId,
+      direction,
+      options.visibleOnly ?? false,
+    );
+    if (!updated) {
       return;
     }
-    const targetIdx = direction === "up" ? idx - 1 : idx + 1;
-    if (targetIdx < 0 || targetIdx >= sorted.length) {
-      return;
-    }
-    const [moved] = sorted.splice(idx, 1);
-    sorted.splice(targetIdx, 0, moved);
 
-    const now = new Date().toISOString();
-    const updated = sorted.map((acc, index) => ({
-      ...structuredClone($state.snapshot(acc)),
-      sortOrder: index,
-      updatedAt: now,
-    }));
-
-    await db.accounts.bulkPut(updated);
+    await this.database.accounts.bulkPut(safeDeepClone(updated));
     this.accounts = updated;
   }
 
@@ -642,11 +792,11 @@ class LedgerState {
       return;
     }
     const updated: Account = {
-      ...structuredClone($state.snapshot(existing)),
+      ...safeDeepClone(existing),
       archived: !existing.archived,
       updatedAt: new Date().toISOString(),
     };
-    await db.accounts.put(updated);
+    await this.database.accounts.put(safeDeepClone(updated));
     this.accounts = this.accounts.map((a) =>
       a.id === accountId ? updated : a,
     );
@@ -672,7 +822,7 @@ class LedgerState {
         reason: "最低 1 つの口座が必要です。",
       };
     }
-    await db.accounts.delete(accountId);
+    await this.database.accounts.delete(accountId);
     this.accounts = this.accounts.filter((a) => a.id !== accountId);
     return { deleted: true };
   }
@@ -693,7 +843,7 @@ class LedgerState {
 
     const record: Category = existing
       ? {
-          ...structuredClone($state.snapshot(existing)),
+          ...safeDeepClone(existing),
           name: trimmedName,
           kind: input.kind,
           color: input.color,
@@ -712,7 +862,7 @@ class LedgerState {
           archived: input.archived ?? false,
         };
 
-    await db.categories.put(record);
+    await this.database.categories.put(safeDeepClone(record));
     if (existing) {
       this.categories = this.categories.map((c) =>
         c.id === record.id ? record : c,
@@ -730,10 +880,10 @@ class LedgerState {
       return;
     }
     const updated: Category = {
-      ...structuredClone($state.snapshot(existing)),
+      ...safeDeepClone(existing),
       archived: !existing.archived,
     };
-    await db.categories.put(updated);
+    await this.database.categories.put(safeDeepClone(updated));
     this.categories = this.categories.map((c) =>
       c.id === categoryId ? updated : c,
     );
@@ -743,28 +893,24 @@ class LedgerState {
   // 予算管理 CRUD
   // ===========================================================================
 
-  /** 予算を作成または更新する */
+  /** 予算を作成または同一 `(yearMonth, categoryId)` の既存予算を upsert 更新する */
   async saveBudget(input: SaveBudgetInput): Promise<Budget> {
-    if (!Number.isFinite(input.limitAmount) || input.limitAmount < 0) {
-      throw new Error("予算上限額は 0 以上の数値で入力してください。");
-    }
-    const record: Budget = {
-      id: input.id ?? crypto.randomUUID(),
-      categoryId: input.categoryId || undefined,
-      yearMonth: input.yearMonth || undefined,
-      limitAmount: Math.round(input.limitAmount),
-    };
-    await db.budgets.put(record);
-    const exists = this.budgets.some((b) => b.id === record.id);
+    const { saved, removedDuplicateIds } = await upsertBudgetRecord(
+      this.database,
+      input,
+    );
+    const removedSet = new Set(removedDuplicateIds);
+    const remaining = this.budgets.filter((b) => !removedSet.has(b.id));
+    const exists = remaining.some((b) => b.id === saved.id);
     this.budgets = exists
-      ? this.budgets.map((b) => (b.id === record.id ? record : b))
-      : [...this.budgets, record];
-    return record;
+      ? remaining.map((b) => (b.id === saved.id ? saved : b))
+      : [...remaining, saved];
+    return saved;
   }
 
   /** 予算を削除する */
   async deleteBudget(budgetId: string): Promise<void> {
-    await db.budgets.delete(budgetId);
+    await this.database.budgets.delete(budgetId);
     this.budgets = this.budgets.filter((b) => b.id !== budgetId);
   }
 
@@ -786,7 +932,7 @@ class LedgerState {
 
     const record: DashboardWidgetConfig = existing
       ? {
-          ...structuredClone($state.snapshot(existing)),
+          ...safeDeepClone(existing),
           type: input.type,
           title: trimmedTitle,
           enabled: input.enabled,
@@ -811,7 +957,7 @@ class LedgerState {
           description: input.description?.trim() || undefined,
         };
 
-    await db.dashboardWidgets.put(record);
+    await this.database.dashboardWidgets.put(safeDeepClone(record));
     if (existing) {
       this.dashboardWidgets = this.dashboardWidgets.map((w) =>
         w.id === record.id ? record : w,
@@ -824,7 +970,7 @@ class LedgerState {
 
   /** ウィジェットを削除する */
   async deleteDashboardWidget(widgetId: string): Promise<void> {
-    await db.dashboardWidgets.delete(widgetId);
+    await this.database.dashboardWidgets.delete(widgetId);
     this.dashboardWidgets = this.dashboardWidgets.filter(
       (w) => w.id !== widgetId,
     );
@@ -833,10 +979,7 @@ class LedgerState {
   /** ウィジェットの並び順を更新して永続化する */
   async reorderDashboardWidgets(orderedIds: readonly string[]): Promise<void> {
     const byId = new Map(
-      this.dashboardWidgets.map((w) => [
-        w.id,
-        structuredClone($state.snapshot(w)),
-      ]),
+      this.dashboardWidgets.map((w) => [w.id, safeDeepClone(w)]),
     );
     const reordered: DashboardWidgetConfig[] = [];
 
@@ -851,9 +994,9 @@ class LedgerState {
       reordered.push({ ...remaining, sortOrder: reordered.length });
     }
 
-    await db.dashboardWidgets.bulkPut(reordered);
+    await this.database.dashboardWidgets.bulkPut(safeDeepClone(reordered));
     this.dashboardWidgets = reordered;
-    await settingsState.setDashboardOrder(reordered.map((w) => w.id));
+    await this.settings.setDashboardOrder(reordered.map((w) => w.id));
   }
 
   // ===========================================================================
@@ -887,7 +1030,7 @@ class LedgerState {
 
     const record: CustomPage = existing
       ? {
-          ...structuredClone($state.snapshot(existing)),
+          ...safeDeepClone(existing),
           slug: cleanSlug,
           title,
           icon: input.icon.trim() || "article",
@@ -909,7 +1052,7 @@ class LedgerState {
           updatedAt: now,
         };
 
-    await db.customPages.put(record);
+    await this.database.customPages.put(safeDeepClone(record));
     if (existing) {
       this.customPages = this.customPages.map((p) =>
         p.id === record.id ? record : p,
@@ -922,7 +1065,7 @@ class LedgerState {
 
   /** カスタムページを削除する */
   async deleteCustomPage(pageId: string): Promise<void> {
-    await db.customPages.delete(pageId);
+    await this.database.customPages.delete(pageId);
     this.customPages = this.customPages.filter((p) => p.id !== pageId);
   }
 
@@ -932,14 +1075,35 @@ class LedgerState {
 
   /** 全テーブルデータを JSON バックアップ文字列として出力する */
   async exportBackupJson(): Promise<string> {
-    return exportDatabaseBackup(db);
+    return exportDatabaseBackup(this.database);
   }
 
-  /** JSON バックアップ文字列から全テーブルをアトミックに復元し、状態を再同期する */
-  async restoreFromBackupJson(jsonText: string): Promise<BackupSummaryCounts> {
-    const counts = await importDatabaseBackup(db, jsonText);
+  /**
+   * JSON バックアップ文字列から全テーブルをアトミックに復元し、状態を再同期する
+   *
+   * 現在 PIN ロックが設定されている場合は、事前に現在の PIN を検証できた場合のみ復元を許可する。
+   */
+  async restoreFromBackupJson(
+    jsonText: string,
+    options: { currentPin?: string } = {},
+  ): Promise<BackupSummaryCounts> {
+    if (this.settings.isLocked) {
+      throw new Error("画面ロック中はバックアップを復元できません。");
+    }
+    if (this.settings.hasPinConfigured) {
+      const verification = await this.settings.verifyPinForSensitiveAction(
+        options.currentPin ?? "",
+      );
+      if (!verification.ok) {
+        throw new Error(
+          verification.error ??
+            "バックアップを復元するには現在の暗証番号（PIN）が必要です。",
+        );
+      }
+    }
+    const counts = await importDatabaseBackup(this.database, jsonText);
     await this.loadAllTables();
-    await settingsState.reloadFromDatabase();
+    await this.settings.reloadFromDatabase();
     return counts;
   }
 
@@ -982,13 +1146,13 @@ class LedgerState {
       dashboardWidgets,
       customPages,
     ] = await Promise.all([
-      db.accounts.orderBy("sortOrder").toArray(),
-      db.categories.orderBy("sortOrder").toArray(),
-      db.rawEvents.toArray(),
-      db.transactions.toArray(),
-      db.budgets.toArray(),
-      db.dashboardWidgets.orderBy("sortOrder").toArray(),
-      db.customPages.orderBy("sortOrder").toArray(),
+      this.database.accounts.orderBy("sortOrder").toArray(),
+      this.database.categories.orderBy("sortOrder").toArray(),
+      this.database.rawEvents.toArray(),
+      this.database.transactions.toArray(),
+      this.database.budgets.toArray(),
+      this.database.dashboardWidgets.orderBy("sortOrder").toArray(),
+      this.database.customPages.orderBy("sortOrder").toArray(),
     ]);
     this.accounts = accounts;
     this.categories = categories;

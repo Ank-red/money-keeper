@@ -49,6 +49,7 @@
       isEditing ? markdownInput : (activePage?.markdown ?? ""),
       {
         formulaVariables: ledgerState.formulaVariables,
+        basePath: import.meta.env.BASE_URL,
       },
     ),
   );
@@ -127,7 +128,7 @@
   <header class="row wrap no-margin custom-page-header">
     <h3 class="max no-margin">カスタムページ</h3>
     <button type="button" class="primary" onclick={startCreate}>
-      <i>note_add</i>
+      <i aria-hidden="true">note_add</i>
       <span>新規ページ作成</span>
     </button>
   </header>
@@ -145,7 +146,7 @@
             routerState.navigate(`pages/${page.slug}`);
           }}
         >
-          <i>{page.icon}</i>
+          <i aria-hidden="true">{page.icon}</i>
           <span>{page.title}</span>
         </button>
       {/each}
@@ -155,7 +156,7 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <div class="row no-margin">
-        <i class="small">check_circle</i>
+        <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -163,7 +164,7 @@
           aria-label="閉じる"
           onclick={() => (statusMessage = null)}
         >
-          <i>close</i>
+          <i aria-hidden="true">close</i>
         </button>
       </div>
     </article>
@@ -255,7 +256,7 @@
             キャンセル
           </button>
           <button type="submit" class="primary">
-            <i>save</i>
+            <i aria-hidden="true">save</i>
             <span>保存する</span>
           </button>
         </nav>
@@ -273,14 +274,14 @@
   {:else if activePage}
     <article class="no-margin border view-panel">
       <header class="row wrap no-margin view-header">
-        <i class="small">{activePage.icon}</i>
+        <i class="small" aria-hidden="true">{activePage.icon}</i>
         <h5 class="max no-margin">{activePage.title}</h5>
         <button
           type="button"
           class="border small"
           onclick={() => startEdit(activePage)}
         >
-          <i>edit</i>
+          <i aria-hidden="true">edit</i>
           <span>編集</span>
         </button>
         <button
@@ -288,7 +289,7 @@
           class="transparent small error-text"
           onclick={() => (confirmingDeleteId = activePage.id)}
         >
-          <i>delete</i>
+          <i aria-hidden="true">delete</i>
           <span>削除</span>
         </button>
       </header>

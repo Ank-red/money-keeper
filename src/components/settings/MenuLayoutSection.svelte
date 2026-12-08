@@ -18,7 +18,11 @@
     if (ok) {
       unlockPin = "";
     } else {
-      unlockError = "暗証番号が一致しません。";
+      const remaining = settingsState.getPinLockoutRemainingSeconds();
+      unlockError =
+        remaining > 0
+          ? `連続失敗により一時ロック中です（残り ${remaining} 秒）。`
+          : "暗証番号が一致しません。";
     }
   };
 
@@ -76,7 +80,7 @@
           </label>
         </div>
         <button type="submit" class="primary">
-          <i>lock_open</i>
+          <i aria-hidden="true">lock_open</i>
           <span>編集を解除</span>
         </button>
       </form>
@@ -95,7 +99,7 @@
           class="border small"
           onclick={() => settingsState.lockMenuEditing()}
         >
-          <i>lock</i>
+          <i aria-hidden="true">lock</i>
           <span>再ロック</span>
         </button>
       </div>
@@ -106,7 +110,7 @@
         <li class="menu-item-row">
           <div class="max menu-item-meta">
             <div class="row no-margin">
-              <i class="small">{item.icon}</i>
+              <i class="small" aria-hidden="true">{item.icon}</i>
               <input
                 type="text"
                 class="menu-label-input"
@@ -165,7 +169,7 @@
             disabled={idx === 0}
             onclick={() => void settingsState.moveMenuItem(item.id, "up")}
           >
-            <i>arrow_upward</i>
+            <i aria-hidden="true">arrow_upward</i>
           </button>
           <button
             type="button"
@@ -174,7 +178,7 @@
             disabled={idx === sortedItems.length - 1}
             onclick={() => void settingsState.moveMenuItem(item.id, "down")}
           >
-            <i>arrow_downward</i>
+            <i aria-hidden="true">arrow_downward</i>
           </button>
         </li>
       {/each}
@@ -186,7 +190,7 @@
         class="border small"
         onclick={() => void settingsState.resetMenuLayout()}
       >
-        <i>restart_alt</i>
+        <i aria-hidden="true">restart_alt</i>
         <span>メニュー配置を初期値に戻す</span>
       </button>
     </nav>

@@ -50,11 +50,16 @@ export function extractTextFromHtmlSafely(html: string): string {
     return "";
   }
 
-  // script / style / head / noscript / template の中身ごと除去
+  // script / style / head / noscript / template 等のブロックを中身ごと除去（未閉じタグ・未閉じコメント含む）
   let working = html
     .replace(/<!--[\s\S]*?-->/g, " ")
+    .replace(/<!--[\s\S]*$/g, " ")
     .replace(
       /<\s*(script|style|head|noscript|template|svg|iframe|object)\b[^>]*>[\s\S]*?<\/\s*\1\s*>/gi,
+      "\n",
+    )
+    .replace(
+      /<\s*(?:script|style|head|noscript|template|svg|iframe|object)\b[^>]*>[\s\S]*$/gi,
       "\n",
     );
 

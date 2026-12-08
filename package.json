@@ -2,7 +2,7 @@
   "name": "money-keeper",
   "appTitle": "MoneyKeeper",
   "private": true,
-  "version": "0.1.5-pre.2",
+  "version": "0.1.5-pre.3",
   "type": "module",
   "description": "Keeper for your Wallet",
   "author": {
@@ -23,12 +23,12 @@
   },
   "license": "GPL-3.0-only",
   "scripts": {
-    "dev": "vite",
-    "check": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
-    "check:ci": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
+    "dev": "bun --bun vite",
+    "check": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && bun --bun svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
+    "check:ci": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && bun --bun svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
     "test": "bun test",
-    "build": "vite build",
-    "preview": "bun run build && vite preview",
+    "build": "bun --bun vite build",
+    "preview": "bun run build && bun --bun vite preview",
     "update": "ank-update",
     "context": "ank-context",
     "changelog": "ank-changelog",
@@ -54,7 +54,7 @@
     }
   },
   "devDependencies": {
-    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.6",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.7",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.4.5",

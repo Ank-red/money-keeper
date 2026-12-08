@@ -120,7 +120,7 @@
   <header class="row wrap no-margin accounts-header">
     <h3 class="max no-margin">口座と残高</h3>
     <button type="button" class="primary" onclick={openCreateForm}>
-      <i>add</i>
+      <i aria-hidden="true">add</i>
       <span>口座を追加</span>
     </button>
   </header>
@@ -143,7 +143,7 @@
   {#if feedbackMessage}
     <article class="no-margin secondary-container">
       <div class="row no-margin">
-        <i class="small">info</i>
+        <i class="small" aria-hidden="true">info</i>
         <span class="max">{feedbackMessage}</span>
         <button
           type="button"
@@ -151,7 +151,7 @@
           aria-label="通知を閉じる"
           onclick={() => (feedbackMessage = null)}
         >
-          <i>close</i>
+          <i aria-hidden="true">close</i>
         </button>
       </div>
     </article>
@@ -169,7 +169,7 @@
           aria-label="閉じる"
           onclick={closeForm}
         >
-          <i>close</i>
+          <i aria-hidden="true">close</i>
         </button>
       </header>
 
@@ -198,7 +198,7 @@
           </div>
 
           <div class="s12 m6">
-            <div class="field label border no-margin">
+            <div class="field label suffix border no-margin">
               <select id="account-type-select" bind:value={typeInput}>
                 <option value="cash">現金</option>
                 <option value="bank">銀行口座</option>
@@ -207,6 +207,7 @@
                 <option value="emoney">電子マネー</option>
               </select>
               <label for="account-type-select" class="active">口座種別</label>
+              <i aria-hidden="true">arrow_drop_down</i>
             </div>
           </div>
 
@@ -226,13 +227,14 @@
           </div>
 
           <div class="s12 m4">
-            <div class="field label border no-margin">
+            <div class="field label suffix border no-margin">
               <select id="account-icon-select" bind:value={iconInput}>
                 {#each ACCOUNT_ICON_OPTIONS as opt (opt.value)}
                   <option value={opt.value}>{opt.label}</option>
                 {/each}
               </select>
               <label for="account-icon-select" class="active">アイコン</label>
+              <i aria-hidden="true">arrow_drop_down</i>
             </div>
           </div>
 
@@ -255,7 +257,7 @@
             キャンセル
           </button>
           <button type="submit" class="primary" disabled={isSaving}>
-            <i>save</i>
+            <i aria-hidden="true">save</i>
             <span>{editingAccountId ? "更新する" : "作成する"}</span>
           </button>
         </nav>
@@ -276,7 +278,8 @@
             style:background-color={account?.color ??
               "var(--primary-container)"}
           >
-            <i>{account?.icon ?? "account_balance_wallet"}</i>
+            <i aria-hidden="true">{account?.icon ?? "account_balance_wallet"}</i
+            >
           </span>
           <div class="max account-title-wrap">
             <div class="row no-margin">
@@ -315,18 +318,24 @@
               class="circle transparent small"
               aria-label="上へ移動"
               disabled={index === 0}
-              onclick={() => void ledgerState.moveAccount(account.id, "up")}
+              onclick={() =>
+                void ledgerState.moveAccount(account.id, "up", {
+                  visibleOnly: !showArchived,
+                })}
             >
-              <i>arrow_upward</i>
+              <i aria-hidden="true">arrow_upward</i>
             </button>
             <button
               type="button"
               class="circle transparent small"
               aria-label="下へ移動"
               disabled={index === visibleBalances.length - 1}
-              onclick={() => void ledgerState.moveAccount(account.id, "down")}
+              onclick={() =>
+                void ledgerState.moveAccount(account.id, "down", {
+                  visibleOnly: !showArchived,
+                })}
             >
-              <i>arrow_downward</i>
+              <i aria-hidden="true">arrow_downward</i>
             </button>
             <div class="max"></div>
             <button
@@ -334,7 +343,7 @@
               class="transparent small"
               onclick={() => openEditForm(account)}
             >
-              <i>edit</i>
+              <i aria-hidden="true">edit</i>
               <span>編集</span>
             </button>
             <button
@@ -342,7 +351,9 @@
               class="transparent small"
               onclick={() => void ledgerState.toggleAccountArchived(account.id)}
             >
-              <i>{account.archived ? "unarchive" : "archive"}</i>
+              <i aria-hidden="true"
+                >{account.archived ? "unarchive" : "archive"}</i
+              >
               <span>{account.archived ? "復元" : "アーカイブ"}</span>
             </button>
             <button
@@ -350,7 +361,7 @@
               class="transparent small error-text"
               onclick={() => void handleDelete(account.id, account.name)}
             >
-              <i>delete</i>
+              <i aria-hidden="true">delete</i>
               <span>削除</span>
             </button>
           </nav>

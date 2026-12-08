@@ -2,16 +2,20 @@
  * XSS 安全な Markdown サニタイズレンダラー
  *
  * 生 HTML タグの実行を完全に禁止し、`javascript:` / `vbscript:` / 危険な `data:` /
- * プロトコル相対 URL (`//evil.com`) を遮断した上で、安全な Markdown 要素のみ HTML 化する。
+ * プロトコル相対 URL (`//evil.com`) を遮断し、外部 `http(s)://` 画像の自動ビーコン読み込みも
+ * 禁止した上で、安全な Markdown 要素のみ HTML 化する。
  * 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
  */
 
 import { evaluateFormula } from "./formulaParser";
+import { normalizeBasePath } from "./router";
 
 /** Markdown 描画オプション */
 export interface RenderMarkdownOptions {
   /** `{{式}}` で参照できる安全な数値変数マップ */
   formulaVariables?: ReadonlyMap<string, number> | Record<string, number>;
+  /** サブパス配信時のベースパス（例: `"/money-keeper/"`） */
+  basePath?: string;
 }
 
 const CONTROL_AND_SPACE_PATTERN = /[\u0000-\u0020\u007f]+/g;
@@ -24,6 +28,43 @@ export function escapeHtml(raw: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/** 外部 HTTP(S) スキーム URL かを判定する */
+function isExternalHttpUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url);
+}
+
+/**
+ * サブパス配信環境を考慮してローカル相対リンク URL を解決する
+ */
+export function resolveMarkdownRelativeUrl(
+  safeUrl: string,
+  basePath?: string,
+): string {
+  if (
+    isExternalHttpUrl(safeUrl) ||
+    /^mailto:/i.test(safeUrl) ||
+    safeUrl.startsWith("#")
+  ) {
+    return safeUrl;
+  }
+  if (!basePath) {
+    return safeUrl;
+  }
+
+  const normalizedBase = normalizeBasePath(basePath);
+  if (normalizedBase === "/") {
+    return safeUrl;
+  }
+
+  if (safeUrl.startsWith(normalizedBase)) {
+    return safeUrl;
+  }
+
+  // `./foo` や `/foo` や `foo` をベースパス配下へ安全に結合
+  const stripped = safeUrl.replace(/^(?:\.\/|\/+)/, "");
+  return `${normalizedBase}${stripped}`;
 }
 
 /**
@@ -75,17 +116,37 @@ export function sanitizeMarkdownUrl(rawUrl: string): string | null {
   return trimmed;
 }
 
+/** インライン強調記法（太字・斜体）を適用する */
+function applyEmphasisMarkdown(text: string): string {
+  let out = text;
+  out = out.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
+  out = out.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+  out = out.replace(
+    /(^|[\s(>])__([^_\n]+)__(?=[\s.,!?:;)<]|$)/g,
+    "$1<strong>$2</strong>",
+  );
+  out = out.replace(
+    /(^|[\s(>])_([^_\n]+)_(?=[\s.,!?:;)<]|$)/g,
+    "$1<em>$2</em>",
+  );
+  return out;
+}
+
 function renderInlineMarkdown(
   escapedText: string,
   options?: RenderMarkdownOptions,
 ): string {
-  // コードスパン内を保護するためプレースホルダへ退避
-  const codeSpans: string[] = [];
-  let working = escapedText.replace(/`([^`\n]+)`/g, (_, code: string) => {
-    const idx = codeSpans.length;
-    codeSpans.push(`<code>${code}</code>`);
-    return `\u0000CODESPAN${idx}\u0000`;
-  });
+  // コードスパン・リンク・画像・数式結果をプレースホルダへ退避して強調記法の誤適用を防ぐ
+  const protectedTokens: string[] = [];
+  const stashToken = (html: string): string => {
+    const idx = protectedTokens.length;
+    protectedTokens.push(html);
+    return `\u0000MKTOKEN${idx}\u0000`;
+  };
+
+  let working = escapedText.replace(/`([^`\n]+)`/g, (_, code: string) =>
+    stashToken(`<code>${code}</code>`),
+  );
 
   // `{{数式}}` の安全な展開（コードスパン外のみ）
   if (options?.formulaVariables) {
@@ -101,48 +162,81 @@ function renderInlineMarkdown(
         options.formulaVariables,
       );
       if (evaluated.ok) {
-        return `<span class="mk-formula-value">${escapeHtml(evaluated.value.toLocaleString())}</span>`;
+        return stashToken(
+          `<span class="mk-formula-value">${escapeHtml(evaluated.value.toLocaleString())}</span>`,
+        );
       }
-      return `<span class="mk-formula-error">[式エラー: ${escapeHtml(evaluated.error)}]</span>`;
+      return stashToken(
+        `<span class="mk-formula-error">[式エラー: ${escapeHtml(evaluated.error)}]</span>`,
+      );
     });
   }
 
-  // 画像 `![alt](url)`（URL 内の 1 段括弧ペアまで対応）
+  // 画像 `![alt](url)`（外部 http(s):// 画像は自動ビーコン発火を禁止し安全なリンク表記へ変換する）
   working = working.replace(
     /!\[([^\]]*)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,
     (_, alt: string, rawUrl: string) => {
       const safeUrl = sanitizeMarkdownUrl(rawUrl.replace(/&amp;/g, "&"));
-      if (!safeUrl) {
-        return `<span class="mk-blocked-link">[不正な画像URLを遮断]</span>`;
+      if (!safeUrl || safeUrl.startsWith("#")) {
+        return stashToken(
+          `<span class="mk-blocked-link">[不正な画像URLを遮断]</span>`,
+        );
       }
-      return `<img src="${escapeHtml(safeUrl)}" alt="${alt}" loading="lazy" />`;
+      if (isExternalHttpUrl(safeUrl) || /^mailto:/i.test(safeUrl)) {
+        const linkLabel = alt || escapeHtml(safeUrl);
+        return stashToken(
+          `<a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="mk-external-image-link">[外部画像: ${linkLabel}]</a>`,
+        );
+      }
+      const resolvedSrc = resolveMarkdownRelativeUrl(
+        safeUrl,
+        options?.basePath,
+      );
+      return stashToken(
+        `<img src="${escapeHtml(resolvedSrc)}" alt="${alt}" loading="lazy" />`,
+      );
     },
   );
 
-  // リンク `[label](url)`（URL 内の 1 段括弧ペアまで対応）
+  // リンク `[label](url)`（URL 内の `*` / `_` が強調記法に食われないようトークン保護する）
   working = working.replace(
     /\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/g,
     (_, label: string, rawUrl: string) => {
       const safeUrl = sanitizeMarkdownUrl(rawUrl.replace(/&amp;/g, "&"));
+      const formattedLabel = applyEmphasisMarkdown(label);
       if (!safeUrl) {
-        return `${label} <span class="mk-blocked-link">(安全でないURLを遮断)</span>`;
+        return stashToken(
+          `${formattedLabel} <span class="mk-blocked-link">(安全でないURLを遮断)</span>`,
+        );
       }
-      const isExternal = /^https?:\/\//i.test(safeUrl);
+      const isExternal = isExternalHttpUrl(safeUrl);
+      const href = isExternal
+        ? safeUrl
+        : resolveMarkdownRelativeUrl(safeUrl, options?.basePath);
       const relAttrs = isExternal
         ? ' target="_blank" rel="noopener noreferrer"'
         : "";
-      return `<a href="${escapeHtml(safeUrl)}"${relAttrs}>${label}</a>`;
+      return stashToken(
+        `<a href="${escapeHtml(href)}"${relAttrs}>${formattedLabel}</a>`,
+      );
     },
   );
 
-  // 太字 **text** / 斜体 *text*
-  working = working.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>");
-  working = working.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
+  // 太字 / 斜体（保護済みリンク URL やコードスパンには一切干渉しない）
+  working = applyEmphasisMarkdown(working);
 
-  // 退避したコードスパンを復元
-  return working.replace(/\u0000CODESPAN(\d+)\u0000/g, (_, idxStr: string) => {
-    return codeSpans[Number(idxStr)] ?? "";
-  });
+  // 退避したトークンを復元（リンクラベル内にネストしたコードスパンも復元できるよう反復）
+  let prev = "";
+  while (prev !== working) {
+    prev = working;
+    working = working.replace(
+      /\u0000MKTOKEN(\d+)\u0000/g,
+      (_, idxStr: string) => {
+        return protectedTokens[Number(idxStr)] ?? "";
+      },
+    );
+  }
+  return working;
 }
 
 /**

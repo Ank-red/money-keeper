@@ -183,7 +183,7 @@
       disabled={isProcessing}
       onclick={() => void handleAutoReconcile()}
     >
-      <i>merge_type</i>
+      <i aria-hidden="true">merge_type</i>
       <span>自動名寄せ実行</span>
     </button>
     <button
@@ -192,7 +192,7 @@
       class:border={!selectionMode}
       onclick={toggleSelectionMode}
     >
-      <i>checklist</i>
+      <i aria-hidden="true">checklist</i>
       <span>{selectionMode ? "選択モード終了" : "手動再統合"}</span>
     </button>
     <button
@@ -200,7 +200,7 @@
       class="primary"
       onclick={() => transactionModal.open("expense")}
     >
-      <i>add</i>
+      <i aria-hidden="true">add</i>
       <span>取引を追加</span>
     </button>
   </header>
@@ -215,7 +215,7 @@
           disabled={showAllMonths}
           onclick={() => ledgerState.shiftSelectedMonth(-1)}
         >
-          <i>chevron_left</i>
+          <i aria-hidden="true">chevron_left</i>
         </button>
         <input
           type="month"
@@ -231,7 +231,7 @@
           disabled={showAllMonths}
           onclick={() => ledgerState.shiftSelectedMonth(1)}
         >
-          <i>chevron_right</i>
+          <i aria-hidden="true">chevron_right</i>
         </button>
       </div>
 
@@ -275,7 +275,7 @@
       </div>
 
       <div class="s12 m2">
-        <div class="field label border no-margin">
+        <div class="field label suffix border no-margin">
           <select id="timeline-filter-type" bind:value={filterType}>
             <option value="all">すべて</option>
             <option value="expense">支出</option>
@@ -283,11 +283,12 @@
             <option value="transfer">振替</option>
           </select>
           <label for="timeline-filter-type" class="active">種別</label>
+          <i aria-hidden="true">arrow_drop_down</i>
         </div>
       </div>
 
       <div class="s12 m3">
-        <div class="field label border no-margin">
+        <div class="field label suffix border no-margin">
           <select id="timeline-filter-account" bind:value={filterAccountId}>
             <option value="">すべての口座</option>
             {#each ledgerState.sortedAccounts as account (account.id)}
@@ -295,11 +296,12 @@
             {/each}
           </select>
           <label for="timeline-filter-account" class="active">口座</label>
+          <i aria-hidden="true">arrow_drop_down</i>
         </div>
       </div>
 
       <div class="s12 m3">
-        <div class="field label border no-margin">
+        <div class="field label suffix border no-margin">
           <select id="timeline-filter-category" bind:value={filterCategoryId}>
             <option value="">すべてのカテゴリ</option>
             {#each ledgerState.sortedCategories as category (category.id)}
@@ -307,6 +309,7 @@
             {/each}
           </select>
           <label for="timeline-filter-category" class="active">カテゴリ</label>
+          <i aria-hidden="true">arrow_drop_down</i>
         </div>
       </div>
     </div>
@@ -315,7 +318,7 @@
   {#if statusMessage}
     <article class="no-margin secondary-container">
       <div class="row no-margin">
-        <i class="small">info</i>
+        <i class="small" aria-hidden="true">info</i>
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -323,7 +326,7 @@
           aria-label="通知を閉じる"
           onclick={() => (statusMessage = null)}
         >
-          <i>close</i>
+          <i aria-hidden="true">close</i>
         </button>
       </div>
     </article>
@@ -341,7 +344,7 @@
           disabled={selectedTxIds.size < 2 || isProcessing}
           onclick={() => void handleMergeSelected(false)}
         >
-          <i>call_merge</i>
+          <i aria-hidden="true">call_merge</i>
           <span>同一取引として統合</span>
         </button>
         <button
@@ -350,7 +353,7 @@
           disabled={selectedTxIds.size < 2 || isProcessing}
           onclick={() => void handleMergeSelected(true)}
         >
-          <i>swap_horiz</i>
+          <i aria-hidden="true">swap_horiz</i>
           <span>口座間振替として統合</span>
         </button>
       </div>
@@ -374,6 +377,7 @@
               <label class="checkbox">
                 <input
                   type="checkbox"
+                  aria-label={`${tx.date} ${tx.payee || ledgerState.getCategoryName(tx.categoryId)} ${formatAmount(tx)} を統合対象に選択`}
                   checked={selectedTxIds.has(tx.id)}
                   onchange={() => toggleSelection(tx.id)}
                 />
@@ -431,7 +435,9 @@
                 aria-expanded={isExpanded}
                 onclick={() => toggleExpandRawEvents(tx.id)}
               >
-                <i>{isExpanded ? "expand_less" : "expand_more"}</i>
+                <i aria-hidden="true"
+                  >{isExpanded ? "expand_less" : "expand_more"}</i
+                >
                 <span>生ログ ({rawEvents.length})</span>
               </button>
 
@@ -442,7 +448,7 @@
                   disabled={isProcessing}
                   onclick={() => void handleSplit(tx.id)}
                 >
-                  <i>call_split</i>
+                  <i aria-hidden="true">call_split</i>
                   <span>統合解除</span>
                 </button>
               {/if}
@@ -453,7 +459,7 @@
                 aria-label="取引を編集"
                 onclick={() => transactionModal.openEdit(tx)}
               >
-                <i>edit</i>
+                <i aria-hidden="true">edit</i>
               </button>
             </div>
           </div>

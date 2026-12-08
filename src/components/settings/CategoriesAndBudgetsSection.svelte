@@ -80,12 +80,13 @@
       </div>
     </div>
     <div class="s6 m3">
-      <div class="field label border no-margin">
+      <div class="field label suffix border no-margin">
         <select id="new-category-kind" bind:value={categoryKind}>
           <option value="expense">支出</option>
           <option value="income">収入</option>
         </select>
         <label for="new-category-kind" class="active">区分</label>
+        <i aria-hidden="true">arrow_drop_down</i>
       </div>
     </div>
     <div class="s6 m2">
@@ -100,7 +101,7 @@
     </div>
     <div class="s12 m3 row middle-align">
       <button type="submit" class="primary max">
-        <i>add</i>
+        <i aria-hidden="true">add</i>
         <span>追加</span>
       </button>
     </div>
@@ -144,7 +145,7 @@
     novalidate
   >
     <div class="s12 m4">
-      <div class="field label border no-margin">
+      <div class="field label suffix border no-margin">
         <select id="budget-category-select" bind:value={budgetCategoryId}>
           <option value="">全体支出予算</option>
           {#each ledgerState.expenseCategories as category (category.id)}
@@ -152,6 +153,7 @@
           {/each}
         </select>
         <label for="budget-category-select" class="active">対象カテゴリ</label>
+        <i aria-hidden="true">arrow_drop_down</i>
       </div>
     </div>
     <div class="s6 m3">
@@ -206,7 +208,7 @@
             aria-label="予算を削除"
             onclick={() => void ledgerState.deleteBudget(budget.id)}
           >
-            <i>delete</i>
+            <i aria-hidden="true">delete</i>
           </button>
         </li>
       {/each}

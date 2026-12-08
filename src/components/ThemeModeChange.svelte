@@ -16,5 +16,5 @@
   aria-label="テーマ切り替え"
   onclick={handleToggle}
 >
-  <i>{iconName}</i>
+  <i aria-hidden="true">{iconName}</i>
 </button>

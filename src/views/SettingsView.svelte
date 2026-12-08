@@ -3,6 +3,7 @@
   import BackupSection from "../components/settings/BackupSection.svelte";
   import CategoriesAndBudgetsSection from "../components/settings/CategoriesAndBudgetsSection.svelte";
   import MenuLayoutSection from "../components/settings/MenuLayoutSection.svelte";
+  import PasskeyBridgeSection from "../components/settings/PasskeyBridgeSection.svelte";
   import PinLockSection from "../components/settings/PinLockSection.svelte";
   import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
   import {
@@ -109,7 +110,7 @@
           aria-expanded={isColorPickerOpen}
           onclick={toggleColorPicker}
         >
-          <i>palette</i>
+          <i aria-hidden="true">palette</i>
           <span>色選択</span>
         </button>
         <menu
@@ -154,7 +155,7 @@
           aria-pressed={settingsState.themeMode === option.value}
           onclick={() => void settingsState.setThemeMode(option.value)}
         >
-          <i>{option.icon}</i>
+          <i aria-hidden="true">{option.icon}</i>
           <span>{option.label}</span>
         </button>
       {/each}
@@ -223,7 +224,7 @@
         class="primary"
         onclick={() => void handleApplyCustomCss()}
       >
-        <i>css</i>
+        <i aria-hidden="true">css</i>
         <span>サニタイズして適用</span>
       </button>
     </nav>
@@ -232,6 +233,7 @@
   <MenuLayoutSection />
   <CategoriesAndBudgetsSection />
   <BackupSection />
+  <PasskeyBridgeSection />
   <PinLockSection />
 </section>
 

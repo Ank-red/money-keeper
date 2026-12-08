@@ -1,6 +1,6 @@
 <script lang="ts">
+  import { tick } from "svelte";
   import type { TransactionType } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
   import {
     TRANSACTION_DIALOG_ID,
     transactionModal,
@@ -16,15 +16,78 @@
     { value: "transfer", label: "振替", icon: "swap_horiz" },
   ];
 
+  let dialogEl = $state<HTMLDialogElement | null>(null);
+  let amountInputEl = $state<HTMLInputElement | null>(null);
+  let previouslyFocused: HTMLElement | null = null;
+
+  $effect(() => {
+    if (transactionModal.isOpen) {
+      if (
+        typeof document !== "undefined" &&
+        document.activeElement instanceof HTMLElement &&
+        !dialogEl?.contains(document.activeElement)
+      ) {
+        previouslyFocused = document.activeElement;
+      }
+      void tick().then(() => {
+        amountInputEl?.focus();
+      });
+    } else if (previouslyFocused) {
+      const toRestore = previouslyFocused;
+      previouslyFocused = null;
+      if (toRestore.isConnected) {
+        toRestore.focus();
+      }
+    }
+  });
+
+  const handleDialogKeydown = (event: KeyboardEvent) => {
+    if (!transactionModal.isOpen) {
+      return;
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      transactionModal.close();
+      return;
+    }
+    if (event.key !== "Tab" || !dialogEl) {
+      return;
+    }
+    const focusables = Array.from(
+      dialogEl.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ),
+    );
+    if (focusables.length === 0) {
+      return;
+    }
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+
   const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
     void transactionModal.submit();
   };
 </script>
 
-<dialog id={TRANSACTION_DIALOG_ID} class="transaction-dialog">
+<dialog
+  bind:this={dialogEl}
+  id={TRANSACTION_DIALOG_ID}
+  class="transaction-dialog"
+  aria-modal="true"
+  aria-labelledby="dialog-transaction-title"
+  onkeydown={handleDialogKeydown}
+>
   <header class="row no-margin dialog-header">
-    <h5 class="max no-margin">
+    <h5 id="dialog-transaction-title" class="max no-margin">
       {transactionModal.isEditing ? "取引を編集" : "新しい取引を追加"}
     </h5>
     <button
@@ -33,7 +96,7 @@
       aria-label="閉じる"
       onclick={() => transactionModal.close()}
     >
-      <i>close</i>
+      <i aria-hidden="true">close</i>
     </button>
   </header>
 
@@ -47,7 +110,7 @@
           aria-pressed={transactionModal.type === item.value}
           onclick={() => transactionModal.setType(item.value)}
         >
-          <i>{item.icon}</i>
+          <i aria-hidden="true">{item.icon}</i>
           <span>{item.label}</span>
         </button>
       {/each}
@@ -55,7 +118,7 @@
 
     {#if transactionModal.validationError}
       <p class="error-text validation-message no-margin" role="alert">
-        <i>error</i>
+        <i aria-hidden="true">error</i>
         <span>{transactionModal.validationError}</span>
       </p>
     {/if}
@@ -72,6 +135,7 @@
 
     <div class="field label border no-margin">
       <input
+        bind:this={amountInputEl}
         type="number"
         id="dialog-transaction-amount"
         bind:value={transactionModal.amountInput}
@@ -89,47 +153,57 @@
       </label>
     </div>
 
-    <div class="field label border no-margin">
+    <div class="field label suffix border no-margin">
       <select
         id="dialog-transaction-account"
         bind:value={transactionModal.accountId}
         required
       >
-        {#each ledgerState.activeAccounts as account (account.id)}
-          <option value={account.id}>{account.name}</option>
+        {#each transactionModal.availableAccounts as account (account.id)}
+          <option value={account.id}>
+            {account.name}{account.archived ? "（アーカイブ済）" : ""}
+          </option>
         {/each}
       </select>
       <label for="dialog-transaction-account" class="active">
         {transactionModal.isTransfer ? "振替元の口座" : "口座"}
       </label>
+      <i aria-hidden="true">arrow_drop_down</i>
     </div>
 
     {#if transactionModal.isTransfer}
-      <div class="field label border no-margin">
+      <div class="field label suffix border no-margin">
         <select
           id="dialog-transaction-to-account"
           bind:value={transactionModal.toAccountId}
           required
         >
-          {#each ledgerState.activeAccounts as account (account.id)}
-            <option value={account.id}>{account.name}</option>
+          {#each transactionModal.availableToAccounts as account (account.id)}
+            <option value={account.id}>
+              {account.name}{account.archived ? "（アーカイブ済）" : ""}
+            </option>
           {/each}
         </select>
         <label for="dialog-transaction-to-account" class="active">
           振替先の口座
         </label>
+        <i aria-hidden="true">arrow_drop_down</i>
       </div>
     {:else}
-      <div class="field label border no-margin">
+      <div class="field label suffix border no-margin">
         <select
           id="dialog-transaction-category"
           bind:value={transactionModal.categoryId}
         >
+          <option value="">未分類</option>
           {#each transactionModal.availableCategories as category (category.id)}
-            <option value={category.id}>{category.name}</option>
+            <option value={category.id}>
+              {category.name}{category.archived ? "（アーカイブ済）" : ""}
+            </option>
           {/each}
         </select>
         <label for="dialog-transaction-category" class="active">カテゴリ</label>
+        <i aria-hidden="true">arrow_drop_down</i>
       </div>
     {/if}
 
@@ -182,7 +256,7 @@
             disabled={transactionModal.isSubmitting}
             onclick={() => void transactionModal.confirmDelete()}
           >
-            <i>delete</i>
+            <i aria-hidden="true">delete</i>
             <span>削除を確定</span>
           </button>
         </div>
@@ -197,7 +271,7 @@
           disabled={transactionModal.isSubmitting}
           onclick={() => transactionModal.requestDelete()}
         >
-          <i>delete</i>
+          <i aria-hidden="true">delete</i>
           <span>削除</span>
         </button>
       {/if}
@@ -214,7 +288,7 @@
         class="primary"
         disabled={transactionModal.isSubmitting}
       >
-        <i>{transactionModal.isEditing ? "save" : "add"}</i>
+        <i aria-hidden="true">{transactionModal.isEditing ? "save" : "add"}</i>
         <span>{transactionModal.isEditing ? "変更を保存" : "取引を追加"}</span>
       </button>
     </nav>

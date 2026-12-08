@@ -7,6 +7,7 @@
 
 import Dexie, { type EntityTable } from "dexie";
 import { sanitizeCustomCss } from "./cssSanitizer";
+import { isValidPinIterations } from "./pinLock";
 import {
   type Account,
   type AppSettings,
@@ -252,12 +253,10 @@ export function upgradeAppSettingsV1ToV2(
     typeof existing.pinSalt === "string" && existing.pinSalt.length > 0
       ? existing.pinSalt
       : undefined;
-  const pinIterations =
-    typeof existing.pinIterations === "number" &&
-    Number.isInteger(existing.pinIterations) &&
-    existing.pinIterations > 0
-      ? existing.pinIterations
-      : undefined;
+  const pinIterations = isValidPinIterations(existing.pinIterations)
+    ? existing.pinIterations
+    : undefined;
+  const hasCompletePin = Boolean(pinHash && pinSalt && pinIterations);
 
   return {
     id: DEFAULT_SETTINGS_ID,
@@ -266,9 +265,9 @@ export function upgradeAppSettingsV1ToV2(
     reducedMotion,
     dashboardOrder,
     customCss,
-    pinHash,
-    pinSalt,
-    pinIterations,
+    pinHash: hasCompletePin ? pinHash : undefined,
+    pinSalt: hasCompletePin ? pinSalt : undefined,
+    pinIterations: hasCompletePin ? pinIterations : undefined,
     menuLayout: normalizeMenuLayoutConfig(existing.menuLayout),
     updatedAt:
       typeof existing.updatedAt === "string" && existing.updatedAt.length > 0
@@ -770,4 +769,67 @@ export async function initializeDatabase(
 
   await seedInitialData(database);
   await migrateLegacyLocalStorage(database);
+}
+
+/**
+ * 同一 `(yearMonth, categoryId)` スコープに一致する既存予算を検索する
+ */
+export function findMatchingBudget(
+  budgets: readonly Budget[],
+  categoryId: string | undefined,
+  yearMonth: string | undefined,
+): Budget | undefined {
+  const normalizedCategoryId = categoryId?.trim() || undefined;
+  const normalizedYearMonth = yearMonth?.trim() || undefined;
+  return budgets.find(
+    (b) =>
+      (b.categoryId || undefined) === normalizedCategoryId &&
+      (b.yearMonth || undefined) === normalizedYearMonth,
+  );
+}
+
+/**
+ * 同一 `(yearMonth, categoryId)` の重複レコード作成を防ぎつつ予算を upsert 保存する
+ */
+export async function upsertBudgetRecord(
+  database: MoneyKeeperDatabase,
+  input: {
+    id?: string;
+    categoryId?: string;
+    yearMonth?: string;
+    limitAmount: number;
+  },
+): Promise<{ saved: Budget; removedDuplicateIds: string[] }> {
+  if (!Number.isFinite(input.limitAmount) || input.limitAmount < 0) {
+    throw new Error("予算上限額は 0 以上の数値で入力してください。");
+  }
+  const categoryId = input.categoryId?.trim() || undefined;
+  const yearMonth = input.yearMonth?.trim() || undefined;
+  const limitAmount = Math.round(input.limitAmount);
+
+  return database.transaction("rw", [database.budgets], async () => {
+    const allBudgets = await database.budgets.toArray();
+    const sameScope = allBudgets.filter(
+      (b) =>
+        (b.categoryId || undefined) === categoryId &&
+        (b.yearMonth || undefined) === yearMonth,
+    );
+    const targetId = input.id ?? sameScope[0]?.id ?? crypto.randomUUID();
+    const removedDuplicateIds = sameScope
+      .map((b) => b.id)
+      .filter((id) => id !== targetId);
+
+    const saved: Budget = {
+      id: targetId,
+      categoryId,
+      yearMonth,
+      limitAmount,
+    };
+
+    if (removedDuplicateIds.length > 0) {
+      await database.budgets.bulkDelete(removedDuplicateIds);
+    }
+    await database.budgets.put(saved);
+    return { saved, removedDuplicateIds };
+  });
 }

@@ -1,8 +1,9 @@
 /**
- * Web Crypto API ベースの暗証番号（PIN）ハッシュ生成・定数時間検証モジュール
+ * Web Crypto API ベースの暗証番号（PIN）ハッシュ生成・定数時間検証・ロックアウト管理モジュール
  *
  * `PBKDF2-HMAC-SHA-256`（16 バイトランダム salt・反復回数 210,000）と
- * 定数時間バイト比較により、ローカル環境での端末ロック安全性を担保する。
+ * 定数時間バイト比較、および連続失敗時の指数バックオフロックアウトにより、
+ * ローカル環境での端末ロック安全性を担保する。
  */
 
 import { DEFAULT_PIN_ITERATIONS } from "./types";
@@ -16,6 +17,24 @@ export const PIN_DERIVED_BYTES = 32;
 /** 既定の PBKDF2 反復回数 */
 export const PIN_PBKDF2_ITERATIONS = DEFAULT_PIN_ITERATIONS;
 
+/** PBKDF2 反復回数の安全下限 */
+export const PIN_MIN_ITERATIONS = 100_000;
+
+/** PBKDF2 反復回数の安全上限（DoS 防止） */
+export const PIN_MAX_ITERATIONS = 600_000;
+
+/** ロックアウトを発動する連続失敗回数閾値 */
+export const PIN_LOCKOUT_THRESHOLD = 5;
+
+/** 初回ロックアウトの待機秒数（30 秒） */
+export const PIN_LOCKOUT_BASE_SECONDS = 30;
+
+/** 段階的ロックアウトの最大待機秒数（15 分） */
+export const PIN_LOCKOUT_MAX_SECONDS = 900;
+
+/** localStorage へ失敗回数・ロック解除時刻を保存するキー */
+export const CACHE_KEY_PIN_LOCKOUT = "mk:pin-lockout";
+
 /** PIN の最小・最大文字数 */
 export const PIN_MIN_LENGTH = 4;
 export const PIN_MAX_LENGTH = 32;
@@ -25,6 +44,130 @@ export interface PinCredentialRecord {
   pinHash: string;
   pinSalt: string;
   pinIterations: number;
+}
+
+/** PIN 認証の試行回数・ロックアウト状態 */
+export interface PinLockoutState {
+  /** 連続失敗回数 */
+  failedAttempts: number;
+  /** ロックアウト解除時刻（UNIX エポック ms・未ロック時は `0`） */
+  lockedUntilMs: number;
+}
+
+/**
+ * `pinIterations` が安全な整数範囲（`PIN_MIN_ITERATIONS`〜`PIN_MAX_ITERATIONS`）内かを判定する
+ */
+export function isValidPinIterations(
+  iterations: unknown,
+): iterations is number {
+  return (
+    typeof iterations === "number" &&
+    Number.isInteger(iterations) &&
+    iterations >= PIN_MIN_ITERATIONS &&
+    iterations <= PIN_MAX_ITERATIONS
+  );
+}
+
+/**
+ * 連続失敗回数に応じたロックアウト待機時間（ミリ秒）を算出する
+ *
+ * 5 回連続失敗で 30 秒、以降 60 秒 → 120 秒 → 240 秒 → 480 秒 → 最大 900 秒へ段階的延長する。
+ */
+export function calculatePinLockoutDurationMs(failedAttempts: number): number {
+  if (
+    !Number.isInteger(failedAttempts) ||
+    failedAttempts < PIN_LOCKOUT_THRESHOLD
+  ) {
+    return 0;
+  }
+  const exponent = Math.min(failedAttempts - PIN_LOCKOUT_THRESHOLD, 10);
+  const seconds = Math.min(
+    PIN_LOCKOUT_BASE_SECONDS * 2 ** exponent,
+    PIN_LOCKOUT_MAX_SECONDS,
+  );
+  return seconds * 1000;
+}
+
+/** 初期（未ロック）状態のロックアウトレコードを返す */
+export function createEmptyPinLockoutState(): PinLockoutState {
+  return { failedAttempts: 0, lockedUntilMs: 0 };
+}
+
+/** 現在時刻に対するロックアウト残時間（ミリ秒・未ロック時は `0`）を返す */
+export function getPinLockoutRemainingMs(
+  state: PinLockoutState,
+  nowMs: number = Date.now(),
+): number {
+  if (!Number.isFinite(state.lockedUntilMs) || state.lockedUntilMs <= nowMs) {
+    return 0;
+  }
+  return state.lockedUntilMs - nowMs;
+}
+
+/** 現在時刻に対するロックアウト残秒数（切り上げ整数・未ロック時は `0`）を返す */
+export function getPinLockoutRemainingSeconds(
+  state: PinLockoutState,
+  nowMs: number = Date.now(),
+): number {
+  const remainingMs = getPinLockoutRemainingMs(state, nowMs);
+  return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
+}
+
+/** PIN 失敗を 1 回記録し、新しいロックアウト状態を返す */
+export function recordPinFailure(
+  state: PinLockoutState,
+  nowMs: number = Date.now(),
+): PinLockoutState {
+  const prevAttempts =
+    Number.isInteger(state.failedAttempts) && state.failedAttempts >= 0
+      ? state.failedAttempts
+      : 0;
+  const failedAttempts = prevAttempts + 1;
+  const durationMs = calculatePinLockoutDurationMs(failedAttempts);
+  return {
+    failedAttempts,
+    lockedUntilMs: durationMs > 0 ? nowMs + durationMs : 0,
+  };
+}
+
+/** ストレージ保存文字列から `PinLockoutState` を安全に復元する */
+export function parsePinLockoutState(raw: string | null): PinLockoutState {
+  if (!raw || typeof raw !== "string") {
+    return createEmptyPinLockoutState();
+  }
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return createEmptyPinLockoutState();
+    }
+    const rec = parsed as Record<string, unknown>;
+    const failedAttempts =
+      typeof rec.failedAttempts === "number" &&
+      Number.isInteger(rec.failedAttempts) &&
+      rec.failedAttempts >= 0
+        ? rec.failedAttempts
+        : 0;
+    const lockedUntilMs =
+      typeof rec.lockedUntilMs === "number" &&
+      Number.isFinite(rec.lockedUntilMs) &&
+      rec.lockedUntilMs >= 0
+        ? rec.lockedUntilMs
+        : 0;
+    return { failedAttempts, lockedUntilMs };
+  } catch {
+    return createEmptyPinLockoutState();
+  }
+}
+
+/** `PinLockoutState` をストレージ保存用 JSON 文字列へシリアライズする */
+export function serializePinLockoutState(state: PinLockoutState): string {
+  return JSON.stringify({
+    failedAttempts: Math.max(0, Math.trunc(state.failedAttempts)),
+    lockedUntilMs:
+      Number.isFinite(state.lockedUntilMs) && state.lockedUntilMs > 0
+        ? Math.trunc(state.lockedUntilMs)
+        : 0,
+  });
 }
 
 /** Uint8Array を Base64 文字列へ変換する */
@@ -145,8 +288,10 @@ export async function createPinRecord(
   if (validationError) {
     throw new Error(validationError);
   }
-  if (!Number.isInteger(iterations) || iterations < 100_000) {
-    throw new Error("PBKDF2 の反復回数が安全下限（100,000）を下回っています。");
+  if (!isValidPinIterations(iterations)) {
+    throw new Error(
+      `PBKDF2 の反復回数は ${PIN_MIN_ITERATIONS.toLocaleString()}〜${PIN_MAX_ITERATIONS.toLocaleString()} の整数である必要があります。`,
+    );
   }
 
   const salt = new Uint8Array(PIN_SALT_BYTES);
@@ -173,9 +318,7 @@ export async function verifyPin(
   if (
     typeof record.pinHash !== "string" ||
     typeof record.pinSalt !== "string" ||
-    typeof record.pinIterations !== "number" ||
-    !Number.isInteger(record.pinIterations) ||
-    record.pinIterations < 1
+    !isValidPinIterations(record.pinIterations)
   ) {
     return false;
   }

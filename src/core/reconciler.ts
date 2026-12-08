@@ -10,6 +10,7 @@
 
 import {
   type Account,
+  type Category,
   DEFAULT_ACCOUNT_IDS,
   type RawEvent,
   type Transaction,
@@ -53,6 +54,8 @@ export interface ReconcileOptions {
   similarityThreshold?: number;
   /** 口座一覧（経由口座名表示や口座種別判定に利用・任意） */
   accounts?: readonly Account[];
+  /** カテゴリ一覧（CSV の `categoryHint` からの自動カテゴリ照合に利用・任意） */
+  categories?: readonly Category[];
   /** 振替キーワードの上書き・追加（任意） */
   transferKeywords?: readonly string[];
   /** 既定口座 ID（`RawEvent.accountId` 未設定時のフォールバック） */
@@ -92,6 +95,7 @@ export interface ImportReconcilePreview {
 /** 手動解除（`splitTransaction`）のオプション */
 export interface SplitTransactionOptions {
   defaultAccountId?: string;
+  categories?: readonly Category[];
   now?: string;
 }
 
@@ -185,6 +189,34 @@ function getMerchantLabel(
   return payee || desc;
 }
 
+function sharesRawEventOrExternalId(
+  a: Transaction,
+  b: Transaction,
+  rawEventsById: ReadonlyMap<string, RawEvent>,
+): boolean {
+  const rawIdSetA = new Set(a.rawEventIds);
+  for (const idB of b.rawEventIds) {
+    if (rawIdSetA.has(idB)) {
+      return true;
+    }
+  }
+
+  const extIdsA = new Set(
+    a.rawEventIds
+      .map((id) => rawEventsById.get(id)?.externalId)
+      .filter((v): v is string => typeof v === "string" && v.length > 0),
+  );
+  if (extIdsA.size > 0) {
+    for (const idB of b.rawEventIds) {
+      const extB = rawEventsById.get(idB)?.externalId;
+      if (extB && extIdsA.has(extB)) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function isDuplicatePair(
   a: Transaction,
   b: Transaction,
@@ -202,19 +234,9 @@ function isDuplicatePair(
     return false;
   }
 
-  // いずれかの元 RawEvent が同一 externalId を持つ場合は日時差に関わらず重複とみなす
-  const extIdsA = new Set(
-    a.rawEventIds
-      .map((id) => rawEventsById.get(id)?.externalId)
-      .filter((v): v is string => typeof v === "string" && v.length > 0),
-  );
-  if (extIdsA.size > 0) {
-    for (const idB of b.rawEventIds) {
-      const extB = rawEventsById.get(idB)?.externalId;
-      if (extB && extIdsA.has(extB)) {
-        return true;
-      }
-    }
+  // いずれかの元 RawEvent が同一 ID または同一 externalId を持つ場合は日時差に関わらず重複とみなす
+  if (sharesRawEventOrExternalId(a, b, rawEventsById)) {
+    return true;
   }
 
   const dateDiff = calculateDateDiffDays(a.date, b.date);
@@ -274,14 +296,6 @@ function hasTransferHint(
     return true;
   }
 
-  // 電子マネー・デビット口座への入金は同金額同日/近接日の場合に振替とみなしやすい
-  if (inAccount?.type === "emoney" || inAccount?.type === "debit") {
-    return true;
-  }
-  if (outAccount?.type === "bank" && inAccount?.type === "cash") {
-    return true;
-  }
-
   return false;
 }
 
@@ -305,12 +319,87 @@ function combineUniqueIds(
 }
 
 /**
+ * CSV インポーター等が抽出した `categoryHint` 文字列を既存カテゴリ一覧と照合して初期 `categoryId` を解決する
+ */
+export function resolveCategoryIdFromHint(
+  categoryHint: string | undefined,
+  txType: TransactionType,
+  categories: readonly Category[] | undefined,
+): string | undefined {
+  if (txType === "transfer" || !categoryHint || !categories?.length) {
+    return undefined;
+  }
+  const normalizedHint = categoryHint.normalize("NFKC").trim().toLowerCase();
+  if (!normalizedHint) {
+    return undefined;
+  }
+
+  const candidates = categories.filter(
+    (cat) => !cat.archived && cat.kind === txType,
+  );
+  if (candidates.length === 0) {
+    return undefined;
+  }
+
+  // 1. 完全一致
+  for (const cat of candidates) {
+    if (cat.name.normalize("NFKC").trim().toLowerCase() === normalizedHint) {
+      return cat.id;
+    }
+  }
+
+  // 2. 区切り語（「水道・光熱・通信」→「水道」「光熱」「通信」等）での部分語完全一致
+  for (const cat of candidates) {
+    const parts = cat.name
+      .normalize("NFKC")
+      .toLowerCase()
+      .split(/[・/\s、,]+/)
+      .filter((p) => p.length > 0);
+    if (parts.includes(normalizedHint)) {
+      return cat.id;
+    }
+  }
+
+  // 3. 2 文字以上の部分包含一致
+  if (normalizedHint.length >= 2) {
+    for (const cat of candidates) {
+      const normalizedName = cat.name.normalize("NFKC").trim().toLowerCase();
+      if (
+        normalizedName.includes(normalizedHint) ||
+        normalizedHint.includes(normalizedName)
+      ) {
+        return cat.id;
+      }
+    }
+  }
+
+  return undefined;
+}
+
+/**
+ * どの取引からも参照されていない孤立 `RawEvent` 一覧を抽出する
+ */
+export function findOrphanRawEvents(
+  rawEvents: readonly RawEvent[],
+  transactions: readonly Transaction[],
+): RawEvent[] {
+  const referencedIds = new Set<string>();
+  for (const tx of transactions) {
+    for (const id of tx.rawEventIds) {
+      referencedIds.add(id);
+    }
+  }
+  return rawEvents.filter((ev) => !referencedIds.has(ev.id));
+}
+
+/**
  * 単一の `RawEvent` を標準的な `Transaction` へ変換する
  */
 export function rawEventToTransaction(
   rawEvent: RawEvent,
   options: {
     defaultAccountId?: string;
+    categories?: readonly Category[];
     transactionId?: string;
     now?: string;
     skipAutoReconcile?: boolean;
@@ -323,6 +412,8 @@ export function rawEventToTransaction(
     typeof payload.toAccountId === "string" ? payload.toAccountId : undefined;
   const payloadCategoryId =
     typeof payload.categoryId === "string" ? payload.categoryId : undefined;
+  const payloadCategoryHint =
+    typeof payload.categoryHint === "string" ? payload.categoryHint : undefined;
 
   let type: TransactionType;
   if (
@@ -337,6 +428,15 @@ export function rawEventToTransaction(
 
   const accountId =
     rawEvent.accountId ?? options.defaultAccountId ?? DEFAULT_ACCOUNT_IDS.cash;
+  const resolvedCategoryId =
+    type === "transfer"
+      ? undefined
+      : (payloadCategoryId ??
+        resolveCategoryIdFromHint(
+          payloadCategoryHint,
+          type,
+          options.categories,
+        ));
 
   return {
     id: options.transactionId ?? crypto.randomUUID(),
@@ -345,7 +445,7 @@ export function rawEventToTransaction(
     amount: Math.abs(rawEvent.amount),
     accountId,
     toAccountId: type === "transfer" ? payloadToAccountId : undefined,
-    categoryId: type === "transfer" ? undefined : payloadCategoryId,
+    categoryId: resolvedCategoryId,
     payee: rawEvent.payee?.trim() ?? "",
     description: rawEvent.description.trim(),
     rawEventIds: [rawEvent.id],
@@ -387,17 +487,23 @@ export function reconcileTransactions(
       continue;
     }
     let current = working[i];
-    if (current.skipAutoReconcile) {
-      afterDuplicates.push(current);
-      continue;
-    }
 
     for (let j = i + 1; j < working.length; j++) {
       if (consumedDup.has(j)) {
         continue;
       }
       const candidate = working[j];
-      if (candidate.skipAutoReconcile) {
+      const exactRawDup = sharesRawEventOrExternalId(
+        current,
+        candidate,
+        rawEventsById,
+      );
+      // 手動分割済み（skipAutoReconcile）取引同士の再自動結合は抑止しつつ、
+      // 同一 RawEvent ID / externalId の二重計上だけは必ず統合防御する
+      if (
+        !exactRawDup &&
+        (current.skipAutoReconcile || candidate.skipAutoReconcile)
+      ) {
         continue;
       }
       if (
@@ -424,7 +530,9 @@ export function reconcileTransactions(
             current.rawEventIds,
             candidate.rawEventIds,
           ),
-          reconciliationKind: "duplicate",
+          reconciliationKind: current.skipAutoReconcile
+            ? current.reconciliationKind
+            : "duplicate",
           updatedAt: now,
         };
       }
@@ -517,36 +625,56 @@ export function reconcileTransactions(
 
   working = afterTransferPairs;
 
-  // Step 3: 多段振替チェーン（A -> B と B -> C を A -> C へ非破壊統合）
+  // Step 3: 多段振替チェーン（A -> B と B -> C を A -> C へ非破壊統合・逆順計上日対応）
+  const slots: Array<Transaction | null> = [...working];
   let mergedInPass = true;
   let guard = 0;
-  while (mergedInPass && guard < 16) {
+
+  while (mergedInPass && guard < 32) {
     mergedInPass = false;
     guard += 1;
 
-    const nextList: Transaction[] = [];
-    const consumedChain = new Set<number>();
-
-    for (let i = 0; i < working.length; i++) {
-      if (consumedChain.has(i)) {
-        continue;
-      }
-      let current = working[i];
+    // 振替候補を日付昇順で安定走査し、逆順配列・逆順計上日でも取りこぼしと重複を防ぐ
+    const transferIndices: number[] = [];
+    for (let idx = 0; idx < slots.length; idx++) {
+      const tx = slots[idx];
       if (
+        tx &&
+        !tx.skipAutoReconcile &&
+        tx.type === "transfer" &&
+        tx.toAccountId
+      ) {
+        transferIndices.push(idx);
+      }
+    }
+    transferIndices.sort((idxA, idxB) => {
+      const txA = slots[idxA] as Transaction;
+      const txB = slots[idxB] as Transaction;
+      return txA.date.localeCompare(txB.date) || idxA - idxB;
+    });
+
+    for (const i of transferIndices) {
+      const current = slots[i];
+      if (
+        !current ||
         current.skipAutoReconcile ||
         current.type !== "transfer" ||
         !current.toAccountId
       ) {
-        nextList.push(current);
         continue;
       }
 
-      for (let j = 0; j < working.length; j++) {
-        if (i === j || consumedChain.has(j)) {
+      let bestJ = -1;
+      let bestDiffDays = Number.POSITIVE_INFINITY;
+      let bestIsForward = false;
+
+      for (const j of transferIndices) {
+        if (i === j) {
           continue;
         }
-        const nextHop = working[j];
+        const nextHop = slots[j];
         if (
+          !nextHop ||
           nextHop.skipAutoReconcile ||
           nextHop.type !== "transfer" ||
           !nextHop.toAccountId
@@ -557,54 +685,64 @@ export function reconcileTransactions(
           continue;
         }
         if (
-          calculateDateDiffDays(current.date, nextHop.date) > dateWindowDays
+          current.toAccountId !== nextHop.accountId ||
+          current.accountId === nextHop.toAccountId
         ) {
           continue;
         }
 
-        // current (A -> B) の直後に nextHop (B -> C) が続く場合
-        if (
-          current.toAccountId === nextHop.accountId &&
-          current.accountId !== nextHop.toAccountId &&
-          current.date <= nextHop.date
-        ) {
-          consumedChain.add(j);
-          mergedInPass = true;
-          transferChainsMergedCount += 1;
-          const viaName =
-            accountsById.get(current.toAccountId)?.name ?? current.toAccountId;
-          const viaNote = `経由: ${viaName}`;
-          const baseDesc = pickRicherString(
-            current.description,
-            nextHop.description,
-          );
-          const mergedDesc = baseDesc.includes(viaNote)
-            ? baseDesc
-            : baseDesc
-              ? `${baseDesc}（${viaNote}）`
-              : viaNote;
+        const diffDays = calculateDateDiffDays(current.date, nextHop.date);
+        if (diffDays > dateWindowDays) {
+          continue;
+        }
 
-          current = {
-            ...current,
-            toAccountId: nextHop.toAccountId,
-            payee: pickRicherString(current.payee, nextHop.payee),
-            description: mergedDesc,
-            rawEventIds: combineUniqueIds(
-              current.rawEventIds,
-              nextHop.rawEventIds,
-            ),
-            reconciliationKind: "transfer_chain",
-            updatedAt: now,
-          };
-          break;
+        const isForward = current.date <= nextHop.date;
+        if (
+          diffDays < bestDiffDays ||
+          (diffDays === bestDiffDays && isForward && !bestIsForward)
+        ) {
+          bestDiffDays = diffDays;
+          bestIsForward = isForward;
+          bestJ = j;
         }
       }
 
-      nextList.push(current);
-    }
+      if (bestJ !== -1) {
+        const nextHop = slots[bestJ] as Transaction;
+        const viaName =
+          accountsById.get(current.toAccountId)?.name ?? current.toAccountId;
+        const viaNote = `経由: ${viaName}`;
+        const baseDesc = pickRicherString(
+          current.description,
+          nextHop.description,
+        );
+        const mergedDesc = baseDesc.includes(viaNote)
+          ? baseDesc
+          : baseDesc
+            ? `${baseDesc}（${viaNote}）`
+            : viaNote;
 
-    working = nextList;
+        slots[i] = {
+          ...current,
+          date: current.date <= nextHop.date ? current.date : nextHop.date,
+          toAccountId: nextHop.toAccountId,
+          payee: pickRicherString(current.payee, nextHop.payee),
+          description: mergedDesc,
+          rawEventIds: combineUniqueIds(
+            current.rawEventIds,
+            nextHop.rawEventIds,
+          ),
+          reconciliationKind: "transfer_chain",
+          updatedAt: now,
+        };
+        slots[bestJ] = null;
+        mergedInPass = true;
+        transferChainsMergedCount += 1;
+      }
+    }
   }
+
+  working = slots.filter((tx): tx is Transaction => tx !== null);
 
   return {
     transactions: working,
@@ -622,20 +760,39 @@ export function previewRawEventImport(
   existingRawEvents: readonly RawEvent[],
   options: ReconcileOptions = {},
 ): ImportReconcilePreview {
-  const existingExternalIds = new Set(
-    existingRawEvents
-      .map((r) => r.externalId)
-      .filter((v): v is string => typeof v === "string" && v.length > 0),
+  // 現在有効な取引（splitTransaction 後を含む）が参照している RawEvent ID とその externalId のみを重複スキップ対象にする
+  // これにより、取引が手動削除された後に残った孤立 RawEvent は永久スキップされず再取り込み救済できる
+  const referencedRawEventIds = new Set<string>();
+  for (const tx of existingTransactions) {
+    for (const rawId of tx.rawEventIds) {
+      referencedRawEventIds.add(rawId);
+    }
+  }
+
+  const existingRawEventsById = new Map(
+    existingRawEvents.map((r) => [r.id, r]),
   );
+  const activeExternalIds = new Set<string>();
+  for (const rawId of referencedRawEventIds) {
+    const extId = existingRawEventsById.get(rawId)?.externalId;
+    if (typeof extId === "string" && extId.length > 0) {
+      activeExternalIds.add(extId);
+    }
+  }
 
   const acceptedRawEvents: RawEvent[] = [];
+  const seenIncomingIds = new Set<string>();
   const seenIncomingExtIds = new Set<string>();
   let skippedAlreadyImportedCount = 0;
 
   for (const raw of incomingRawEvents) {
+    if (referencedRawEventIds.has(raw.id) || seenIncomingIds.has(raw.id)) {
+      skippedAlreadyImportedCount += 1;
+      continue;
+    }
     if (raw.externalId) {
       if (
-        existingExternalIds.has(raw.externalId) ||
+        activeExternalIds.has(raw.externalId) ||
         seenIncomingExtIds.has(raw.externalId)
       ) {
         skippedAlreadyImportedCount += 1;
@@ -643,6 +800,7 @@ export function previewRawEventImport(
       }
       seenIncomingExtIds.add(raw.externalId);
     }
+    seenIncomingIds.add(raw.id);
     acceptedRawEvents.push(raw);
   }
 
@@ -657,6 +815,7 @@ export function previewRawEventImport(
   const incomingTransactions = acceptedRawEvents.map((raw) =>
     rawEventToTransaction(raw, {
       defaultAccountId: options.defaultAccountId,
+      categories: options.categories,
       now: options.now,
     }),
   );
@@ -720,6 +879,7 @@ export function splitTransaction(
       return [
         rawEventToTransaction(single, {
           defaultAccountId: options.defaultAccountId ?? transaction.accountId,
+          categories: options.categories,
           transactionId: transaction.id,
           now,
           skipAutoReconcile: true,
@@ -739,6 +899,7 @@ export function splitTransaction(
   return resolvedRawEvents.map((raw, index) =>
     rawEventToTransaction(raw, {
       defaultAccountId: options.defaultAccountId ?? transaction.accountId,
+      categories: options.categories,
       transactionId: index === 0 ? transaction.id : crypto.randomUUID(),
       now,
       skipAutoReconcile: true,
