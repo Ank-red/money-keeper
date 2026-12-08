@@ -8,15 +8,21 @@ node_modules
 # Build outputs
 dist
 dist-ssr
+dev-dist/
 .svelte-check
 
+# Git Worktrees
+.worktrees/
+
 # Environment & Secrets
-.env.local
-.env.*.local
-.dev.vars
+.env
+.env.*
+!.env.example
+.dev.vars*
+!.dev.vars.example
 
 # Cloudflare Wrangler
-.wrangler
+.wrangler/
 
 # Local notes
 資料

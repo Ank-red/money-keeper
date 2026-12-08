@@ -2,6 +2,8 @@ name: Release
 
 on:
   push:
+    branches:
+      - prime
     tags:
       - "v*"
   workflow_dispatch:
@@ -11,26 +13,152 @@ on:
         required: false
         type: string
       prerelease:
-        description: "プレリリース指定の上書き（true / false、省略時はタグ名から自動判定）"
+        description: "プレリリース判定モード（auto: タグ名から自動判定）"
         required: false
-        type: string
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - "true"
+          - "false"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  verify:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      should_release: ${{ steps.plan.outputs.should_release }}
+      need_tag_push: ${{ steps.plan.outputs.need_tag_push }}
+      tag: ${{ steps.plan.outputs.tag }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
           fetch-tags: true
+          persist-credentials: false
+
+      - name: Plan release target
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TAG: ${{ inputs.tag }}
+          INPUT_PRERELEASE: ${{ inputs.prerelease }}
+        run: |
+          set -euo pipefail
+
+          SHOULD_RELEASE="false"
+          NEED_TAG_PUSH="false"
+          TAG=""
+          PRE_VER_REGEX='^[0-9]+\.[0-9]+\.[0-9]+-pre\.[0-9A-Za-z.-]+$'
+          WS_REGEX='[[:space:]]'
+
+          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "branch" ]; then
+            VER="$(jq -r '.version // empty' package.json | tr -d '[:space:]')"
+            if [ -z "${VER}" ]; then
+              echo "::error::package.json からバージョンを取得できませんでした。"
+              exit 1
+            fi
+
+            if [[ ! "${VER}" =~ ${PRE_VER_REGEX} ]]; then
+              echo "prime 上のバージョン (${VER}) は *-pre.* ではないため自動プレリリースをスキップします。"
+            else
+              CANDIDATE_TAG="v${VER}"
+              if git rev-parse -q --verify "refs/tags/${CANDIDATE_TAG}" >/dev/null 2>&1; then
+                echo "タグ ${CANDIDATE_TAG} は既に存在するため自動プレリリースをスキップします。"
+              else
+                SHOULD_RELEASE="true"
+                NEED_TAG_PUSH="true"
+                TAG="${CANDIDATE_TAG}"
+              fi
+            fi
+          elif [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
+            TAG="${REF_NAME}"
+            if [[ "${TAG}" == -* ]] || [[ "${TAG}" =~ ${WS_REGEX} ]]; then
+              echo "::error::不正なタグ名です: ${TAG}"
+              exit 1
+            fi
+            SHOULD_RELEASE="true"
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ -n "${INPUT_TAG}" ]; then
+              TAG="$(printf '%s' "${INPUT_TAG}" | tr -d '[:space:]')"
+            else
+              TAG="$({ git describe --tags --abbrev=0 2>/dev/null || true; } | tr -d '[:space:]')"
+            fi
+
+            if [ -z "${TAG}" ]; then
+              echo "::error::リリース対象のタグが見つかりません。タグを作成して push するか、inputs.tag を指定してください。"
+              exit 1
+            fi
+
+            if [[ "${TAG}" == -* ]] || [[ "${TAG}" =~ ${WS_REGEX} ]]; then
+              echo "::error::不正なタグ名です: ${TAG}"
+              exit 1
+            fi
+
+            if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+              echo "::error::指定されたタグ '${TAG}' はリポジトリに存在しません。"
+              exit 1
+            fi
+
+            if [ -n "${INPUT_PRERELEASE}" ] && [ "${INPUT_PRERELEASE}" != "auto" ] && [ "${INPUT_PRERELEASE}" != "true" ] && [ "${INPUT_PRERELEASE}" != "false" ]; then
+              echo "::error::inputs.prerelease には 'auto' / 'true' / 'false' を指定してください（入力値: ${INPUT_PRERELEASE}）。"
+              exit 1
+            fi
+
+            SHOULD_RELEASE="true"
+          fi
+
+          printf 'should_release=%s\n' "${SHOULD_RELEASE}" >> "${GITHUB_OUTPUT}"
+          printf 'need_tag_push=%s\n' "${NEED_TAG_PUSH}" >> "${GITHUB_OUTPUT}"
+          printf 'tag=%s\n' "${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Setup Bun
+        if: steps.plan.outputs.should_release == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        if: steps.plan.outputs.should_release == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Type check & Format check
+        if: steps.plan.outputs.should_release == 'true'
+        run: bun run check:ci
+
+      - name: Unit tests
+        if: steps.plan.outputs.should_release == 'true'
+        run: bun test
+
+      - name: Build
+        if: steps.plan.outputs.should_release == 'true'
+        run: bun run build
+
+  release:
+    needs: verify
+    if: needs.verify.outputs.should_release == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: ${{ needs.verify.outputs.need_tag_push == 'true' }}
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -40,75 +168,62 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Type check & Format check
-        run: bun run check:ci
-
-      - name: Unit tests
-        run: bun test
-
-      - name: Build
-        run: bun run build
-
-      - name: Resolve tag & generate release notes
-        id: meta
+      - name: Create and push prerelease tag
+        if: needs.verify.outputs.need_tag_push == 'true'
         shell: bash
         env:
+          TAG: ${{ needs.verify.outputs.tag }}
+        run: |
+          set -euo pipefail
+
+          WS_REGEX='[[:space:]]'
+          if [ -z "${TAG}" ] || [[ "${TAG}" == -* ]] || [[ "${TAG}" =~ ${WS_REGEX} ]]; then
+            echo "::error::不正なタグ名です: ${TAG}"
+            exit 1
+          fi
+
+          if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+            echo "タグ ${TAG} は既に存在するため作成をスキップします。"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "${TAG}" -m "Release ${TAG}"
+            git push origin "refs/tags/${TAG}"
+          fi
+
+          git config --unset-all http.https://github.com/.extraheader || true
+
+      - name: Generate release notes & publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}
-          REF_NAME: ${{ github.ref_name }}
-          INPUT_TAG: ${{ inputs.tag }}
+          NEED_TAG_PUSH: ${{ needs.verify.outputs.need_tag_push }}
+          TAG: ${{ needs.verify.outputs.tag }}
           INPUT_PRERELEASE: ${{ inputs.prerelease }}
         run: |
           set -euo pipefail
 
-          if [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
-            if [ -n "${INPUT_TAG}" ]; then
-              TAG="${INPUT_TAG}"
-            else
-              TAG="$(git describe --tags --abbrev=0 2>/dev/null || true)"
-            fi
-          else
-            TAG="${REF_NAME}"
-          fi
-
-          if [ -z "${TAG}" ]; then
-            echo "::error::リリース対象のタグが見つかりません。タグを作成して push するか、inputs.tag を指定してください。"
+          WS_REGEX='[[:space:]]'
+          if [ -z "${TAG}" ] || [[ "${TAG}" == -* ]] || [[ "${TAG}" =~ ${WS_REGEX} ]]; then
+            echo "::error::不正なタグ名です: ${TAG}"
             exit 1
           fi
 
-          if ! git rev-parse --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
-            echo "::error::指定されたタグ '${TAG}' はリポジトリに存在しません。"
-            exit 1
-          fi
-
-          if [ -n "${INPUT_PRERELEASE}" ]; then
-            if [ "${INPUT_PRERELEASE}" != "true" ] && [ "${INPUT_PRERELEASE}" != "false" ]; then
-              echo "::error::inputs.prerelease には 'true' または 'false' を指定してください（入力値: ${INPUT_PRERELEASE}）。"
-              exit 1
-            fi
+          if [ "${NEED_TAG_PUSH}" = "true" ]; then
+            IS_PRE="true"
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ] && { [ "${INPUT_PRERELEASE}" = "true" ] || [ "${INPUT_PRERELEASE}" = "false" ]; }; then
             IS_PRE="${INPUT_PRERELEASE}"
           else
             IS_PRE="$(bunx ank-release-notes --check-prerelease "${TAG}")"
           fi
 
-          NOTES_FILE="${RUNNER_TEMP}/release-notes.md"
+          NOTES_FILE="$(mktemp)"
+          trap 'rm -f "${NOTES_FILE}"' EXIT
           bunx ank-release-notes --tag "${TAG}" > "${NOTES_FILE}"
-          if [ ! -s "${NOTES_FILE}" ]; then
+          if [ ! -s "${NOTES_FILE}" ] || [ -z "$(tr -d '[:space:]' < "${NOTES_FILE}")" ]; then
             printf 'MoneyKeeper %s をリリースしました。\n' "${TAG}" > "${NOTES_FILE}"
           fi
-
-          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
-          echo "is_prerelease=${IS_PRE}" >> "${GITHUB_OUTPUT}"
-          echo "notes_file=${NOTES_FILE}" >> "${GITHUB_OUTPUT}"
-
-      - name: Create or update GitHub Release
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ steps.meta.outputs.tag }}
-          IS_PRE: ${{ steps.meta.outputs.is_prerelease }}
-          NOTES_FILE: ${{ steps.meta.outputs.notes_file }}
-        run: |
-          set -euo pipefail
 
           if gh release view "${TAG}" >/dev/null 2>&1; then
             if [ "${IS_PRE}" = "true" ]; then
