@@ -289,10 +289,37 @@ function applyAllowedFunction(name: string, args: readonly number[]): number {
         throw new Error("ROUND 関数は 1〜2 個の引数を取ります。");
       }
       const value = args[0];
-      const rawDigits = args.length === 2 ? Math.trunc(args[1]) : 0;
-      const clampedDigits = Math.max(0, Math.min(6, rawDigits));
-      const factor = 10 ** clampedDigits;
-      return Math.round(value * factor) / factor;
+      if (!Number.isFinite(value)) {
+        throw new Error("ROUND 関数の対象値が有限数値ではありません。");
+      }
+      const rawDigits = args.length === 2 ? args[1] : 0;
+      if (
+        !Number.isFinite(rawDigits) ||
+        !Number.isInteger(rawDigits) ||
+        rawDigits < 0 ||
+        rawDigits > 6
+      ) {
+        throw new Error(
+          "ROUND 関数の小数桁数は 0〜6 の整数で指定してください。",
+        );
+      }
+      if (rawDigits === 0) {
+        return Math.round(value);
+      }
+      // IEEE-754 倍精度浮動小数点では 2^53 以上の数値は小数部を持たないため乗算オーバーフローを回避する
+      if (Math.abs(value) >= Number.MAX_SAFE_INTEGER) {
+        return value;
+      }
+      const factor = 10 ** rawDigits;
+      const scaled = value * factor;
+      if (!Number.isFinite(scaled)) {
+        throw new Error("ROUND 関数の計算が数値上限を超えました。");
+      }
+      const rounded = Math.round(scaled) / factor;
+      if (!Number.isFinite(rounded)) {
+        throw new Error("ROUND 関数の計算結果が有限数値になりませんでした。");
+      }
+      return rounded;
     }
     case "FLOOR": {
       if (args.length !== 1) {

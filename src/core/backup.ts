@@ -11,6 +11,11 @@ import {
   type MoneyKeeperDatabase,
   upgradeAppSettingsV1ToV2,
 } from "./db";
+import {
+  isValidPinIterations,
+  PIN_MAX_ITERATIONS,
+  PIN_MIN_ITERATIONS,
+} from "./pinLock";
 import type {
   Account,
   AccountType,
@@ -30,8 +35,29 @@ import type {
 /** バックアップ形式の現在スキーマバージョン */
 export const BACKUP_SCHEMA_VERSION = 2;
 
-/** バックアップファイルの最大許可サイズ（20 MB） */
-export const MAX_BACKUP_JSON_BYTES = 20 * 1024 * 1024;
+/** インポート・バックアップファイルの最大許可サイズ（16 MB） */
+export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
+
+/** バックアップファイルの最大許可サイズ（16 MB） */
+export const MAX_BACKUP_JSON_BYTES = MAX_IMPORT_FILE_BYTES;
+
+/** 金額・残高・予算上限の安全許容絶対値上限（1 兆円） */
+export const MAX_SAFE_MONEY_AMOUNT = 1_000_000_000_000;
+
+/** ファイルサイズが上限以内かを検証する（超過時はエラーメッセージを返す） */
+export function validateImportFileSize(
+  fileSizeBytes: number,
+  maxBytes: number = MAX_IMPORT_FILE_BYTES,
+): string | null {
+  if (!Number.isFinite(fileSizeBytes) || fileSizeBytes < 0) {
+    return "ファイルサイズを確認できませんでした。";
+  }
+  if (fileSizeBytes > maxBytes) {
+    const maxMb = Math.round(maxBytes / (1024 * 1024));
+    return `ファイルサイズが上限（${maxMb} MB）を超えているため読み込めません。`;
+  }
+  return null;
+}
 
 /** バックアップ内の全テーブルデータ集合 */
 export interface MoneyKeeperBackupData {
@@ -143,9 +169,24 @@ function assertFiniteNumber(val: unknown, label: string): number {
   return val;
 }
 
+function assertSafeMoneyAmount(val: unknown, label: string): number {
+  const num = assertFiniteNumber(val, label);
+  if (Math.abs(num) > MAX_SAFE_MONEY_AMOUNT) {
+    throw new Error(
+      `${label} が許容上限（±${MAX_SAFE_MONEY_AMOUNT.toLocaleString()}）を超えています。`,
+    );
+  }
+  return num;
+}
+
 function validateAccounts(rawList: unknown): Account[] {
   if (!Array.isArray(rawList)) {
     throw new Error("accounts テーブルが配列ではありません。");
+  }
+  if (rawList.length === 0) {
+    throw new Error(
+      "accounts テーブルが空（0 件）のバックアップは復元できません。",
+    );
   }
   return rawList.map((entry, idx) => {
     if (!isPlainRecord(entry)) {
@@ -159,7 +200,7 @@ function validateAccounts(rawList: unknown): Account[] {
     ) {
       throw new Error(`accounts[${idx}].type が不正です。`);
     }
-    const initialBalance = assertFiniteNumber(
+    const initialBalance = assertSafeMoneyAmount(
       entry.initialBalance,
       `accounts[${idx}].initialBalance`,
     );
@@ -236,7 +277,10 @@ function validateRawEvents(rawList: unknown): RawEvent[] {
     if (!ISO_DATE_PATTERN.test(occurredDate)) {
       throw new Error(`rawEvents[${idx}].occurredDate の日付形式が不正です。`);
     }
-    const amount = assertFiniteNumber(entry.amount, `rawEvents[${idx}].amount`);
+    const amount = assertSafeMoneyAmount(
+      entry.amount,
+      `rawEvents[${idx}].amount`,
+    );
     const safePayload = isPlainRecord(entry.payload)
       ? (stripDangerousKeysDeep(entry.payload) as Record<string, unknown>)
       : {};
@@ -281,7 +325,7 @@ function validateTransactions(rawList: unknown): Transaction[] {
       throw new Error(`transactions[${idx}].type が不正です。`);
     }
     const amount = Math.abs(
-      assertFiniteNumber(entry.amount, `transactions[${idx}].amount`),
+      assertSafeMoneyAmount(entry.amount, `transactions[${idx}].amount`),
     );
     const accountId = assertNonEmptyString(
       entry.accountId,
@@ -337,10 +381,16 @@ function validateBudgets(rawList: unknown): Budget[] {
       throw new Error(`budgets[${idx}] の形式が不正です。`);
     }
     const id = assertNonEmptyString(entry.id, `budgets[${idx}].id`);
-    const limitAmount = Math.max(
-      0,
-      assertFiniteNumber(entry.limitAmount, `budgets[${idx}].limitAmount`),
+    const rawLimit = assertSafeMoneyAmount(
+      entry.limitAmount,
+      `budgets[${idx}].limitAmount`,
     );
+    if (rawLimit < 0) {
+      throw new Error(
+        `budgets[${idx}].limitAmount は 0 以上の数値である必要があります。`,
+      );
+    }
+    const limitAmount = rawLimit;
     return {
       id,
       categoryId:
@@ -365,6 +415,31 @@ function validateAppSettings(rawList: unknown, now: string): AppSettings[] {
   return rawList.map((entry, idx) => {
     if (!isPlainRecord(entry)) {
       throw new Error(`appSettings[${idx}] の形式が不正です。`);
+    }
+    if (
+      entry.pinIterations !== undefined &&
+      !isValidPinIterations(entry.pinIterations)
+    ) {
+      throw new Error(
+        `appSettings[${idx}].pinIterations が許容範囲（${PIN_MIN_ITERATIONS.toLocaleString()}〜${PIN_MAX_ITERATIONS.toLocaleString()} の整数）外です。`,
+      );
+    }
+    const hasAnyPinField =
+      entry.pinHash !== undefined ||
+      entry.pinSalt !== undefined ||
+      entry.pinIterations !== undefined;
+    if (hasAnyPinField) {
+      if (
+        typeof entry.pinHash !== "string" ||
+        entry.pinHash.length === 0 ||
+        typeof entry.pinSalt !== "string" ||
+        entry.pinSalt.length === 0 ||
+        !isValidPinIterations(entry.pinIterations)
+      ) {
+        throw new Error(
+          `appSettings[${idx}] の PIN 設定（pinHash / pinSalt / pinIterations）が不完全または不正です。`,
+        );
+      }
     }
     return upgradeAppSettingsV1ToV2(entry as Partial<AppSettings>, now);
   });

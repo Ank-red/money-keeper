@@ -93,4 +93,16 @@ describe("formulaParser: 安全な数式評価", () => {
     const tokenRes = evaluateFormula(tooManyTokens);
     expect(tokenRes.ok).toBe(false);
   });
+
+  test("[MK-18] ROUND の巨大桁数指定や乗算オーバーフローを安全防御する", () => {
+    // 範囲外・小数の桁数指定はエラー返却
+    expect(evaluateFormula("ROUND(12.345, 999999)").ok).toBe(false);
+    expect(evaluateFormula("ROUND(12.345, -1)").ok).toBe(false);
+    expect(evaluateFormula("ROUND(12.345, 7)").ok).toBe(false);
+    expect(evaluateFormula("ROUND(12.345, 1.5)").ok).toBe(false);
+
+    // 巨大な有限値でも value * 10**6 で Infinity オーバーフローしない
+    const huge = evaluateFormula("ROUND(huge_val, 6)", { huge_val: 1e305 });
+    expect(huge).toEqual({ ok: true, value: 1e305 });
+  });
 });

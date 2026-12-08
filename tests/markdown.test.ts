@@ -76,4 +76,32 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
     expect(html).toContain('class="mk-formula-error"');
     expect(html).toContain("<code>コード内は展開しない {{1 + 1}}</code>");
   });
+
+  test("[MK-07] 外部 http(s) 画像の img 自動ビーコンを禁止し、URL 内の * / _ 保護とサブパス相対解決を行う", () => {
+    const md = [
+      "![外部トラッカー](https://tracker.example/pixel.png)",
+      "![ローカルアイコン](./pwa/icon.png)",
+      "[複合記号URL](https://example.com/path_with_underscores/*star*item)",
+      "[ダッシュボードへ](/dashboard)",
+    ].join("\n\n");
+
+    const html = renderSafeMarkdown(md, { basePath: "/money-keeper/" });
+
+    // 外部画像は <img> ではなく安全な外部リンクとして描画する
+    expect(html).not.toContain('<img src="https://tracker.example');
+    expect(html).toContain('href="https://tracker.example/pixel.png"');
+    expect(html).toContain('rel="noopener noreferrer"');
+
+    // ローカル相対画像のみ <img> を許可し、サブパスを解決する
+    expect(html).toContain('<img src="/money-keeper/pwa/icon.png"');
+
+    // URL 内の * や _ が <em> へ破壊されないこと
+    expect(html).toContain(
+      'href="https://example.com/path_with_underscores/*star*item"',
+    );
+    expect(html).not.toContain("<em>star</em>");
+
+    // サブパス配信時の相対リンク解決
+    expect(html).toContain('href="/money-keeper/dashboard"');
+  });
 });

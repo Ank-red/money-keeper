@@ -1,10 +1,19 @@
 import { describe, expect, test } from "bun:test";
 import {
   base64ToBytes,
+  calculatePinLockoutDurationMs,
   constantTimeEqual,
+  createEmptyPinLockoutState,
   createPinRecord,
+  getPinLockoutRemainingSeconds,
+  isValidPinIterations,
+  parsePinLockoutState,
+  PIN_MAX_ITERATIONS,
+  PIN_MIN_ITERATIONS,
   PIN_PBKDF2_ITERATIONS,
   PIN_SALT_BYTES,
+  recordPinFailure,
+  serializePinLockoutState,
   validatePinFormat,
   verifyPin,
 } from "../src/core/pinLock";
@@ -67,5 +76,50 @@ describe("pinLock: PBKDF2-HMAC-SHA-256 認証", () => {
       }),
     ).toBe(false);
     expect(await verifyPin("1234", {})).toBe(false);
+  });
+
+  test("[MK-03] pinIterations の厳格範囲（100,000〜600,000 整数）と段階的ロックアウト計算", async () => {
+    expect(PIN_MIN_ITERATIONS).toBe(100_000);
+    expect(PIN_MAX_ITERATIONS).toBe(600_000);
+    expect(isValidPinIterations(100_000)).toBe(true);
+    expect(isValidPinIterations(600_000)).toBe(true);
+    expect(isValidPinIterations(1)).toBe(false);
+    expect(isValidPinIterations(99_999)).toBe(false);
+    expect(isValidPinIterations(600_001)).toBe(false);
+    expect(isValidPinIterations(1_000_000_000)).toBe(false);
+    expect(isValidPinIterations(210_000.5)).toBe(false);
+
+    await expect(createPinRecord("2580", 1)).rejects.toThrow();
+    await expect(createPinRecord("2580", 600_001)).rejects.toThrow();
+
+    const validRec = await createPinRecord("2580");
+    expect(await verifyPin("2580", { ...validRec, pinIterations: 1 })).toBe(
+      false,
+    );
+    expect(
+      await verifyPin("2580", { ...validRec, pinIterations: 1_000_000_000 }),
+    ).toBe(false);
+
+    // 段階的ロックアウト: 4 回まで 0 秒、5 回目 30 秒、6 回目 60 秒、7 回目 120 秒、上限 900 秒
+    expect(calculatePinLockoutDurationMs(4)).toBe(0);
+    expect(calculatePinLockoutDurationMs(5)).toBe(30_000);
+    expect(calculatePinLockoutDurationMs(6)).toBe(60_000);
+    expect(calculatePinLockoutDurationMs(7)).toBe(120_000);
+    expect(calculatePinLockoutDurationMs(12)).toBe(900_000);
+
+    let lockout = createEmptyPinLockoutState();
+    const t0 = 1_700_000_000_000;
+    for (let i = 0; i < 4; i++) {
+      lockout = recordPinFailure(lockout, t0);
+      expect(getPinLockoutRemainingSeconds(lockout, t0)).toBe(0);
+    }
+    lockout = recordPinFailure(lockout, t0);
+    expect(lockout.failedAttempts).toBe(5);
+    expect(getPinLockoutRemainingSeconds(lockout, t0)).toBe(30);
+    expect(getPinLockoutRemainingSeconds(lockout, t0 + 29_500)).toBe(1);
+    expect(getPinLockoutRemainingSeconds(lockout, t0 + 30_000)).toBe(0);
+
+    const restored = parsePinLockoutState(serializePinLockoutState(lockout));
+    expect(restored).toEqual(lockout);
   });
 });
