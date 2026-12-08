@@ -1,5 +1,21 @@
 # 更新履歴
 
+## [0.1.5-pre.3] - 2026-12-08
+
+### ✨ 追加
+
+- ANKRED Passkey と E2EE 財務サマリーブリッジ送信機能を実装 ([`b4e6d86`](https://github.com/Ank-red/money-keeper/commit/b4e6d86))
+
+### 🐛 修正
+
+- BeerCSS v5 セレクト統一・モバイル下部ナビ調整・A11y・PIN 遅延ロードと内蔵ガイドを実装 ([`3cfe155`](https://github.com/Ank-red/money-keeper/commit/3cfe155))
+- 名寄せ・振替チェーン統合・CSV カテゴリ照合および状態層の Proxy 保護と編集維持不具合を修正 ([`f318424`](https://github.com/Ank-red/money-keeper/commit/f318424))
+- CSS サニタイザ・PIN ロックアウト・バックアップ検証・Markdown・数式・メール解析を強化 ([`2b516bc`](https://github.com/Ank-red/money-keeper/commit/2b516bc))
+
+### 🗑️ 削除
+
+- 未使用の互換シム src/core/balanceEngine.ts を削除 ([`c20a4a2`](https://github.com/Ank-red/money-keeper/commit/c20a4a2))
+
 ## [0.1.5-pre.2] - 2026-12-07
 
 ### ✨ 追加
