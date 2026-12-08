@@ -35,7 +35,7 @@
 
     <!-- 開発者 -->
     <a
-      href="https://akamachi.jp/"
+      href="https://ank.red/"
       class="developer-card-link s12 m6 l6"
       target="_blank"
       rel="noopener noreferrer"
