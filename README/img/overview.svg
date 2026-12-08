@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 440" width="960" height="440" role="img" aria-label="MoneyKeeper アーキテクチャ概要図">
+  <defs>
+    <marker id="arrow-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#f59e0b" />
+    </marker>
+    <marker id="arrow-mint" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399" />
+    </marker>
+    <marker id="arrow-sky" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+    </marker>
+  </defs>
+
+  <rect width="960" height="440" rx="20" fill="#171113" />
+
+  <text x="480" y="38" fill="#f5d0d0" font-family="sans-serif" font-size="20" font-weight="700" text-anchor="middle">MoneyKeeper — ローカルファースト家計簿アーキテクチャ</text>
+  <text x="480" y="59" fill="#cbb4b4" font-family="sans-serif" font-size="12" text-anchor="middle">明細解析・自動名寄せ・PIN 保護・E2EE 財務サマリー暗号化をすべて端末内で完結</text>
+
+  <rect x="20" y="76" width="648" height="344" rx="16" fill="#201719" stroke="#804040" stroke-width="1.5" stroke-dasharray="6 4" />
+  <text x="36" y="98" fill="#f0a8a8" font-family="sans-serif" font-size="11" font-weight="700">端末内ローカル実行（ゼロ知識・広告なし・明細の外部送信なし）</text>
+
+  <rect x="36" y="112" width="184" height="164" rx="12" fill="#2a1d20" stroke="#c26a6a" stroke-width="1.5" />
+  <text x="128" y="138" fill="#fda4af" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">取り込み入力</text>
+  <text x="128" y="156" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">ImporterAdapter 統一契約</text>
+  <line x1="52" y1="166" x2="204" y2="166" stroke="#4a3236" stroke-width="1" />
+  <text x="128" y="188" fill="#f3f4f6" font-family="sans-serif" font-size="11" text-anchor="middle">手動入力 / CSV 明細</text>
+  <text x="128" y="208" fill="#f3f4f6" font-family="sans-serif" font-size="11" text-anchor="middle">利用明細メール (.eml)</text>
+  <text x="128" y="224" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">HTML 非実行・OTP 自動破棄</text>
+  <text x="128" y="248" fill="#a89396" font-family="sans-serif" font-size="10" text-anchor="middle">予約契約: FeliCa / Mobiry</text>
+  <text x="128" y="264" fill="#a89396" font-family="sans-serif" font-size="10" text-anchor="middle">公開 API (OAuth)</text>
+
+  <line x1="220" y1="194" x2="244" y2="194" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow-warm)" />
+
+  <rect x="248" y="112" width="404" height="164" rx="12" fill="#271c1f" stroke="#d97706" stroke-width="1.5" />
+  <text x="450" y="136" fill="#fcd34d" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">2 層家計台帳と非破壊・自動名寄せ</text>
+
+  <rect x="262" y="150" width="150" height="110" rx="10" fill="#1d1417" stroke="#b45309" stroke-width="1.2" />
+  <text x="337" y="175" fill="#fde68a" font-family="sans-serif" font-size="12" font-weight="700" text-anchor="middle">1 層目: RawEvent</text>
+  <text x="337" y="197" fill="#e5e7eb" font-family="sans-serif" font-size="10.5" text-anchor="middle">生ログを非破壊保持</text>
+  <text x="337" y="217" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">外部 ID 重複判定</text>
+  <text x="337" y="236" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">元ペイロード追跡可</text>
+
+  <line x1="414" y1="205" x2="480" y2="205" stroke="#f59e0b" stroke-width="2" marker-end="url(#arrow-warm)" />
+  <text x="448" y="193" fill="#fbbf24" font-family="sans-serif" font-size="10" font-weight="700" text-anchor="middle">自動名寄せ</text>
+  <text x="448" y="222" fill="#cbb4b4" font-family="sans-serif" font-size="9.5" text-anchor="middle">振替統合</text>
+
+  <rect x="486" y="150" width="152" height="110" rx="10" fill="#1d1417" stroke="#10b981" stroke-width="1.2" />
+  <text x="562" y="175" fill="#6ee7b7" font-family="sans-serif" font-size="12" font-weight="700" text-anchor="middle">2 層目: Transaction</text>
+  <text x="562" y="197" fill="#e5e7eb" font-family="sans-serif" font-size="10.5" text-anchor="middle">集計・残高の正本</text>
+  <text x="562" y="217" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">銀行→デビット→IC 統合</text>
+  <text x="562" y="236" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">手動分割 / 再統合対応</text>
+
+  <line x1="360" y1="276" x2="360" y2="299" stroke="#34d399" stroke-width="2" marker-end="url(#arrow-mint)" />
+
+  <rect x="36" y="304" width="376" height="98" rx="12" fill="#2a1d20" stroke="#10b981" stroke-width="1.5" />
+  <text x="224" y="330" fill="#6ee7b7" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">ローカル永続化（Dexie / IndexedDB）</text>
+  <text x="224" y="354" fill="#f3f4f6" font-family="sans-serif" font-size="11" text-anchor="middle">口座残高・カテゴリ・予算・数式ウィジェット・カスタムページ</text>
+  <text x="224" y="376" fill="#cbb4b4" font-family="sans-serif" font-size="10.5" text-anchor="middle">全件 JSON バックアップ / 厳格検証付きアトミック復元対応</text>
+
+  <rect x="426" y="304" width="226" height="98" rx="12" fill="#2a1d20" stroke="#f43f5e" stroke-width="1.5" />
+  <text x="539" y="330" fill="#fda4af" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">PIN ロック保護</text>
+  <text x="539" y="354" fill="#f3f4f6" font-family="sans-serif" font-size="10.5" text-anchor="middle">PBKDF2-HMAC-SHA-256 (210k)</text>
+  <text x="539" y="376" fill="#cbb4b4" font-family="sans-serif" font-size="10" text-anchor="middle">定数時間比較・試行ロックアウト</text>
+
+  <line x1="654" y1="186" x2="708" y2="186" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-sky)" />
+  <text x="690" y="173" fill="#7dd3fc" font-family="sans-serif" font-size="9.5" font-weight="700" text-anchor="middle">E2EE 出力</text>
+
+  <rect x="714" y="112" width="226" height="148" rx="12" fill="#1b2332" stroke="#38bdf8" stroke-width="1.5" />
+  <text x="827" y="138" fill="#7dd3fc" font-family="sans-serif" font-size="12.5" font-weight="700" text-anchor="middle">ank.red 共通パスキー</text>
+  <text x="827" y="156" fill="#bae6fd" font-family="sans-serif" font-size="11" font-weight="700" text-anchor="middle">E2EE 財務サマリー出力</text>
+  <line x1="730" y1="166" x2="924" y2="166" stroke="#334155" stroke-width="1" />
+  <text x="827" y="186" fill="#f3f4f6" font-family="monospace" font-size="10.5" text-anchor="middle">ankred-e2ee-summary-v1</text>
+  <text x="827" y="206" fill="#cbd5e1" font-family="sans-serif" font-size="10.5" text-anchor="middle">WebAuthn PRF + AES-256-GCM</text>
+  <text x="827" y="226" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">端末内暗号化・平文非送信</text>
+  <text x="827" y="244" fill="#94a3b8" font-family="sans-serif" font-size="10" text-anchor="middle">最小集計サマリーのみ出力</text>
+
+  <line x1="827" y1="260" x2="827" y2="299" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrow-sky)" />
+  <text x="836" y="284" fill="#7dd3fc" font-family="sans-serif" font-size="10" text-anchor="start">暗号文のみ連携</text>
+
+  <rect x="714" y="304" width="226" height="98" rx="12" fill="#182929" stroke="#2dd4bf" stroke-width="1.5" />
+  <text x="827" y="330" fill="#5eead4" font-family="sans-serif" font-size="13" font-weight="700" text-anchor="middle">UNIRK 連携受信</text>
+  <text x="827" y="354" fill="#f3f4f6" font-family="sans-serif" font-size="10.5" text-anchor="middle">同一パスキーで端末内復号</text>
+  <text x="827" y="376" fill="#cbd5e1" font-family="sans-serif" font-size="10" text-anchor="middle">生活・タスク画面に家計サマリー表示</text>
+</svg>
