@@ -17,7 +17,18 @@ import {
   normalizeMenuLayoutConfig,
   upgradeAppSettingsV1ToV2,
 } from "../core/db";
-import { createPinRecord, verifyPin } from "../core/pinLock";
+import {
+  CACHE_KEY_PIN_LOCKOUT,
+  createEmptyPinLockoutState,
+  createPinRecord,
+  getPinLockoutRemainingSeconds,
+  isValidPinIterations,
+  parsePinLockoutState,
+  type PinLockoutState,
+  recordPinFailure,
+  serializePinLockoutState,
+  verifyPin,
+} from "../core/pinLock";
 import {
   type AppSettings,
   DEFAULT_DASHBOARD_ORDER,
@@ -56,6 +67,7 @@ export interface SettingsPersistenceAdapter {
 export interface SettingsStateOptions {
   storage?: SettingsStorageLike | null;
   persistence?: SettingsPersistenceAdapter;
+  now?: () => number;
 }
 
 const DEFAULT_PERSISTENCE: SettingsPersistenceAdapter = {
@@ -125,7 +137,16 @@ function hasPinCredentials(state: {
   pinSalt?: string;
   pinIterations?: number;
 }): boolean {
-  return Boolean(state.pinHash && state.pinSalt && state.pinIterations);
+  return Boolean(
+    state.pinHash && state.pinSalt && isValidPinIterations(state.pinIterations),
+  );
+}
+
+/** 重要操作前の PIN 検証結果 */
+export interface PinVerificationActionResult {
+  ok: boolean;
+  lockoutRemainingSeconds: number;
+  error?: string;
 }
 
 function parseThemeMode(raw: string | null): ThemeModeSetting {
@@ -169,6 +190,7 @@ export class SettingsState {
   pinIterations = $state<number | undefined>(undefined);
   isLocked = $state<boolean>(false);
   isMenuEditUnlocked = $state<boolean>(false);
+  pinLockout = $state<PinLockoutState>(createEmptyPinLockoutState());
 
   systemPrefersDark = $state<boolean>(getSystemDarkPreference());
   systemPrefersReducedMotion = $state<boolean>(
@@ -179,6 +201,7 @@ export class SettingsState {
   private listenersBound = false;
   private readonly storageOverride: SettingsStorageLike | null | undefined;
   private readonly persistence: SettingsPersistenceAdapter;
+  private readonly nowProvider: () => number;
 
   /** 実際に画面へ適用されているテーマモード（`light` または `dark`） */
   readonly resolvedThemeMode = $derived<"light" | "dark">(
@@ -230,6 +253,7 @@ export class SettingsState {
   constructor(options?: SettingsStateOptions) {
     this.storageOverride = options?.storage;
     this.persistence = options?.persistence ?? DEFAULT_PERSISTENCE;
+    this.nowProvider = options?.now ?? (() => Date.now());
 
     const cachedColor = readSafeStorage(
       CACHE_KEY_THEME_COLOR,
@@ -247,31 +271,36 @@ export class SettingsState {
     // PIN 本体・ハッシュは保存せず、有効フラグのみで起動直後のロック状態を同期初期化する
     this.isLocked =
       readSafeStorage(CACHE_KEY_PIN_ENABLED, this.storageOverride) === "1";
+    this.pinLockout = parsePinLockoutState(
+      readSafeStorage(CACHE_KEY_PIN_LOCKOUT, this.storageOverride),
+    );
   }
 
   /**
-   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion / customCss）および
-   * OS メディアクエリ監視を初期化する
+   * 起動時の設定読込エイリアス（`init()` と同一処理）
    */
-  async init(): Promise<void> {
-    this.bindMediaListeners();
-    this.applyReducedMotionToDom();
-    await this.applyThemeToDom();
-
-    await this.persistence.initializeDatabase();
-    await this.loadFromDatabase(true);
-    this.initialized = true;
+  async load(): Promise<void> {
+    await this.init();
   }
 
-  /** バックアップ復元後などに Dexie から設定を再読込し即時反映する */
-  async reloadFromDatabase(): Promise<void> {
-    await this.loadFromDatabase(false);
-  }
+  /**
+   * 外部取得した `AppSettings` を厳格検証した上でリアクティブ状態へ適用する
+   */
+  applySettings(
+    rawSettings: Partial<AppSettings> | undefined,
+    applyInitialLock: boolean,
+  ): void {
+    if (
+      rawSettings?.pinIterations !== undefined &&
+      !isValidPinIterations(rawSettings.pinIterations)
+    ) {
+      throw new Error(
+        "PIN の反復回数（pinIterations）が許容範囲外のため設定を適用できません。",
+      );
+    }
 
-  private async loadFromDatabase(applyInitialLock: boolean): Promise<void> {
-    const storedRaw = await this.persistence.getAppSettings();
-    const stored = storedRaw
-      ? upgradeAppSettingsV1ToV2(storedRaw)
+    const stored = rawSettings
+      ? upgradeAppSettingsV1ToV2(rawSettings)
       : createDefaultAppSettings();
 
     this.themeColor = HEX_COLOR_PATTERN.test(stored.themeColor)
@@ -301,6 +330,41 @@ export class SettingsState {
     this.syncLightweightCache();
     this.applyReducedMotionToDom();
     this.applyCustomCssToDom();
+  }
+
+  /**
+   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion / customCss）および
+   * OS メディアクエリ監視を初期化する
+   */
+  async init(): Promise<void> {
+    this.bindMediaListeners();
+    this.applyReducedMotionToDom();
+    await this.applyThemeToDom();
+
+    await this.persistence.initializeDatabase();
+    await this.loadFromDatabase(true);
+    this.initialized = true;
+  }
+
+  /** バックアップ復元後などに Dexie から設定を再読込し即時反映する */
+  async reloadFromDatabase(): Promise<void> {
+    await this.loadFromDatabase(false);
+  }
+
+  private async loadFromDatabase(applyInitialLock: boolean): Promise<void> {
+    const storedRaw = await this.persistence.getAppSettings();
+    const safeRaw =
+      storedRaw &&
+      storedRaw.pinIterations !== undefined &&
+      !isValidPinIterations(storedRaw.pinIterations)
+        ? {
+            ...storedRaw,
+            pinHash: undefined,
+            pinSalt: undefined,
+            pinIterations: undefined,
+          }
+        : storedRaw;
+    this.applySettings(safeRaw, applyInitialLock);
     await this.applyThemeToDom();
   }
 
@@ -480,6 +544,8 @@ export class SettingsState {
     this.pinIterations = undefined;
     this.isLocked = false;
     this.isMenuEditUnlocked = false;
+    this.pinLockout = createEmptyPinLockoutState();
+    this.syncLockoutCache();
     this.menuLayout = {
       ...$state.snapshot(this.menuLayout),
       lockMenuEditingWithPin: false,
@@ -520,15 +586,92 @@ export class SettingsState {
     this.isMenuEditUnlocked = false;
   }
 
+  /** 現在の PIN ロックアウト残り待機秒数を返す（未ロックアウト時は `0`） */
+  getPinLockoutRemainingSeconds(nowMs: number = this.nowProvider()): number {
+    return getPinLockoutRemainingSeconds(this.pinLockout, nowMs);
+  }
+
+  /** 現在 PIN 試行がクールダウンロックアウト中かを返す */
+  isPinLockedOut(nowMs: number = this.nowProvider()): boolean {
+    return this.getPinLockoutRemainingSeconds(nowMs) > 0;
+  }
+
+  /**
+   * バックアップ復元などの機密操作前に現在の PIN を検証する
+   */
+  async verifyPinForSensitiveAction(
+    pin: string,
+  ): Promise<PinVerificationActionResult> {
+    if (!this.hasPinConfigured) {
+      return { ok: true, lockoutRemainingSeconds: 0 };
+    }
+
+    const beforeRemaining = this.getPinLockoutRemainingSeconds();
+    if (beforeRemaining > 0) {
+      return {
+        ok: false,
+        lockoutRemainingSeconds: beforeRemaining,
+        error: `試行回数上限のためロック中です。${beforeRemaining} 秒後に再試行してください。`,
+      };
+    }
+
+    if (typeof pin !== "string" || pin.length === 0) {
+      return {
+        ok: false,
+        lockoutRemainingSeconds: 0,
+        error: "現在の暗証番号（PIN）を入力してください。",
+      };
+    }
+
+    const valid = await this.verifyCurrentPin(pin);
+    if (valid) {
+      return { ok: true, lockoutRemainingSeconds: 0 };
+    }
+
+    const afterRemaining = this.getPinLockoutRemainingSeconds();
+    if (afterRemaining > 0) {
+      return {
+        ok: false,
+        lockoutRemainingSeconds: afterRemaining,
+        error: `暗証番号の連続失敗により一時ロックされました。${afterRemaining} 秒後に再試行してください。`,
+      };
+    }
+
+    return {
+      ok: false,
+      lockoutRemainingSeconds: 0,
+      error: "現在の暗証番号が一致しません。",
+    };
+  }
+
   private async verifyCurrentPin(pin: string): Promise<boolean> {
     if (!this.hasPinConfigured) {
       return false;
     }
-    return verifyPin(pin, {
+    const nowMs = this.nowProvider();
+    if (getPinLockoutRemainingSeconds(this.pinLockout, nowMs) > 0) {
+      return false;
+    }
+    const valid = await verifyPin(pin, {
       pinHash: this.pinHash,
       pinSalt: this.pinSalt,
       pinIterations: this.pinIterations,
     });
+    if (valid) {
+      this.pinLockout = createEmptyPinLockoutState();
+    } else {
+      this.pinLockout = recordPinFailure(this.pinLockout, nowMs);
+    }
+    this.syncLockoutCache();
+    return valid;
+  }
+
+  private syncLockoutCache(): void {
+    writeSafeStorage(
+      CACHE_KEY_PIN_LOCKOUT,
+      serializePinLockoutState(this.pinLockout),
+      this.storageOverride,
+    );
   }
 
   private bindMediaListeners(): void {

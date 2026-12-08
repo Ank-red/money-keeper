@@ -71,6 +71,22 @@ describe("csvImporter: CSV パースとプリセット", () => {
     expect(res.events[0]?.amount).toBe(-980);
     expect(res.events[0]?.payee).toBe("ドラッグストア");
   });
+
+  test("[MK-05] 汎用 CSV ヘッダ自動検出でカテゴリ列から categoryHint を抽出できる", () => {
+    const csv = [
+      "日付,金額,内容,カテゴリ",
+      "2026-12-07,-1200,定食屋,食費",
+      "2026-12-08,280000,勤務先,給与",
+    ].join("\n");
+    const res = csvImporter.parse(csv, {
+      presetId: "generic",
+      accountId: "acc-cash",
+      now: NOW,
+    });
+    expect(res.events.length).toBe(2);
+    expect(res.events[0]?.payload.categoryHint).toBe("食費");
+    expect(res.events[1]?.payload.categoryHint).toBe("給与");
+  });
 });
 
 describe("emailImporter: HTML 非実行テキスト抽出と非決済メール自動破棄", () => {
@@ -92,6 +108,26 @@ describe("emailImporter: HTML 非実行テキスト抽出と非決済メール�
     expect(extracted).not.toContain("steal()");
     expect(extracted).toContain("広島コーヒー");
     expect(extracted).toContain("1,280円");
+  });
+
+  test("[MK-17] 未閉じ <style> / <script> タグや未閉じコメントも中身ごと安全に除去する", () => {
+    const unclosedStyle =
+      "<p>ご利用先: コーヒー店</p><p>ご利用金額: 500円</p><style>body { color: red; } .leak { content: '99999円'; }";
+    const extractedStyle = extractTextFromHtmlSafely(unclosedStyle);
+    expect(extractedStyle).toContain("コーヒー店");
+    expect(extractedStyle).toContain("500円");
+    expect(extractedStyle).not.toContain("color: red");
+    expect(extractedStyle).not.toContain("99999");
+
+    const unclosedScript =
+      "<div>ご利用金額: 800円</div><script>alert('xss'); const amount = 50000;";
+    const extractedScript = extractTextFromHtmlSafely(unclosedScript);
+    expect(extractedScript).toContain("800円");
+    expect(extractedScript).not.toContain("alert");
+    expect(extractedScript).not.toContain("50000");
+
+    const unclosedComment = "<div>明細テキスト</div><!-- hidden 12345";
+    expect(extractTextFromHtmlSafely(unclosedComment)).toBe("明細テキスト");
   });
 
   test(".eml の Base64 HTML 明細メールを安全に解析して RawEvent を生成する", () => {

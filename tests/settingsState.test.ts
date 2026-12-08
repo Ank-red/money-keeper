@@ -296,4 +296,87 @@ describe("settingsState: PIN 起動ロックと軽量キャッシュ同期", () 
     expect(state.isLocked).toBe(false);
     expect(storage.getItem(CACHE_KEY_PIN_ENABLED_VALUE)).toBe("0");
   });
+
+  test("[MK-03] 5 回連続失敗で 30 秒ロックアウト・永続化され、成功時にリセットされる", async () => {
+    const pinRecord = await createPinRecord("2580");
+    let nowMs = 1_700_000_000_000;
+    const storage = createMemoryStorage();
+    const persistence = createMemoryPersistence({
+      ...createDefaultAppSettings(),
+      ...pinRecord,
+    });
+    const state = new SettingsStateCtor({
+      storage,
+      persistence: persistence.adapter,
+      now: () => nowMs,
+    });
+
+    await state.init();
+    expect(state.isLocked).toBe(true);
+
+    // 4 回失敗まではロックアウトされない
+    for (let i = 0; i < 4; i++) {
+      expect(await state.unlockApp("9999")).toBe(false);
+      expect(state.isPinLockedOut()).toBe(false);
+    }
+
+    // 5 回目失敗で 30 秒ロックアウト発動
+    expect(await state.unlockApp("9999")).toBe(false);
+    expect(state.isPinLockedOut()).toBe(true);
+    expect(state.getPinLockoutRemainingSeconds()).toBe(30);
+    expect(storage.getItem("mk:pin-lockout")).not.toBeNull();
+
+    // クールダウン中は正しい PIN でも拒否される
+    nowMs += 10_000;
+    expect(state.getPinLockoutRemainingSeconds()).toBe(20);
+    expect(await state.unlockApp("2580")).toBe(false);
+    expect(state.isLocked).toBe(true);
+
+    // 別インスタンス再起動後もストレージからロックアウト状態を引き継ぐ
+    const reloaded = new SettingsStateCtor({
+      storage,
+      persistence: persistence.adapter,
+      now: () => nowMs,
+    });
+    await reloaded.init();
+    expect(reloaded.isPinLockedOut()).toBe(true);
+    expect(reloaded.getPinLockoutRemainingSeconds()).toBe(20);
+
+    // クールダウン経過後に正しい PIN で解除され、失敗カウンタもリセットされる
+    nowMs += 20_000;
+    expect(reloaded.isPinLockedOut()).toBe(false);
+    expect(await reloaded.unlockApp("2580")).toBe(true);
+    expect(reloaded.isLocked).toBe(false);
+    expect(reloaded.pinLockout.failedAttempts).toBe(0);
+    expect(reloaded.pinLockout.lockedUntilMs).toBe(0);
+  });
+
+  test("[MK-03] applySettings が範囲外の pinIterations を厳格拒否する", () => {
+    const state = new SettingsStateCtor({
+      storage: createMemoryStorage(),
+      persistence: createMemoryPersistence().adapter,
+    });
+    expect(() =>
+      state.applySettings(
+        {
+          ...createDefaultAppSettings(),
+          pinHash: "abc",
+          pinSalt: "def",
+          pinIterations: 1,
+        },
+        false,
+      ),
+    ).toThrow();
+    expect(() =>
+      state.applySettings(
+        {
+          ...createDefaultAppSettings(),
+          pinHash: "abc",
+          pinSalt: "def",
+          pinIterations: 1_000_000_000,
+        },
+        false,
+      ),
+    ).toThrow();
+  });
 });

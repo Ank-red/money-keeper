@@ -343,6 +343,22 @@ export function detectMappingFromHeader(
     mapping.descriptionColumn = descIdx;
   }
 
+  const categoryIdx = findIndex([
+    "カテゴリ",
+    "カテゴリー",
+    "大項目",
+    "費目",
+    "category",
+  ]);
+  if (categoryIdx !== undefined && categoryIdx !== mapping.payeeColumn) {
+    if (descIdx === undefined && mapping.descriptionColumn === categoryIdx) {
+      mapping.descriptionColumn = undefined;
+    }
+    if (categoryIdx !== mapping.descriptionColumn) {
+      mapping.categoryColumn = categoryIdx;
+    }
+  }
+
   const extIdx = findIndex(["id", "取引id", "明細id"]);
   if (extIdx !== undefined) {
     mapping.externalIdColumn = extIdx;

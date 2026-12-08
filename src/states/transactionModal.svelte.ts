@@ -5,7 +5,12 @@
  * 新規登録・既存編集・削除確認、インラインバリデーションを一元管理する。
  */
 
-import type { Category, Transaction, TransactionType } from "../core/types";
+import type {
+  Account,
+  Category,
+  Transaction,
+  TransactionType,
+} from "../core/types";
 import { ledgerState } from "./ledgerState.svelte";
 
 /** ダイアログ要素の固定 ID */
@@ -23,9 +28,10 @@ function getTodayIsoDate(): string {
 }
 
 /** 取引追加・編集ダイアログのリアクティブ状態クラス */
-class TransactionModalState {
+export class TransactionModalState {
   editingTransactionId = $state<string | null>(null);
   confirmingDelete = $state<boolean>(false);
+  isOpen = $state<boolean>(false);
 
   type = $state<TransactionType>("expense");
   date = $state<string>(getTodayIsoDate());
@@ -41,14 +47,47 @@ class TransactionModalState {
   /** 既存取引の編集モードかどうか */
   readonly isEditing = $derived<boolean>(this.editingTransactionId !== null);
 
-  /** 選択中の取引種別に応じた利用可能カテゴリ一覧 */
-  readonly availableCategories = $derived<Category[]>(
-    this.type === "income"
-      ? ledgerState.incomeCategories
-      : this.type === "expense"
-        ? ledgerState.expenseCategories
-        : [],
-  );
+  /** 主口座の選択肢（編集中に参照しているアーカイブ済み口座も含める） */
+  readonly availableAccounts = $derived.by<Account[]>(() => {
+    const active = ledgerState.activeAccounts;
+    if (!this.accountId || active.some((a) => a.id === this.accountId)) {
+      return active;
+    }
+    const referenced = ledgerState.accounts.find(
+      (a) => a.id === this.accountId,
+    );
+    return referenced ? [...active, referenced] : active;
+  });
+
+  /** 振替先口座の選択肢（編集中に参照しているアーカイブ済み口座も含める） */
+  readonly availableToAccounts = $derived.by<Account[]>(() => {
+    const active = ledgerState.activeAccounts;
+    if (!this.toAccountId || active.some((a) => a.id === this.toAccountId)) {
+      return active;
+    }
+    const referenced = ledgerState.accounts.find(
+      (a) => a.id === this.toAccountId,
+    );
+    return referenced ? [...active, referenced] : active;
+  });
+
+  /** 選択中の取引種別に応じた利用可能カテゴリ一覧（編集中のアーカイブ済みカテゴリも含める） */
+  readonly availableCategories = $derived.by<Category[]>(() => {
+    if (this.type === "transfer") {
+      return [];
+    }
+    const base =
+      this.type === "income"
+        ? ledgerState.incomeCategories
+        : ledgerState.expenseCategories;
+    if (!this.categoryId || base.some((c) => c.id === this.categoryId)) {
+      return base;
+    }
+    const referenced = ledgerState.categories.find(
+      (c) => c.id === this.categoryId && c.kind === this.type,
+    );
+    return referenced ? [...base, referenced] : base;
+  });
 
   /** 口座間振替モードかどうか */
   readonly isTransfer = $derived<boolean>(this.type === "transfer");
@@ -60,7 +99,7 @@ class TransactionModalState {
     }
     this.type = nextType;
     this.validationError = null;
-    this.syncDefaultSelections();
+    this.syncSelectionsForMode(this.isEditing);
   }
 
   /**
@@ -72,10 +111,14 @@ class TransactionModalState {
     this.type = initialType;
     this.date = getTodayIsoDate();
     this.amountInput = "";
+    this.accountId = "";
+    this.toAccountId = "";
+    this.categoryId = "";
     this.payee = "";
     this.description = "";
     this.validationError = null;
-    this.syncDefaultSelections();
+    this.syncSelectionsForMode(false);
+    this.isOpen = true;
 
     if (!this.isDialogElementOpen()) {
       this.toggleBeerDialog();
@@ -84,6 +127,9 @@ class TransactionModalState {
 
   /**
    * 既存取引を編集モードで開く
+   *
+   * アーカイブ済み口座および未分類カテゴリ（`categoryId === undefined`）を
+   * 先頭口座・先頭カテゴリへ勝手に上書きせずそのまま維持する。
    */
   openEdit(tx: Transaction): void {
     this.editingTransactionId = tx.id;
@@ -97,7 +143,8 @@ class TransactionModalState {
     this.payee = tx.payee;
     this.description = tx.description;
     this.validationError = null;
-    this.syncDefaultSelections();
+    this.syncSelectionsForMode(true);
+    this.isOpen = true;
 
     if (!this.isDialogElementOpen()) {
       this.toggleBeerDialog();
@@ -110,6 +157,7 @@ class TransactionModalState {
   close(): void {
     this.validationError = null;
     this.confirmingDelete = false;
+    this.isOpen = false;
     if (this.isDialogElementOpen()) {
       this.toggleBeerDialog();
     }
@@ -221,24 +269,34 @@ class TransactionModalState {
     }
   }
 
-  /** 選択中の口座・カテゴリが未設定または不整合な場合に既定値へ補完する */
-  private syncDefaultSelections(): void {
-    const accounts = ledgerState.activeAccounts;
-    if (
-      accounts.length > 0 &&
-      !accounts.some((account) => account.id === this.accountId)
-    ) {
-      this.accountId = accounts[0].id;
+  /**
+   * 選択中の口座・カテゴリをモード（新規 vs 編集）に応じて整合させる
+   *
+   * - 編集モードではアーカイブ済み口座や未分類（`""`）を上書きせず維持する。
+   * - 新規作成モードでは有効口座・有効カテゴリの先頭を初期選択する。
+   */
+  private syncSelectionsForMode(preserveExistingValues: boolean): void {
+    const activeAccounts = ledgerState.activeAccounts;
+    const allAccounts = ledgerState.accounts;
+    const hasAccount = preserveExistingValues
+      ? allAccounts.some((account) => account.id === this.accountId)
+      : activeAccounts.some((account) => account.id === this.accountId);
+
+    if (!hasAccount && activeAccounts.length > 0) {
+      this.accountId = activeAccounts[0].id;
     }
 
     if (this.type === "transfer") {
       this.categoryId = "";
+      const hasToAccount = preserveExistingValues
+        ? allAccounts.some((account) => account.id === this.toAccountId)
+        : activeAccounts.some((account) => account.id === this.toAccountId);
       if (
         !this.toAccountId ||
         this.toAccountId === this.accountId ||
-        !accounts.some((account) => account.id === this.toAccountId)
+        !hasToAccount
       ) {
-        const alternative = accounts.find(
+        const alternative = activeAccounts.find(
           (account) => account.id !== this.accountId,
         );
         this.toAccountId = alternative?.id ?? "";
@@ -246,15 +304,29 @@ class TransactionModalState {
       return;
     }
 
-    const categories =
+    const activeCategories =
       this.type === "income"
         ? ledgerState.incomeCategories
         : ledgerState.expenseCategories;
+
+    if (preserveExistingValues) {
+      // 未分類（""）はそのまま維持し、既存カテゴリが別区分（収入↔支出切替等）だった場合のみ未分類へ戻す
+      if (this.categoryId) {
+        const matched = ledgerState.categories.find(
+          (c) => c.id === this.categoryId && c.kind === this.type,
+        );
+        if (!matched) {
+          this.categoryId = "";
+        }
+      }
+      return;
+    }
+
     if (
-      categories.length > 0 &&
-      !categories.some((category) => category.id === this.categoryId)
+      activeCategories.length > 0 &&
+      !activeCategories.some((category) => category.id === this.categoryId)
     ) {
-      this.categoryId = categories[0].id;
+      this.categoryId = activeCategories[0].id;
     }
   }
 
