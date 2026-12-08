@@ -1,13 +1,17 @@
 <script lang="ts">
   import {
     type BackupSummaryCounts,
+    MAX_IMPORT_FILE_BYTES,
     parseAndValidateBackup,
     summarizeBackupCounts,
+    validateImportFileSize,
   } from "../../core/backup";
   import { ledgerState } from "../../states/ledgerState.svelte";
+  import { settingsState } from "../../states/settingsState.svelte";
 
   let pendingJsonText = $state<string | null>(null);
   let pendingCounts = $state<BackupSummaryCounts | null>(null);
+  let restorePinInput = $state("");
   let backupError = $state<string | null>(null);
   let backupSuccess = $state<string | null>(null);
   let isWorking = $state(false);
@@ -45,12 +49,21 @@
     backupSuccess = null;
     pendingJsonText = null;
     pendingCounts = null;
+    restorePinInput = "";
 
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
       return;
     }
+
+    const sizeError = validateImportFileSize(file.size, MAX_IMPORT_FILE_BYTES);
+    if (sizeError) {
+      backupError = sizeError;
+      input.value = "";
+      return;
+    }
+
     try {
       const text = await file.text();
       const validated = parseAndValidateBackup(text);
@@ -70,12 +83,24 @@
     if (!pendingJsonText || isWorking) {
       return;
     }
+    if (settingsState.hasPinConfigured && !restorePinInput.trim()) {
+      backupError =
+        "現在 PIN ロックが有効なため、復元を実行するには現在の暗証番号（PIN）を入力してください。";
+      return;
+    }
+
     isWorking = true;
     backupError = null;
     try {
-      const restored = await ledgerState.restoreFromBackupJson(pendingJsonText);
+      const restored = await ledgerState.restoreFromBackupJson(
+        pendingJsonText,
+        {
+          currentPin: restorePinInput,
+        },
+      );
       pendingJsonText = null;
       pendingCounts = null;
+      restorePinInput = "";
       backupSuccess = `バックアップをアトミック復元しました（取引 ${restored.transactions} 件 / 口座 ${restored.accounts} 件 / 生ログ ${restored.rawEvents} 件）。`;
     } catch (err) {
       backupError = err instanceof Error ? err.message : "復元に失敗しました。";
@@ -90,7 +115,8 @@
   <hr class="medium" />
   <p class="no-margin small-text">
     すべての台帳データ（口座・カテゴリ・生ログ・取引・予算・ウィジェット・カスタムページ・設定）を
-    JSON で書き出し、事前検証付きのアトミック置換で復元できます。
+    JSON で書き出し、事前検証付きのアトミック置換で復元できます（読込上限 16
+    MB）。
   </p>
 
   {#if backupError}
@@ -107,12 +133,12 @@
       disabled={isWorking}
       onclick={() => void handleExport()}
     >
-      <i>download</i>
+      <i aria-hidden="true">download</i>
       <span>JSON エクスポート</span>
     </button>
 
     <label class="button border">
-      <i>upload</i>
+      <i aria-hidden="true">upload</i>
       <span>JSON ファイルから復元</span>
       <input
         type="file"
@@ -135,6 +161,26 @@
           件 / 予算 {pendingCounts.budgets} 件 / ウィジェット {pendingCounts.dashboardWidgets}
           件 / カスタムページ {pendingCounts.customPages} 件
         </div>
+
+        {#if settingsState.hasPinConfigured}
+          <div class="field label border no-margin">
+            <input
+              type="password"
+              id="backup-restore-pin"
+              autocomplete="current-password"
+              bind:value={restorePinInput}
+              placeholder=" "
+              disabled={isWorking}
+            />
+            <label
+              for="backup-restore-pin"
+              class:active={restorePinInput.length > 0}
+            >
+              復元確認のため現在の暗証番号（PIN）を入力
+            </label>
+          </div>
+        {/if}
+
         <nav class="right-align no-margin">
           <button
             type="button"
@@ -142,6 +188,8 @@
             onclick={() => {
               pendingJsonText = null;
               pendingCounts = null;
+              restorePinInput = "";
+              backupError = null;
             }}
           >
             キャンセル
@@ -149,10 +197,11 @@
           <button
             type="button"
             class="error"
-            disabled={isWorking}
+            disabled={isWorking ||
+              (settingsState.hasPinConfigured && !restorePinInput.trim())}
             onclick={() => void confirmRestore()}
           >
-            <i>restore</i>
+            <i aria-hidden="true">restore</i>
             <span>上書き復元を実行</span>
           </button>
         </nav>

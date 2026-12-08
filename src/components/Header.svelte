@@ -29,7 +29,7 @@
       aria-label="メニューを開く"
       onclick={toggleNavDrawer}
     >
-      <i>menu</i>
+      <i aria-hidden="true">menu</i>
     </button>
     <div class="max"></div>
     <button
@@ -38,7 +38,7 @@
       aria-label="取引を追加"
       onclick={openTransactionDialog}
     >
-      <i>add</i>
+      <i aria-hidden="true">add</i>
     </button>
     {#each settingsState.appBarMenuItems as item (item.id)}
       <a
@@ -47,7 +47,7 @@
         class:active={routerState.isActive(item.path)}
         use:routeLink={item.path}
       >
-        <i>{item.icon}</i>
+        <i aria-hidden="true">{item.icon}</i>
         <span>{item.label}</span>
       </a>
     {/each}
@@ -58,7 +58,7 @@
         aria-label="画面をロック"
         onclick={() => settingsState.lockNow()}
       >
-        <i>lock</i>
+        <i aria-hidden="true">lock</i>
       </button>
     {/if}
     <ThemeModeChange />
@@ -66,24 +66,25 @@
 </header>
 
 <!-- タブバー（スマホ） -->
-<nav class="bottom s">
+<nav class="bottom s app-bottom-nav" aria-label="モバイルナビゲーション">
   {#each settingsState.tabBarMenuItems as item (item.id)}
     <a
       href={routerState.resolveHref(item.path)}
+      class="app-bottom-link"
       class:active={routerState.isActive(item.path)}
       aria-label={item.label}
       use:routeLink={item.path}
     >
-      <i>{item.icon}</i>
+      <i aria-hidden="true">{item.icon}</i>
     </a>
   {/each}
   <button
     type="button"
-    class="ripple square round extra s"
+    class="ripple square round s app-bottom-add-btn"
     aria-label="取引を追加"
     onclick={openTransactionDialog}
   >
-    <i>add</i>
+    <i aria-hidden="true">add</i>
   </button>
 </nav>
 
@@ -97,7 +98,7 @@
       aria-label="メニューを閉じる"
       onclick={toggleNavDrawer}
     >
-      <i>close</i>
+      <i aria-hidden="true">close</i>
     </button>
   </header>
   <ul class="list nav-drawer-list">
@@ -110,7 +111,7 @@
           onclick={toggleNavDrawer}
           use:routeLink={item.path}
         >
-          <i>{item.icon}</i>
+          <i aria-hidden="true">{item.icon}</i>
           <span>{item.label}</span>
         </a>
       </li>
@@ -122,7 +123,7 @@
           class="wave nav-drawer-link transparent max left-align"
           onclick={lockWithDrawerClose}
         >
-          <i>lock</i>
+          <i aria-hidden="true">lock</i>
           <span>画面をロック</span>
         </button>
       </li>
@@ -140,6 +141,38 @@
 
   .app-toolbar {
     inline-size: min(100%, 73rem);
+  }
+
+  .app-bottom-nav {
+    inline-size: 100%;
+    max-inline-size: 100vw;
+    box-sizing: border-box;
+    gap: 0.25rem;
+    padding-inline: 0.375rem;
+    justify-content: space-around;
+    overflow: hidden;
+  }
+
+  .app-bottom-link {
+    flex: 1 1 0 !important;
+    inline-size: auto !important;
+    min-inline-size: 0 !important;
+    max-inline-size: 4rem;
+    align-items: center;
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .app-bottom-link > i {
+    padding: 0.25rem 0.375rem !important;
+  }
+
+  .app-bottom-add-btn {
+    flex: 0 0 auto !important;
+    inline-size: 2.75rem;
+    block-size: 2.75rem;
+    min-inline-size: 2.75rem;
+    padding: 0;
   }
 
   .nav-drawer {

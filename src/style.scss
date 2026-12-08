@@ -35,7 +35,15 @@ body {
 
 main.responsive {
   inline-size: 100%;
-  padding: 1rem;
+  padding-inline: 1rem;
+  padding-block-start: 1rem;
+  padding-block-end: calc(1rem + var(--bottom, 0px));
+}
+
+@media only screen and (max-width: 600px) {
+  main.responsive {
+    padding-block-end: calc(5.5rem + var(--bottom, 0px));
+  }
 }
 
 :root[data-reduced-motion="on"] *,

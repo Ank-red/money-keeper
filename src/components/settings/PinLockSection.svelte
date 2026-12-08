@@ -59,7 +59,11 @@
     try {
       const ok = await settingsState.changePin(currentPin, replacePin);
       if (!ok) {
-        pinError = "現在の暗証番号が正しくありません。";
+        const remaining = settingsState.getPinLockoutRemainingSeconds();
+        pinError =
+          remaining > 0
+            ? `連続失敗により一時ロック中です（残り ${remaining} 秒）。`
+            : "現在の暗証番号が正しくありません。";
         return;
       }
       currentPin = "";
@@ -82,7 +86,11 @@
     try {
       const ok = await settingsState.disablePin(disablePinInput);
       if (!ok) {
-        pinError = "現在の暗証番号が正しくありません。";
+        const remaining = settingsState.getPinLockoutRemainingSeconds();
+        pinError =
+          remaining > 0
+            ? `連続失敗により一時ロック中です（残り ${remaining} 秒）。`
+            : "現在の暗証番号が正しくありません。";
         return;
       }
       disablePinInput = "";
@@ -102,7 +110,7 @@
         class="border small"
         onclick={() => settingsState.lockNow()}
       >
-        <i>lock</i>
+        <i aria-hidden="true">lock</i>
         <span>今すぐ画面をロック</span>
       </button>
     {/if}
@@ -238,7 +246,7 @@
           </label>
         </div>
         <button type="submit" class="error" disabled={isProcessing}>
-          <i>no_encryption</i>
+          <i aria-hidden="true">no_encryption</i>
           <span>PIN を解除</span>
         </button>
       </form>

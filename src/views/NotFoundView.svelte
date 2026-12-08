@@ -12,7 +12,7 @@
         class="ripple primary"
         onclick={() => routerState.navigate("dashboard")}
       >
-        <i>dashboard</i>
+        <i aria-hidden="true">dashboard</i>
         <span>ダッシュボードへ戻る</span>
       </button>
     </nav>

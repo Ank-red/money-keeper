@@ -23,6 +23,13 @@ export interface AppChangelogRelease {
   commits: AppChangelogCommitEntry[];
 }
 
+/** アプリ内蔵 README ガイドの目次項目 */
+export interface AppReadmeTocItem {
+  level: 1 | 2 | 3 | 4;
+  id: string;
+  text: string;
+}
+
 declare global {
   const APP_TITLE: string;
   const APP_SHORT_TITLE: string;
@@ -48,4 +55,6 @@ declare global {
   const __APP_REPOSITORY_URL__: string;
   const __APP_LICENSE__: string;
   const __APP_CHANGELOG__: readonly AppChangelogRelease[];
+  const __APP_README_HTML__: string;
+  const __APP_README_TOC__: readonly AppReadmeTocItem[];
 }

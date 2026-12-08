@@ -26,7 +26,9 @@ export default defineConfig(({ mode }) => {
 
   const standardDefines = createAppDefines({
     packageJson,
+    cwd: import.meta.dirname,
     includeChangelog: true,
+    includeReadme: true,
     overrides: {
       APP_TITLE: baseMeta.APP_TITLE,
       APP_VERSION: baseMeta.APP_VERSION,
@@ -81,7 +83,7 @@ export default defineConfig(({ mode }) => {
           description: baseMeta.APP_DESCRIPTION,
           orientation: "portrait",
           display: "standalone",
-          start_url: "dashboard",
+          start_url: "./",
           lang: "ja",
           icons: [
             {

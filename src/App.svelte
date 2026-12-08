@@ -18,9 +18,20 @@
 
   onMount(() => {
     const cleanupRouter = routerState.init();
-    void settingsState.init();
-    void ledgerState.init();
+    void settingsState.load();
     return cleanupRouter;
+  });
+
+  // PIN ロック中は財務データを先読みせず、未ロックまたはアンロック完了後に初めてロードする
+  $effect(() => {
+    if (
+      settingsState.initialized &&
+      !settingsState.isLocked &&
+      !ledgerState.initialized &&
+      !ledgerState.isLoading
+    ) {
+      void ledgerState.loadAll();
+    }
   });
 
   const isCustomPageRoute = $derived(

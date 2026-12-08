@@ -85,7 +85,7 @@
 
   <article class="fill large-text center-align no-margin intro-cta">
     <div class="intro-cta-inner">
-      <i class="extra">wallet</i>
+      <i class="extra" aria-hidden="true">wallet</i>
       <h3 class="no-margin">デモアプリを公開中です</h3>
       <p class="no-margin">
         開発中のため、未実装の機能や重大な不具合があります
@@ -93,7 +93,7 @@
       <nav class="center-align no-margin">
         <button type="button" class="ripple" onclick={getStart}>
           <span>わかった、使ってみる</span>
-          <i>arrow_right_alt</i>
+          <i aria-hidden="true">arrow_right_alt</i>
         </button>
       </nav>
     </div>

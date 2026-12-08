@@ -11,9 +11,12 @@
   } from "../core/types";
   import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
+  import { settingsState } from "../states/settingsState.svelte";
   import { transactionModal } from "../states/transactionModal.svelte";
 
-  const flipDurationMs = 200;
+  const flipDurationMs = $derived(
+    settingsState.resolvedReducedMotion ? 0 : 200,
+  );
 
   const WIDGET_TYPE_LABELS: Record<DashboardWidgetType, string> = {
     summary: "今月の収支サマリ",
@@ -265,7 +268,7 @@
         aria-label="前月"
         onclick={() => ledgerState.shiftSelectedMonth(-1)}
       >
-        <i>chevron_left</i>
+        <i aria-hidden="true">chevron_left</i>
       </button>
       <span class="bold">{ledgerState.selectedYearMonth}</span>
       <button
@@ -274,7 +277,7 @@
         aria-label="翌月"
         onclick={() => ledgerState.shiftSelectedMonth(1)}
       >
-        <i>chevron_right</i>
+        <i aria-hidden="true">chevron_right</i>
       </button>
     </div>
     <button
@@ -282,7 +285,7 @@
       class="border"
       onclick={() => (showWidgetManager = !showWidgetManager)}
     >
-      <i>widgets</i>
+      <i aria-hidden="true">widgets</i>
       <span>{showWidgetManager ? "管理を閉じる" : "ウィジェット管理"}</span>
     </button>
     <button
@@ -290,7 +293,7 @@
       class="primary"
       onclick={() => transactionModal.open("expense")}
     >
-      <i>add</i>
+      <i aria-hidden="true">add</i>
       <span>取引を追加</span>
     </button>
   </header>
@@ -304,7 +307,7 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <div class="row no-margin">
-        <i class="small">check_circle</i>
+        <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -312,7 +315,7 @@
           aria-label="閉じる"
           onclick={() => (statusMessage = null)}
         >
-          <i>close</i>
+          <i aria-hidden="true">close</i>
         </button>
       </div>
     </article>
@@ -327,7 +330,7 @@
           class="border small"
           onclick={() => openNewWidgetForm("formula")}
         >
-          <i>calculate</i>
+          <i aria-hidden="true">calculate</i>
           <span>計算値</span>
         </button>
         <button
@@ -335,7 +338,7 @@
           class="border small"
           onclick={() => openNewWidgetForm("budget")}
         >
-          <i>pie_chart</i>
+          <i aria-hidden="true">pie_chart</i>
           <span>予算</span>
         </button>
         <button
@@ -343,7 +346,7 @@
           class="border small"
           onclick={() => openNewWidgetForm("calendar")}
         >
-          <i>calendar_month</i>
+          <i aria-hidden="true">calendar_month</i>
           <span>カレンダー</span>
         </button>
       </div>
@@ -359,7 +362,7 @@
 
         <div class="grid no-margin">
           <div class="s12 m4">
-            <div class="field label border no-margin">
+            <div class="field label suffix border no-margin">
               <select id="widget-type-select" bind:value={widgetTypeInput}>
                 <option value="formula">計算値（数式）</option>
                 <option value="budget">予算プログレス</option>
@@ -370,6 +373,7 @@
                 <option value="recent">最近の取引</option>
               </select>
               <label for="widget-type-select" class="active">種別</label>
+              <i aria-hidden="true">arrow_drop_down</i>
             </div>
           </div>
 
@@ -462,7 +466,7 @@
             {/if}
           </div>
         {:else if widgetTypeInput === "budget"}
-          <div class="field label border no-margin">
+          <div class="field label suffix border no-margin">
             <select id="widget-budget-select" bind:value={widgetBudgetIdInput}>
               <option value="">最初の設定予算を自動表示</option>
               {#each ledgerState.budgets as budget (budget.id)}
@@ -474,6 +478,7 @@
               {/each}
             </select>
             <label for="widget-budget-select" class="active">対象予算</label>
+            <i aria-hidden="true">arrow_drop_down</i>
           </div>
         {/if}
 
@@ -488,7 +493,7 @@
             </button>
           {/if}
           <button type="submit" class="primary">
-            <i>save</i>
+            <i aria-hidden="true">save</i>
             <span
               >{editingWidgetId
                 ? "ウィジェットを更新"
@@ -517,7 +522,7 @@
               disabled={idx === 0}
               onclick={() => void moveWidgetOrder(widget.id, "up")}
             >
-              <i>arrow_upward</i>
+              <i aria-hidden="true">arrow_upward</i>
             </button>
             <button
               type="button"
@@ -526,7 +531,7 @@
               disabled={idx === ledgerState.sortedWidgets.length - 1}
               onclick={() => void moveWidgetOrder(widget.id, "down")}
             >
-              <i>arrow_downward</i>
+              <i aria-hidden="true">arrow_downward</i>
             </button>
             <button
               type="button"
@@ -534,7 +539,7 @@
               aria-label="編集"
               onclick={() => openEditWidgetForm(widget)}
             >
-              <i>edit</i>
+              <i aria-hidden="true">edit</i>
             </button>
             <button
               type="button"
@@ -542,7 +547,7 @@
               aria-label="削除"
               onclick={() => void ledgerState.deleteDashboardWidget(widget.id)}
             >
-              <i>delete</i>
+              <i aria-hidden="true">delete</i>
             </button>
           </li>
         {/each}
@@ -716,7 +721,7 @@
         onclick={() => routerState.navigate("timeline")}
       >
         <span>タイムラインですべて見る</span>
-        <i>arrow_forward</i>
+        <i aria-hidden="true">arrow_forward</i>
       </button>
     </div>
     {#if ledgerState.sortedTransactions.length === 0}
@@ -759,7 +764,7 @@
               aria-label="この取引を編集"
               onclick={() => transactionModal.openEdit(transaction)}
             >
-              <i>edit</i>
+              <i aria-hidden="true">edit</i>
             </button>
           </li>
         {/each}

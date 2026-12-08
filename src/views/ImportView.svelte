@@ -1,5 +1,9 @@
 <script lang="ts">
   import {
+    MAX_IMPORT_FILE_BYTES,
+    validateImportFileSize,
+  } from "../core/backup";
+  import {
     CSV_PRESETS,
     type CsvColumnMapping,
     type CsvEncodingSetting,
@@ -52,9 +56,17 @@
   };
 
   const handleCsvFileChange = async (event: Event) => {
+    errorMessage = null;
+    statusMessage = null;
     const input = event.currentTarget as HTMLInputElement;
     const file = input.files?.[0];
     if (!file) {
+      return;
+    }
+    const sizeError = validateImportFileSize(file.size, MAX_IMPORT_FILE_BYTES);
+    if (sizeError) {
+      errorMessage = sizeError;
+      input.value = "";
       return;
     }
     const buffer = await file.arrayBuffer();
@@ -65,9 +77,33 @@
   };
 
   const handleEmailFilesChange = async (event: Event) => {
+    errorMessage = null;
+    statusMessage = null;
     const input = event.currentTarget as HTMLInputElement;
     const files = Array.from(input.files ?? []);
     if (files.length === 0) {
+      return;
+    }
+    let totalBytes = 0;
+    for (const file of files) {
+      const singleError = validateImportFileSize(
+        file.size,
+        MAX_IMPORT_FILE_BYTES,
+      );
+      if (singleError) {
+        errorMessage = `${file.name}: ${singleError}`;
+        input.value = "";
+        return;
+      }
+      totalBytes += file.size;
+    }
+    const totalError = validateImportFileSize(
+      totalBytes,
+      MAX_IMPORT_FILE_BYTES,
+    );
+    if (totalError) {
+      errorMessage = `選択されたメールファイルの合計サイズが上限を超えています（${totalError}）。`;
+      input.value = "";
       return;
     }
     const contents = await Promise.all(files.map((file) => file.text()));
@@ -173,7 +209,7 @@
       class="border"
       onclick={() => routerState.navigate("timeline")}
     >
-      <i>receipt_long</i>
+      <i aria-hidden="true">receipt_long</i>
       <span>タイムラインを見る</span>
     </button>
   </header>
@@ -188,7 +224,7 @@
         parseResult = null;
       }}
     >
-      <i>table_view</i>
+      <i aria-hidden="true">table_view</i>
       <span>CSV 明細</span>
     </button>
     <button
@@ -200,7 +236,7 @@
         parseResult = null;
       }}
     >
-      <i>mail</i>
+      <i aria-hidden="true">mail</i>
       <span>メール / .eml</span>
     </button>
     <button
@@ -212,7 +248,7 @@
         parseResult = null;
       }}
     >
-      <i>extension</i>
+      <i aria-hidden="true">extension</i>
       <span>対応予定アダプター</span>
     </button>
   </nav>
@@ -226,7 +262,7 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <div class="row wrap no-margin">
-        <i class="small">check_circle</i>
+        <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -241,7 +277,7 @@
 
   {#if activeTab !== "future"}
     <article class="no-margin border">
-      <div class="field label border no-margin">
+      <div class="field label suffix border no-margin">
         <select id="import-target-account" bind:value={selectedAccountId}>
           {#each ledgerState.activeAccounts as account (account.id)}
             <option value={account.id}>{account.name}</option>
@@ -250,6 +286,7 @@
         <label for="import-target-account" class="active">
           取り込み先の標準口座
         </label>
+        <i aria-hidden="true">arrow_drop_down</i>
       </div>
     </article>
   {/if}
@@ -259,7 +296,7 @@
       <h5 class="no-margin">CSV 明細インポート</h5>
       <div class="grid no-margin">
         <div class="s12 m6">
-          <div class="field label border no-margin">
+          <div class="field label suffix border no-margin">
             <select
               id="csv-preset-select"
               bind:value={csvPresetId}
@@ -270,11 +307,12 @@
               {/each}
             </select>
             <label for="csv-preset-select" class="active">形式プリセット</label>
+            <i aria-hidden="true">arrow_drop_down</i>
           </div>
         </div>
 
         <div class="s12 m6">
-          <div class="field label border no-margin">
+          <div class="field label suffix border no-margin">
             <select id="csv-encoding-select" bind:value={csvEncoding}>
               <option value="auto">自動判別（UTF-8 / Shift_JIS）</option>
               <option value="utf-8">UTF-8</option>
@@ -282,13 +320,14 @@
               <option value="utf-16le">UTF-16LE</option>
             </select>
             <label for="csv-encoding-select" class="active">文字コード</label>
+            <i aria-hidden="true">arrow_drop_down</i>
           </div>
         </div>
       </div>
 
       <div class="row wrap no-margin">
         <label class="button border">
-          <i>upload_file</i>
+          <i aria-hidden="true">upload_file</i>
           <span
             >{csvFileName
               ? `選択済み: ${csvFileName}`
@@ -382,7 +421,7 @@
 
       <nav class="right-align no-margin">
         <button type="button" class="primary" onclick={runCsvPreview}>
-          <i>preview</i>
+          <i aria-hidden="true">preview</i>
           <span>解析してプレビュー</span>
         </button>
       </nav>
@@ -397,7 +436,7 @@
 
       <div class="row wrap no-margin">
         <label class="button border">
-          <i>drafts</i>
+          <i aria-hidden="true">drafts</i>
           <span>
             {emailFileNames.length > 0
               ? `${emailFileNames.length} 件の .eml 選択済み`
@@ -426,7 +465,7 @@
 
       <nav class="right-align no-margin">
         <button type="button" class="primary" onclick={runEmailPreview}>
-          <i>security</i>
+          <i aria-hidden="true">security</i>
           <span>安全に解析・仕分けプレビュー</span>
         </button>
       </nav>
@@ -512,6 +551,7 @@
               <label class="checkbox">
                 <input
                   type="checkbox"
+                  aria-label={`${ev.occurredDate} ${ev.payee || ev.description} ¥${Math.abs(ev.amount).toLocaleString()} を取り込み対象に含める`}
                   checked={selectedEventIds.has(ev.id)}
                   onchange={() => toggleEventSelection(ev.id)}
                 />
@@ -543,7 +583,7 @@
             disabled={selectedEvents.length === 0 || isCommitting}
             onclick={() => void commitImport()}
           >
-            <i>download_done</i>
+            <i aria-hidden="true">download_done</i>
             <span>
               {isCommitting
                 ? "保存中..."
