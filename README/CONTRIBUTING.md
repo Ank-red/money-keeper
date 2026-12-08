@@ -1,33 +1,35 @@
-# 実装すべき機能
+# 実装機能リスト・コントリビュートガイド
 
-開発規約の詳細は [コーディング規約](./CODING_STANDARDS.md) および [AGENTS.md](../AGENTS.md) を参照してください。
+開発環境・コマンド・リリース運用の詳細は [開発ガイド](./DEVELOPMENT.md)、設計・セキュリティ基準は [コーディング規約](./CODING_STANDARDS.md) および [AGENTS.md](../AGENTS.md) を参照してください。
 
 ## アプリ全般
 
 - [x] ページごとに URL を別にする（`BASE_URL` 互換 SPA ルーティング）
 - [x] PWA 対応
-- [x] Bun + Svelte 5 Runes (`src/states/`, `src/core/`, `src/views/`) 構成への移行
+- [x] Bun (`bun --bun`) + Svelte 5 Runes (`src/states/`, `src/core/`, `src/views/`) 構成
+- [x] エンドユーザー向け `README.md` と開発ガイド `README/DEVELOPMENT.md` の分離
 
 ## コア＆統合エンジン（ローカル）
 
 - [x] IndexedDB (Dexie.js v2) によるデータ永続化
 - [x] 口座と残高の管理機能
-- [x] 2層データモデル（`RawEvent` 生ログ / `Transaction` 統合済み取引）
+- [x] 2 層データモデル（`RawEvent` 生ログ / `Transaction` 統合済み取引）
 - [x] 振替チェーン統合・重複明細名寄せ・手動分割/再統合エンジン（`src/core/reconciler.ts`）
-- [x] 全データ JSON バックアップ・アトミック復元（`src/core/backup.ts`）
+- [x] 全データ JSON バックアップ・厳格バリデーション付きアトミック復元（`src/core/backup.ts`）
 
 ## インポーター / コネクター層（ローカル）
 
 - [x] 手動入力の完全対応（新規作成・編集・削除・振替）
-- [x] CSV インポート（文字コード・列マッピング・代表的カード/銀行・他社アプリ移行プリセット）
+- [x] CSV インポート（文字コード自動判別・列マッピング・代表的カード/銀行・他社アプリ移行プリセット）
 - [x] 利用明細メールパーサー（HTML 非実行テキスト抽出＆OTP/警告/メルマガ自動破棄）
 - [ ] 公開 API 連携（オクトパスエナジー等の OAuth 対応・予約型定義済み）
 - [ ] IC カード（FeliCa / ICOCA）残高・履歴取り込み（予約型定義済み）
 - [ ] Mobiry Days 対応（予約型定義済み）
 
-## Cloudflare ブリッジ（外部・ゼロ知識）
+## ゼロ知識 E2EE 連携・外部ブリッジ
 
-- [ ] 端末側 E2EE 暗号化によるクラウド同期倉庫（D1 / R2）
+- [ ] `ank.red` 共通パスキー E2EE 財務サマリー出力（`ankred-e2ee-summary-v1`）による UNIRK 連携
+- [ ] 端末側 E2EE 暗号化によるクラウド同期倉庫（Cloudflare D1 / R2）
 - [ ] Email Routing + Workers による転送メールの公開鍵暗号化＆一時キュー（TTL 自動消滅）
 
 ## ヘッダー
@@ -86,9 +88,17 @@
   - [x] テーマモード変更 (Light / Dark)
   - [x] ページリンク / メニューダイアログ開閉
 
+---
+
+# 開発フロー・Pull Request 提出手順
+
+- **1 変更 1 ブランチ 1 PR**: `prime` ブランチへの直接コミット・直接 push は行わず、目的別の作業ブランチ（`feat/*`, `fix/*`, `sec/*`, `docs/*`）を作成して `prime` 向けの Pull Request を提出してください。
+- **Worktree 分離**: 複数タスクを並行作業する場合は `.worktrees/<branch>`（`.gitignore` 対象）で物理ディレクトリを分離してください。
+- **検証ゲート通過**: PR 提出前に `bun run check:ci`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）、`bun test`、`bun run build` をすべて通過させ、UI を変更した場合は `chrome-devtools` MCP による実ブラウザ描画確認（PC `1280×800` / モバイル `390×844`・コンソールエラー 0 件）を実施してください。
+
 # コミットメッセージ
 
-共通規約（[`../../ankred-handler-one/standards/common.md`](../../ankred-handler-one/standards/common.md)）に準拠し、以下の 5 プレフィックス＋日本語 1 行で表記します：
+共通規約（`../ankred-handler-one/standards/common.md`、ローカル並列配置時のみ参照）に準拠し、以下の 5 プレフィックス＋日本語 1 行で表記します：
 
 - `Add`: 新機能・ページ・モジュールの追加
 - `Change`: 既存仕様の変更・アルゴリズム改善・UI 調整
