@@ -11,9 +11,10 @@
 - **ランタイム / パッケージ管理**: **Bun**（Node.js 非依存。CI / ローカル共通で `bun --bun` 経由で Vite / Svelte Check を実行し、Node.js 同居環境でのランタイム逸脱を防止）
 - **フロントエンド**: Svelte 5 (Runes) / TypeScript (`strict: true`) / Vite / SCSS / BeerCSS v5 / `vite-plugin-pwa`
 - **ローカル永続化**: IndexedDB (`Dexie.js` v2)
-- **配信・ホスティング**:
-  - **Cloudflare Pages**（Direct Upload 運用・`wrangler.toml` の `pages_build_output_dir = "./dist"` により `dist/` を公開）
-  - **GitHub Pages**（`.github/workflows/deploy_github.yml` にて `GITHUB_PAGES=true` で `/money-keeper/` サブパス向けビルド＆自動デプロイ）
+- **配信・ホスティング（出荷配備 / Release-Gated Deploy 原則）**:
+  - **Cloudflare Pages**（`.github/workflows/deploy.yml`・`wrangler.toml` の `pages_build_output_dir = "./dist"` により `dist/` を公開）。`prime` マージでは本番自動更新せず、安定版タグ（`vX.Y.Z`）push 時に本番配備し、`workflow_dispatch` から Preview / Production 配備を実行可能。
+  - **GitHub Pages**（`.github/workflows/deploy_github.yml` にて `GITHUB_PAGES=true` で `/money-keeper/` サブパス向けビルド）。安定版タグ（`vX.Y.Z`）または手動 `workflow_dispatch` のみ配備。
+- **ビルド構成**: プロジェクトルート直下 `index.html` ＋ `public/`（PWA アイコン・`404.html`）標準構成。
 - **公開メタデータ環境変数（任意）**:
   - 既定では `package.json` および `vite.config.ts` の ANKRED 既定値が使用されます。
   - セルフホスト等で公開タイトル・URL・提供者情報を上書きする場合のみ、[`.env.example`](../.env.example) を `.env` または `.env.local` へコピーして利用してください（`.env` / `.env.*` / `.dev.vars*` は `.gitignore` で除外済みです。秘密情報を `VITE_*` 変数へ記載しないでください）。
@@ -47,10 +48,10 @@ GITHUB_PAGES=true bun run build
 # ビルド成果物のローカルプレビュー（ポート 3123）
 bun run preview
 
-# AI コンテキスト生成・変更履歴生成・自社タグ依存追従（@ankred/toolkit-dev）
+# AI コンテキスト生成・変更履歴生成・内部依存追従（@ankred/toolkit-dev#prime）
 bun run context
 bun run changelog
-bun run update
+bun update
 ```
 
 ※ Vite や `svelte-check` を手動で直接起動する場合も、`bun --bun vite preview --host 127.0.0.1 --port 4173` や `bun --bun svelte-check --tsconfig ./tsconfig.json` のように `bun --bun` を付与して Bun ランタイムを固定してください。
