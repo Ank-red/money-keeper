@@ -2,7 +2,7 @@
   "name": "money-keeper",
   "appTitle": "MoneyKeeper",
   "private": true,
-  "version": "0.1.5-pre.3",
+  "version": "0.1.5-pre.4",
   "type": "module",
   "description": "Keeper for your Wallet",
   "author": {
@@ -45,7 +45,7 @@
     "context": {
       "outputFile": "context_money-keeper.md",
       "extraIgnore": [
-        "src/public/",
+        "public/",
         "src/assets/"
       ]
     },
@@ -54,19 +54,19 @@
     }
   },
   "devDependencies": {
-    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#v1.0.0-pre.7",
+    "@ankred/toolkit-dev": "github:Ank-red/toolkit-dev#prime",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.4.5",
     "@typescript/native": "npm:typescript@7",
     "beercss": "^5.0.3",
     "material-dynamic-colors": "^1.2.0",
-    "sass": "^1.108.2",
+    "sass": "^1.109.0",
     "svelte": "^5.60.2",
     "svelte-awesome-color-picker": "^4.1.3",
     "svelte-check": "^4.7.9",
     "typescript": "^6.0.3",
-    "vite": "^8.4.1",
+    "vite": "^8.4.2",
     "vite-plugin-pwa": "^2.0.0"
   },
   "dependencies": {

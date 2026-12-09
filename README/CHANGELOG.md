@@ -1,6 +1,6 @@
 # 更新履歴
 
-## [0.1.5-pre.3] - 2026-12-08
+## [0.1.5-pre.4] - 2026-12-10
 
 ### ✨ 追加
 
@@ -8,6 +8,7 @@
 
 ### 🐛 修正
 
+- index.html にローカル favicon 宣言を追加して 404 コンソールエラーを解消 ([`5f2c460`](https://github.com/Ank-red/money-keeper/commit/5f2c460))
 - BeerCSS v5 セレクト統一・モバイル下部ナビ調整・A11y・PIN 遅延ロードと内蔵ガイドを実装 ([`3cfe155`](https://github.com/Ank-red/money-keeper/commit/3cfe155))
 - 名寄せ・振替チェーン統合・CSV カテゴリ照合および状態層の Proxy 保護と編集維持不具合を修正 ([`f318424`](https://github.com/Ank-red/money-keeper/commit/f318424))
 - CSS サニタイザ・PIN ロックアウト・バックアップ検証・Markdown・数式・メール解析を強化 ([`2b516bc`](https://github.com/Ank-red/money-keeper/commit/2b516bc))
@@ -15,6 +16,10 @@
 ### 🗑️ 削除
 
 - 未使用の互換シム src/core/balanceEngine.ts を削除 ([`c20a4a2`](https://github.com/Ank-red/money-keeper/commit/c20a4a2))
+
+### 📝 その他
+
+- 開発者URLを変更 ([`66f8981`](https://github.com/Ank-red/money-keeper/commit/66f8981))
 
 ## [0.1.5-pre.2] - 2026-12-07
 
