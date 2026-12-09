@@ -40,7 +40,6 @@ export default defineConfig(({ mode }) => {
   );
 
   return {
-    root: resolve(import.meta.dirname, "src"),
     publicDir: resolve(import.meta.dirname, "public"),
     define: {
       ...standardDefines,
@@ -48,7 +47,7 @@ export default defineConfig(({ mode }) => {
     },
     base: process.env.GITHUB_PAGES ? `/${baseMeta.APP_REPOSITORY_NAME}/` : "/",
     build: {
-      outDir: "../dist",
+      outDir: "dist",
       emptyOutDir: true,
       copyPublicDir: true,
     },

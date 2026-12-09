@@ -1,0 +1,113 @@
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "配備先環境（preview: Preview 配備 / production: 本番配備）"
+        required: true
+        default: "preview"
+        type: choice
+        options:
+          - preview
+          - production
+
+permissions:
+  contents: read
+  deployments: write
+
+concurrency:
+  group: deploy-cloudflare-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Plan deployment target
+        id: plan
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+
+          SHOULD_DEPLOY="false"
+          DEPLOY_TARGET="preview"
+          STABLE_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+$'
+
+          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
+            if [[ "${REF_NAME}" =~ ${STABLE_TAG_REGEX} ]]; then
+              SHOULD_DEPLOY="true"
+              DEPLOY_TARGET="production"
+            else
+              echo "タグ ${REF_NAME} は安定版タグ（vX.Y.Z）ではないため本番配備をスキップします。"
+            fi
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ]; then
+            if [ "${INPUT_TARGET}" != "preview" ] && [ "${INPUT_TARGET}" != "production" ]; then
+              echo "::error::inputs.target には 'preview' または 'production' を指定してください。"
+              exit 1
+            fi
+            SHOULD_DEPLOY="true"
+            DEPLOY_TARGET="${INPUT_TARGET}"
+          fi
+
+          printf 'should_deploy=%s\n' "${SHOULD_DEPLOY}" >> "${GITHUB_OUTPUT}"
+          printf 'deploy_target=%s\n' "${DEPLOY_TARGET}" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout
+        if: steps.plan.outputs.should_deploy == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+          persist-credentials: false
+
+      - name: Setup Bun
+        if: steps.plan.outputs.should_deploy == 'true'
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Install dependencies
+        if: steps.plan.outputs.should_deploy == 'true'
+        run: bun install --frozen-lockfile
+
+      - name: Type check & Format check
+        if: steps.plan.outputs.should_deploy == 'true'
+        run: bun run check:ci
+
+      - name: Unit tests
+        if: steps.plan.outputs.should_deploy == 'true'
+        run: bun test
+
+      - name: Build
+        if: steps.plan.outputs.should_deploy == 'true'
+        run: bun run build
+
+      - name: Deploy to Cloudflare Pages
+        if: steps.plan.outputs.should_deploy == 'true'
+        shell: bash
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DEPLOY_TARGET: ${{ steps.plan.outputs.deploy_target }}
+        run: |
+          set -euo pipefail
+
+          if [ -z "${CLOUDFLARE_API_TOKEN}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID}" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN および CLOUDFLARE_ACCOUNT_ID を GitHub Secrets に設定してください。"
+            exit 1
+          fi
+
+          if [ "${DEPLOY_TARGET}" = "production" ]; then
+            bunx wrangler pages deploy ./dist --project-name=money-keeper --branch=prime
+          else
+            bunx wrangler pages deploy ./dist --project-name=money-keeper --branch=preview
+          fi
