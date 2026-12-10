@@ -5,10 +5,14 @@
   import { transactionModal } from "../states/transactionModal.svelte";
 
   let showAllMonths = $state(false);
+  let hideTransfers = $state(false);
   let searchQuery = $state("");
   let filterType = $state<"all" | TransactionType>("all");
   let filterAccountId = $state("");
   let filterCategoryId = $state("");
+
+  let editingMemoTxId = $state<string | null>(null);
+  let editingMemoText = $state("");
 
   let expandedTxIds = $state<Set<string>>(new Set());
   let selectedTxIds = $state<Set<string>>(new Set());
@@ -36,6 +40,9 @@
         !showAllMonths &&
         !tx.date.startsWith(`${ledgerState.selectedYearMonth}-`)
       ) {
+        return false;
+      }
+      if (hideTransfers && tx.type === "transfer") {
         return false;
       }
       if (filterType !== "all" && tx.type !== filterType) {
@@ -156,6 +163,56 @@
         err instanceof Error ? err.message : "自動名寄せに失敗しました。";
     } finally {
       isProcessing = false;
+    }
+  };
+
+  const hasActiveFilters = $derived(
+    hideTransfers ||
+      searchQuery.trim().length > 0 ||
+      filterType !== "all" ||
+      filterAccountId.length > 0 ||
+      filterCategoryId.length > 0,
+  );
+
+  const resetFilters = () => {
+    hideTransfers = false;
+    searchQuery = "";
+    filterType = "all";
+    filterAccountId = "";
+    filterCategoryId = "";
+  };
+
+  const handleQuickCategoryChange = async (
+    tx: Transaction,
+    nextCategoryId: string,
+  ) => {
+    try {
+      await ledgerState.quickUpdateTransaction(tx.id, {
+        categoryId: nextCategoryId || undefined,
+      });
+      statusMessage = `「${tx.payee || tx.date}」のカテゴリを「${ledgerState.getCategoryName(nextCategoryId || undefined)}」に変更しました。`;
+    } catch (err) {
+      statusMessage =
+        err instanceof Error ? err.message : "カテゴリの変更に失敗しました。";
+    }
+  };
+
+  const startMemoEdit = (tx: Transaction) => {
+    editingMemoTxId = tx.id;
+    editingMemoText = tx.description;
+  };
+
+  const saveMemoEdit = async (tx: Transaction) => {
+    try {
+      await ledgerState.quickUpdateTransaction(tx.id, {
+        description: editingMemoText,
+      });
+      editingMemoTxId = null;
+      editingMemoText = "";
+      statusMessage = "メモを更新しました。";
+    } catch (err) {
+      statusMessage =
+        err instanceof Error ? err.message : "メモの更新に失敗しました。";
     }
   };
 
@@ -312,6 +369,27 @@
           <i aria-hidden="true">arrow_drop_down</i>
         </div>
       </div>
+
+      <div class="s12 row wrap filter-footer">
+        <label class="switch">
+          <input type="checkbox" bind:checked={hideTransfers} />
+          <span>振替を隠す</span>
+        </label>
+        <span class="small-text">
+          表示中: {filteredTransactions.length} 件
+        </span>
+        <div class="max"></div>
+        {#if hasActiveFilters}
+          <button
+            type="button"
+            class="transparent small"
+            onclick={resetFilters}
+          >
+            <i aria-hidden="true">filter_alt_off</i>
+            <span>絞り込みを解除</span>
+          </button>
+        {/if}
+      </div>
     </div>
   </article>
 
@@ -389,11 +467,25 @@
               <div class="row wrap no-margin tx-title-line">
                 <span class="bold">{tx.date}</span>
                 <span>・</span>
-                <span class="bold">
-                  {tx.type === "transfer"
-                    ? "口座間振替"
-                    : ledgerState.getCategoryName(tx.categoryId)}
-                </span>
+                {#if tx.type === "transfer"}
+                  <span class="bold">口座間振替</span>
+                {:else}
+                  <select
+                    class="quick-category-select"
+                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
+                    value={tx.categoryId ?? ""}
+                    onchange={(e) =>
+                      void handleQuickCategoryChange(
+                        tx,
+                        (e.currentTarget as HTMLSelectElement).value,
+                      )}
+                  >
+                    <option value="">未分類</option>
+                    {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
+                      <option value={cat.id}>{cat.name}</option>
+                    {/each}
+                  </select>
+                {/if}
                 {#if tx.reconciliationKind}
                   <span class="chip small fill">
                     {RECONCILIATION_BADGE[tx.reconciliationKind] ?? "統合"}
@@ -414,8 +506,49 @@
                 {#if tx.payee}
                   <span> / {tx.payee}</span>
                 {/if}
-                {#if tx.description}
-                  <span>（{tx.description}）</span>
+                {#if editingMemoTxId === tx.id}
+                  <span class="inline-memo-editor">
+                    <input
+                      type="text"
+                      class="inline-memo-input"
+                      aria-label="メモを編集"
+                      bind:value={editingMemoText}
+                      onkeydown={(e) => {
+                        if (e.key === "Enter") {
+                          void saveMemoEdit(tx);
+                        } else if (e.key === "Escape") {
+                          editingMemoTxId = null;
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      class="transparent small"
+                      onclick={() => void saveMemoEdit(tx)}
+                    >
+                      保存
+                    </button>
+                    <button
+                      type="button"
+                      class="transparent small"
+                      onclick={() => (editingMemoTxId = null)}
+                    >
+                      取消
+                    </button>
+                  </span>
+                {:else}
+                  {#if tx.description}
+                    <span>（{tx.description}）</span>
+                  {/if}
+                  <button
+                    type="button"
+                    class="transparent small memo-trigger"
+                    aria-label="メモを素早く編集"
+                    onclick={() => startMemoEdit(tx)}
+                  >
+                    <i class="tiny" aria-hidden="true">sticky_note_2</i>
+                    <span>{tx.description ? "メモ編集" : "メモ追加"}</span>
+                  </button>
                 {/if}
               </div>
             </div>
@@ -601,5 +734,45 @@
 
   .ext-id {
     opacity: 0.65;
+  }
+
+  .filter-footer {
+    gap: 0.75rem;
+    align-items: center;
+  }
+
+  .quick-category-select {
+    font: inherit;
+    font-weight: 700;
+    padding: 0.15rem 0.5rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--outline-variant);
+    background-color: var(--surface-container-low);
+    color: var(--on-surface);
+    max-inline-size: 13rem;
+  }
+
+  .inline-memo-editor {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: 0.35rem;
+  }
+
+  .inline-memo-input {
+    font: inherit;
+    padding: 0.15rem 0.45rem;
+    border-radius: 0.375rem;
+    border: 1px solid var(--outline);
+    background-color: var(--surface);
+    color: var(--on-surface);
+    inline-size: 12rem;
+  }
+
+  .memo-trigger {
+    padding-inline: 0.35rem;
+    min-block-size: 1.5rem;
+    font-size: 0.75rem;
+    opacity: 0.78;
   }
 </style>
