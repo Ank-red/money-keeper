@@ -1,0 +1,436 @@
+<script lang="ts">
+  import { onMount } from "svelte";
+  import {
+    MAX_IMPORT_FILE_BYTES,
+    validateImportFileSize,
+  } from "../../core/backup";
+  import {
+    fetchOctopusEnergyDataset,
+    loadOctopusLocalConfig,
+    type OctopusEnergyDataset,
+    octopusEnergyConnector,
+    parseOctopusJsonFallback,
+    saveOctopusLocalConfig,
+  } from "../../core/connectors/octopusEnergy";
+  import type { ConnectorResult } from "../../core/connectors/types";
+  import { ledgerState } from "../../states/ledgerState.svelte";
+
+  interface Props {
+    defaultAccountId?: string;
+  }
+
+  let { defaultAccountId = "" }: Props = $props();
+
+  let accountNumber = $state("");
+  let authMode = $state<"email" | "apikey">("email");
+  let email = $state("");
+  let password = $state("");
+  let apiKey = $state("");
+  let unitPrice = $state(31);
+  let includeDailyEstimates = $state(false);
+
+  let isBusy = $state(false);
+  let errorMessage = $state<string | null>(null);
+  let statusMessage = $state<string | null>(null);
+  let dataset = $state<OctopusEnergyDataset | null>(null);
+  let connectorResult = $state<ConnectorResult | null>(null);
+  let selectedEventIds = $state<Set<string>>(new Set());
+
+  onMount(() => {
+    const saved = loadOctopusLocalConfig();
+    if (saved) {
+      accountNumber = saved.accountNumber;
+      email = saved.email ?? "";
+      unitPrice = saved.unitPriceYenPerKwh;
+    }
+  });
+
+  const maxDailyKwh = $derived(
+    dataset && dataset.dailyUsages.length > 0
+      ? Math.max(...dataset.dailyUsages.map((d) => d.totalKwh), 1)
+      : 1,
+  );
+
+  const totalKwh = $derived(
+    dataset
+      ? Math.round(
+          dataset.dailyUsages.reduce((sum, d) => sum + d.totalKwh, 0) * 100,
+        ) / 100
+      : 0,
+  );
+
+  const rebuildConnectorResult = async (nextDataset: OctopusEnergyDataset) => {
+    const res = await octopusEnergyConnector.parse(nextDataset, {
+      accountId: defaultAccountId || undefined,
+      includeDailyEstimates:
+        includeDailyEstimates || nextDataset.bills.length === 0,
+      unitPriceYenPerKwh: unitPrice,
+    });
+    connectorResult = res;
+    selectedEventIds = new Set(res.events.map((ev) => ev.id));
+  };
+
+  const handleFetchFromApi = async () => {
+    errorMessage = null;
+    statusMessage = null;
+    isBusy = true;
+    try {
+      saveOctopusLocalConfig({
+        accountNumber: accountNumber.trim(),
+        email: email.trim(),
+        unitPriceYenPerKwh: unitPrice,
+      });
+      const fetched = await fetchOctopusEnergyDataset({
+        accountNumber,
+        email: authMode === "email" ? email : undefined,
+        password: authMode === "email" ? password : undefined,
+        apiKey: authMode === "apikey" ? apiKey : undefined,
+        unitPriceYenPerKwh: unitPrice,
+      });
+      dataset = fetched;
+      await rebuildConnectorResult(fetched);
+      statusMessage = `オクトパスエナジーから日次使用量 ${fetched.dailyUsages.length} 日分・請求 ${fetched.bills.length} 件を取得しました。`;
+    } catch (err) {
+      errorMessage =
+        err instanceof Error
+          ? err.message
+          : "オクトパスエナジー API からの取得に失敗しました。";
+    } finally {
+      isBusy = false;
+    }
+  };
+
+  const handleJsonFile = async (event: Event) => {
+    errorMessage = null;
+    statusMessage = null;
+    const input = event.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) {
+      return;
+    }
+    const sizeErr = validateImportFileSize(file.size, MAX_IMPORT_FILE_BYTES);
+    if (sizeErr) {
+      errorMessage = sizeErr;
+      input.value = "";
+      return;
+    }
+    try {
+      const text = await file.text();
+      const parsed = parseOctopusJsonFallback(text, unitPrice);
+      dataset = parsed;
+      await rebuildConnectorResult(parsed);
+      statusMessage = `ローカル JSON「${file.name}」を読み込みました（日次 ${parsed.dailyUsages.length} 日分 / 請求 ${parsed.bills.length} 件）。`;
+    } catch (err) {
+      errorMessage =
+        err instanceof Error
+          ? err.message
+          : "JSON ファイルの読み込みに失敗しました。";
+    } finally {
+      input.value = "";
+    }
+  };
+
+  const handleCommit = async () => {
+    if (!connectorResult || selectedEventIds.size === 0 || isBusy) {
+      return;
+    }
+    isBusy = true;
+    errorMessage = null;
+    try {
+      const summary = await ledgerState.commitConnectorResult(connectorResult, {
+        defaultAccountId: defaultAccountId || undefined,
+        autoCreateMissing: true,
+        selectedEventIds,
+      });
+      statusMessage = `電気代データを取り込みました（新規取引 ${summary.createdTransactionCount} 件 / 重複スキップ ${summary.duplicateSkippedCount} 件）。`;
+      connectorResult = null;
+      selectedEventIds = new Set();
+    } catch (err) {
+      errorMessage =
+        err instanceof Error ? err.message : "取り込みの保存に失敗しました。";
+    } finally {
+      isBusy = false;
+    }
+  };
+</script>
+
+<article class="no-margin border octopus-panel">
+  <h5>オクトパスエナジー連携（電力使用量・電気代）</h5>
+  <p class="small-text">
+    認証情報は端末内のみで扱い、中継プロキシ（<code>/api/proxy/octopus</code
+    >）は公式エンドポイントへの CORS
+    パススルーのみを行い、トークンや応答内容を一切保存・ログ出力しません。
+  </p>
+
+  {#if errorMessage}
+    <article class="error-container no-margin" role="alert">
+      <p>{errorMessage}</p>
+    </article>
+  {/if}
+
+  {#if statusMessage}
+    <article class="secondary-container no-margin">
+      <p class="no-margin">{statusMessage}</p>
+    </article>
+  {/if}
+
+  <div class="grid">
+    <div class="s12 m6">
+      <div class="field label border no-margin">
+        <input
+          type="text"
+          id="octopus-account-number"
+          bind:value={accountNumber}
+          placeholder=" "
+        />
+        <label
+          for="octopus-account-number"
+          class:active={accountNumber.length > 0}
+        >
+          アカウント番号（例: A-XXXXXXXX）
+        </label>
+      </div>
+    </div>
+
+    <div class="s6 m3">
+      <div class="field label suffix border no-margin">
+        <select id="octopus-auth-mode" bind:value={authMode}>
+          <option value="email">メール＋パスワード</option>
+          <option value="apikey">Kraken API キー</option>
+        </select>
+        <label for="octopus-auth-mode" class="active">認証方式</label>
+        <i aria-hidden="true">arrow_drop_down</i>
+      </div>
+    </div>
+
+    <div class="s6 m3">
+      <div class="field label border no-margin">
+        <input
+          type="number"
+          id="octopus-unit-price"
+          min="1"
+          step="1"
+          bind:value={unitPrice}
+        />
+        <label for="octopus-unit-price" class="active">概算単価（円/kWh）</label
+        >
+      </div>
+    </div>
+
+    {#if authMode === "email"}
+      <div class="s12 m6">
+        <div class="field label border no-margin">
+          <input
+            type="email"
+            id="octopus-email"
+            autocomplete="username"
+            bind:value={email}
+            placeholder=" "
+          />
+          <label for="octopus-email" class:active={email.length > 0}>
+            登録メールアドレス
+          </label>
+        </div>
+      </div>
+      <div class="s12 m6">
+        <div class="field label border no-margin">
+          <input
+            type="password"
+            id="octopus-password"
+            autocomplete="current-password"
+            bind:value={password}
+            placeholder=" "
+          />
+          <label for="octopus-password" class:active={password.length > 0}>
+            パスワード（端末未保存・実行時のみ使用）
+          </label>
+        </div>
+      </div>
+    {:else}
+      <div class="s12">
+        <div class="field label border no-margin">
+          <input
+            type="password"
+            id="octopus-apikey"
+            bind:value={apiKey}
+            placeholder=" "
+          />
+          <label for="octopus-apikey" class:active={apiKey.length > 0}>
+            Kraken API キー（端末未保存・実行時のみ使用）
+          </label>
+        </div>
+      </div>
+    {/if}
+  </div>
+
+  <div class="row wrap action-row">
+    <label class="switch">
+      <input
+        type="checkbox"
+        bind:checked={includeDailyEstimates}
+        onchange={() => {
+          if (dataset) {
+            void rebuildConnectorResult(dataset);
+          }
+        }}
+      />
+      <span>確定請求に加えて日次概算も取り込み候補に含める</span>
+    </label>
+    <div class="max"></div>
+    <label class="button border">
+      <i aria-hidden="true">data_object</i>
+      <span>検証用 JSON を読み込む</span>
+      <input
+        type="file"
+        accept="application/json,.json"
+        class="hidden-input"
+        onchange={(e) => void handleJsonFile(e)}
+      />
+    </label>
+    <button
+      type="button"
+      class="primary"
+      disabled={isBusy}
+      onclick={() => void handleFetchFromApi()}
+    >
+      <i aria-hidden="true">bolt</i>
+      <span>{isBusy ? "取得中..." : "API から電力データを取得"}</span>
+    </button>
+  </div>
+
+  {#if dataset && dataset.dailyUsages.length > 0}
+    <div class="usage-chart-box">
+      <div class="row wrap">
+        <span class="bold">日次電力使用量の推移</span>
+        <span class="chip small fill">合計 {totalKwh.toFixed(2)} kWh</span>
+        <span class="chip small">
+          対象 {dataset.dailyUsages.length} 日分
+        </span>
+      </div>
+      <div class="usage-bars">
+        {#each dataset.dailyUsages.slice(-14) as day (day.date)}
+          <div class="usage-bar-row">
+            <span class="usage-date small-text">{day.date.slice(5)}</span>
+            <div class="usage-track">
+              <div
+                class="usage-fill"
+                style:width={`${Math.max(4, Math.round((day.totalKwh / maxDailyKwh) * 100))}%`}
+              ></div>
+            </div>
+            <span class="usage-val small-text">
+              {day.totalKwh.toFixed(1)} kWh（約¥{day.estimatedYen.toLocaleString()}）
+            </span>
+          </div>
+        {/each}
+      </div>
+    </div>
+  {/if}
+
+  {#if connectorResult && connectorResult.events.length > 0}
+    <div class="preview-box">
+      <div class="bold">取り込み候補（{connectorResult.events.length} 件）</div>
+      <ul class="list border">
+        {#each connectorResult.events as ev (ev.id)}
+          <li class="row">
+            <label class="checkbox">
+              <input
+                type="checkbox"
+                checked={selectedEventIds.has(ev.id)}
+                onchange={() => {
+                  const next = new Set(selectedEventIds);
+                  if (next.has(ev.id)) {
+                    next.delete(ev.id);
+                  } else {
+                    next.add(ev.id);
+                  }
+                  selectedEventIds = next;
+                }}
+              />
+              <span></span>
+            </label>
+            <div class="max">
+              <div class="bold">{ev.occurredDate} ・ {ev.payee}</div>
+              <div class="small-text">{ev.description}</div>
+            </div>
+            <span class="bold error-text">
+              -¥{Math.abs(ev.amount).toLocaleString()}
+            </span>
+          </li>
+        {/each}
+      </ul>
+      <nav class="right-align">
+        <button
+          type="button"
+          class="primary"
+          disabled={selectedEventIds.size === 0 || isBusy}
+          onclick={() => void handleCommit()}
+        >
+          <i aria-hidden="true">download_done</i>
+          <span>選択した {selectedEventIds.size} 件を取り込む</span>
+        </button>
+      </nav>
+    </div>
+  {/if}
+</article>
+
+<style lang="scss">
+  .octopus-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+  }
+
+  .action-row {
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .hidden-input {
+    display: none;
+  }
+
+  .usage-chart-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.55rem;
+    padding: 0.75rem 1rem;
+    border-radius: 0.75rem;
+    background-color: var(--surface-container-low);
+  }
+
+  .usage-bars {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .usage-bar-row {
+    display: grid;
+    grid-template-columns: 3.5rem 1fr auto;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .usage-track {
+    block-size: 0.55rem;
+    border-radius: 999px;
+    background-color: var(--surface-variant);
+    overflow: hidden;
+  }
+
+  .usage-fill {
+    block-size: 100%;
+    border-radius: 999px;
+    background-color: var(--primary);
+  }
+
+  .usage-val {
+    white-space: nowrap;
+  }
+
+  .preview-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+  }
+</style>
