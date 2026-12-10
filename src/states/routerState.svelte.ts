@@ -22,6 +22,41 @@ export interface NavigateOptions {
   scrollToTop?: boolean;
 }
 
+interface ViewTransitionCapableDocument {
+  startViewTransition?: (updateCallback: () => void) => unknown;
+}
+
+/**
+ * ユーザーの動き軽減設定を考慮し、対応ブラウザで View Transitions API を用いて DOM 更新を実行する
+ */
+function runWithViewTransition(update: () => void): void {
+  if (typeof document === "undefined" || typeof window === "undefined") {
+    update();
+    return;
+  }
+
+  const reducedByApp = document.documentElement.dataset.reducedMotion === "on";
+  const reducedByMedia =
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const doc = document as Document & ViewTransitionCapableDocument;
+
+  if (
+    reducedByApp ||
+    reducedByMedia ||
+    typeof doc.startViewTransition !== "function"
+  ) {
+    update();
+    return;
+  }
+
+  try {
+    doc.startViewTransition(update);
+  } catch {
+    update();
+  }
+}
+
 function getCurrentNormalizedPath(basePath: string): string {
   if (typeof window === "undefined") {
     return "";
@@ -54,7 +89,13 @@ class RouterState {
     this.initialized = true;
 
     const handleChange = () => {
-      this.sync();
+      const nextPath = getCurrentNormalizedPath(this.basePath);
+      if (nextPath === this.currentPath) {
+        return;
+      }
+      runWithViewTransition(() => {
+        this.currentPath = nextPath;
+      });
     };
 
     const originalPushState = window.history.pushState.bind(window.history);
@@ -110,18 +151,29 @@ class RouterState {
     }
 
     const nextHref = this.resolveHref(targetPath);
+    const nextNormalizedPath = normalizeRoutePath(targetPath);
     const currentFullPath = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (currentFullPath !== nextHref) {
-      if (options.replace) {
-        window.history.replaceState(null, "", nextHref);
-      } else {
-        window.history.pushState(null, "", nextHref);
-      }
-    }
-    this.sync();
+    const shouldTransition = nextNormalizedPath !== this.currentPath;
 
-    if (options.scrollToTop !== false) {
-      window.scrollTo({ top: 0, left: 0 });
+    const applyNavigation = () => {
+      if (currentFullPath !== nextHref) {
+        if (options.replace) {
+          window.history.replaceState(null, "", nextHref);
+        } else {
+          window.history.pushState(null, "", nextHref);
+        }
+      }
+      this.sync();
+
+      if (options.scrollToTop !== false) {
+        window.scrollTo({ top: 0, left: 0 });
+      }
+    };
+
+    if (shouldTransition) {
+      runWithViewTransition(applyNavigation);
+    } else {
+      applyNavigation();
     }
   }
 

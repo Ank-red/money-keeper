@@ -1,2 +1,2 @@
 [fmt]
-ignorePatterns = ["context_money-keeper.md", ".svelte-check/**"]
+ignorePatterns = [".svelte-check/**"]

@@ -2,6 +2,8 @@ name: Deploy to Cloudflare Pages
 
 on:
   push:
+    branches:
+      - "prime"
     tags:
       - "v*"
   workflow_dispatch:
@@ -42,7 +44,10 @@ jobs:
           DEPLOY_TARGET="preview"
           STABLE_TAG_REGEX='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
-          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
+          if [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "branch" ] && [ "${REF_NAME}" = "prime" ]; then
+            SHOULD_DEPLOY="true"
+            DEPLOY_TARGET="preview"
+          elif [ "${EVENT_NAME}" = "push" ] && [ "${REF_TYPE}" = "tag" ]; then
             if [[ "${REF_NAME}" =~ ${STABLE_TAG_REGEX} ]]; then
               SHOULD_DEPLOY="true"
               DEPLOY_TARGET="production"
