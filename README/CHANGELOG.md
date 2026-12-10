@@ -1,6 +1,6 @@
 # 更新履歴
 
-## [0.1.5-pre.4] - 2026-12-10
+## [0.1.5-pre.5] - 2026-12-10
 
 ### ✨ 追加
 
@@ -8,6 +8,8 @@
 
 ### 🐛 修正
 
+- 各画面のカード内側余白が消えていた表示崩れと上部ナビゲーションの表示を修正 ([`0faba22`](https://github.com/Ank-red/money-keeper/commit/0faba22))
+- アプリアイコン等の配信漏れを解消し安定版タグ連動の配備へ整備 ([`8f55b7f`](https://github.com/Ank-red/money-keeper/commit/8f55b7f))
 - index.html にローカル favicon 宣言を追加して 404 コンソールエラーを解消 ([`5f2c460`](https://github.com/Ank-red/money-keeper/commit/5f2c460))
 - BeerCSS v5 セレクト統一・モバイル下部ナビ調整・A11y・PIN 遅延ロードと内蔵ガイドを実装 ([`3cfe155`](https://github.com/Ank-red/money-keeper/commit/3cfe155))
 - 名寄せ・振替チェーン統合・CSV カテゴリ照合および状態層の Proxy 保護と編集維持不具合を修正 ([`f318424`](https://github.com/Ank-red/money-keeper/commit/f318424))

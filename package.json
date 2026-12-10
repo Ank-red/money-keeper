@@ -2,7 +2,7 @@
   "name": "money-keeper",
   "appTitle": "MoneyKeeper",
   "private": true,
-  "version": "0.1.5-pre.4",
+  "version": "0.1.5-pre.5",
   "type": "module",
   "description": "Keeper for your Wallet",
   "author": {
