@@ -45,7 +45,7 @@ export default defineConfig(({ mode }) => {
       ...standardDefines,
       ...legacyDefines,
     },
-    base: process.env.GITHUB_PAGES ? `/${baseMeta.APP_REPOSITORY_NAME}/` : "/",
+    base: "/",
     build: {
       outDir: "dist",
       emptyOutDir: true,
@@ -79,9 +79,11 @@ export default defineConfig(({ mode }) => {
           name: baseMeta.APP_TITLE,
           short_name: legacyMeta.APP_SHORT_TITLE,
           id: baseMeta.APP_REPOSITORY_NAME,
-          description: baseMeta.APP_DESCRIPTION,
+          description:
+            "広告・消費誘導ゼロのローカルファースト家計簿 PWA。端末内で口座・取引・予算・データ取り込みを安全に管理できます。",
           orientation: "portrait",
           display: "standalone",
+          display_override: ["window-controls-overlay", "standalone"],
           start_url: "./",
           lang: "ja",
           icons: [
@@ -110,18 +112,21 @@ export default defineConfig(({ mode }) => {
               sizes: "1280x720",
               type: "image/webp",
               form_factor: "wide",
+              label: "ダッシュボード全体表示（デスクトップ）",
             },
             {
               src: "pwa/screenshot_wide01.webp",
               sizes: "1280x720",
               type: "image/webp",
               form_factor: "wide",
+              label: "タイムラインと取引管理（デスクトップ）",
             },
             {
               src: "pwa/screenshot_wide02.webp",
               sizes: "1280x720",
               type: "image/webp",
               form_factor: "wide",
+              label: "口座管理と残高一覧（デスクトップ）",
             },
             {
               src: "pwa/screenshot_narrow00.webp",
@@ -129,6 +134,7 @@ export default defineConfig(({ mode }) => {
               type: "image/webp",
               form_factor: "narrow",
               platform: "android",
+              label: "ダッシュボード表示（モバイル）",
             },
             {
               src: "pwa/screenshot_narrow01.webp",
@@ -136,6 +142,7 @@ export default defineConfig(({ mode }) => {
               type: "image/webp",
               form_factor: "narrow",
               platform: "android",
+              label: "タイムライン表示（モバイル）",
             },
             {
               src: "pwa/screenshot_narrow02.webp",
@@ -143,6 +150,7 @@ export default defineConfig(({ mode }) => {
               type: "image/webp",
               form_factor: "narrow",
               platform: "android",
+              label: "取引追加とカテゴリ選択（モバイル）",
             },
             {
               src: "pwa/screenshot_narrow03.webp",
@@ -150,9 +158,9 @@ export default defineConfig(({ mode }) => {
               type: "image/webp",
               form_factor: "narrow",
               platform: "android",
+              label: "設定とカスタマイズ（モバイル）",
             },
           ],
-          display_override: ["window-controls-overlay"],
         },
         devOptions: {
           enabled: false,

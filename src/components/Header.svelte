@@ -21,7 +21,7 @@
 </script>
 
 <!-- タブバー（スマホ） -->
-<nav class="bottom s" aria-label="モバイルナビゲーション">
+<nav class="bottom s app-bottom-nav" aria-label="モバイルナビゲーション">
   {#each settingsState.tabBarMenuItems as item (item.id)}
     <a
       href={routerState.resolveHref(item.path)}
@@ -44,7 +44,7 @@
 </nav>
 
 <!-- アプリバー -->
-<header>
+<header class="app-header">
   <nav>
     <button
       type="button"

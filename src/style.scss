@@ -25,6 +25,61 @@ body {
   transition:
     color 0.2s ease,
     background-color 0.2s ease;
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Edge-to-Edge / Window Controls Overlay 向け標準余白 */
+body > header.app-header {
+  padding-top: max(
+    env(safe-area-inset-top, 0px),
+    env(titlebar-area-height, 0px)
+  );
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+  -webkit-app-region: drag;
+}
+
+body > header.app-header nav,
+body > header.app-header a,
+body > header.app-header button {
+  -webkit-app-region: no-drag;
+}
+
+body > nav.bottom.app-bottom-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  height: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+body > dialog#nav-drawer {
+  padding-top: max(
+    1rem,
+    env(safe-area-inset-top, 0px),
+    env(titlebar-area-height, 0px)
+  );
+  padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+}
+
+main.responsive {
+  padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* View Transitions API 画面遷移アニメーション */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
 }
 
 :root[data-reduced-motion="on"] *,
@@ -34,4 +89,10 @@ body {
   animation-iteration-count: 1 !important;
   transition-duration: 0.01ms !important;
   scroll-behavior: auto !important;
+}
+
+:root[data-reduced-motion="on"]::view-transition-group(*),
+:root[data-reduced-motion="on"]::view-transition-old(*),
+:root[data-reduced-motion="on"]::view-transition-new(*) {
+  animation: none !important;
 }
