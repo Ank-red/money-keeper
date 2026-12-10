@@ -63,6 +63,7 @@
   },
   "dependencies": {
     "dexie": "^4.4.7",
-    "svelte-dnd-action": "^0.9.81"
+    "svelte-dnd-action": "^0.9.81",
+    "tesseract.js": "^7.0.0"
   }
 }
