@@ -1,5 +1,6 @@
 <script lang="ts">
   import MoneyForwardCsvPanel from "../components/connectors/MoneyForwardCsvPanel.svelte";
+  import OctopusEnergyPanel from "../components/connectors/OctopusEnergyPanel.svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
@@ -17,7 +18,9 @@
   import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
 
-  let activeTab = $state<"mf_csv" | "csv" | "email" | "future">("mf_csv");
+  let activeTab = $state<"mf_csv" | "csv" | "email" | "octopus" | "future">(
+    "mf_csv",
+  );
   let selectedAccountId = $state("");
   let showResetConfirm = $state(false);
   let isResetting = $state(false);
@@ -278,6 +281,18 @@
     <button
       type="button"
       class="max"
+      class:active={activeTab === "octopus"}
+      onclick={() => {
+        activeTab = "octopus";
+        parseResult = null;
+      }}
+    >
+      <i aria-hidden="true">bolt</i>
+      <span>オクトパスエナジー</span>
+    </button>
+    <button
+      type="button"
+      class="max"
       class:active={activeTab === "future"}
       onclick={() => {
         activeTab = "future";
@@ -508,6 +523,8 @@
         </button>
       </nav>
     </article>
+  {:else if activeTab === "octopus"}
+    <OctopusEnergyPanel defaultAccountId={selectedAccountId} />
   {:else}
     <div class="grid no-margin">
       <article class="s12 m4 fill">
@@ -582,6 +599,8 @@
 
       {#if parseResult.events.length === 0}
         <p>取り込み可能な明細イベントはありませんでした。</p>
+      {:else if activeTab === "octopus"}
+        <OctopusEnergyPanel defaultAccountId={selectedAccountId} />
       {:else}
         <ul class="list border">
           {#each parseResult.events as ev (ev.id)}
