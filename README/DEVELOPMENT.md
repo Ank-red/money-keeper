@@ -12,8 +12,7 @@
 - **フロントエンド**: Svelte 5 (Runes) / TypeScript (`strict: true`) / Vite / SCSS / BeerCSS v5 / `vite-plugin-pwa`
 - **ローカル永続化**: IndexedDB (`Dexie.js` v2)
 - **配信・ホスティング（出荷配備 / Release-Gated Deploy 原則）**:
-  - **Cloudflare Pages**（`.github/workflows/deploy.yml`・`wrangler.toml` の `pages_build_output_dir = "./dist"` により `dist/` を公開）。`prime` マージでは本番自動更新せず、安定版タグ（`vX.Y.Z`）push 時に本番配備し、`workflow_dispatch` から Preview / Production 配備を実行可能。
-  - **GitHub Pages**（`.github/workflows/deploy_github.yml` にて `GITHUB_PAGES=true` で `/money-keeper/` サブパス向けビルド）。安定版タグ（`vX.Y.Z`）または手動 `workflow_dispatch` のみ配備。
+  - **Cloudflare Pages**（`.github/workflows/deploy.yml`・`wrangler.toml` の `pages_build_output_dir = "./dist"` により `dist/` を公開）。`prime` ブランチへの push 時は Preview 環境へ配備し、安定版タグ（`vX.Y.Z`）push 時に本番（`prime`）配備を行う。`workflow_dispatch` から Preview / Production 配備を手動実行可能。
 - **ビルド構成**: プロジェクトルート直下 `index.html` ＋ `public/`（PWA アイコン・`404.html`）標準構成。
 - **公開メタデータ環境変数（任意）**:
   - 既定では `package.json` および `vite.config.ts` の ANKRED 既定値が使用されます。
@@ -42,14 +41,10 @@ bun test
 # 本番ビルド（出力先: dist/・内部で bun --bun vite build を実行）
 bun run build
 
-# GitHub Pages サブパス（/money-keeper/）向けビルド
-GITHUB_PAGES=true bun run build
-
 # ビルド成果物のローカルプレビュー（ポート 3123）
 bun run preview
 
-# AI コンテキスト生成・変更履歴生成・内部依存追従（@ankred/toolkit-dev#prime）
-bun run context
+# 変更履歴生成・内部依存追従（@ankred/toolkit-dev#prime）
 bun run changelog
 bun update
 ```

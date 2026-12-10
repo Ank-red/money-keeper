@@ -30,7 +30,6 @@
     "build": "bun --bun vite build",
     "preview": "bun run build && bun --bun vite preview",
     "update": "ank-update",
-    "context": "ank-context",
     "changelog": "ank-changelog",
     "release:patch": "ank-release patch",
     "release:minor": "ank-release minor",
@@ -41,13 +40,6 @@
   "toolkitDev": {
     "release": {
       "changelogFile": "README/CHANGELOG.md"
-    },
-    "context": {
-      "outputFile": "context_money-keeper.md",
-      "extraIgnore": [
-        "public/",
-        "src/assets/"
-      ]
     },
     "releaseNotes": {
       "intro": "MoneyKeeper の最新リリースです。"
