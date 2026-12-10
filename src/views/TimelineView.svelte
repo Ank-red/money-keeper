@@ -206,7 +206,7 @@
   </header>
 
   <article class="fill no-margin month-bar">
-    <div class="row wrap no-margin month-bar-row">
+    <div class="row wrap month-bar-row">
       <div class="row no-margin">
         <button
           type="button"
@@ -259,7 +259,7 @@
   </article>
 
   <article class="no-margin border filter-card">
-    <div class="grid no-margin">
+    <div class="grid">
       <div class="s12 m4">
         <div class="field label border no-margin">
           <input
@@ -317,7 +317,7 @@
 
   {#if statusMessage}
     <article class="no-margin secondary-container">
-      <div class="row no-margin">
+      <div class="row">
         <i class="small" aria-hidden="true">info</i>
         <span class="max">{statusMessage}</span>
         <button
@@ -334,7 +334,7 @@
 
   {#if selectionMode}
     <article class="no-margin primary-container merge-bar">
-      <div class="row wrap no-margin">
+      <div class="row wrap">
         <span class="max bold">
           {selectedTxIds.size} 件を選択中（2 件以上選択して統合できます）
         </span>
@@ -362,7 +362,7 @@
 
   {#if filteredTransactions.length === 0}
     <article class="no-margin center-align">
-      <p class="no-margin">条件に一致する取引はありません。</p>
+      <p>条件に一致する取引はありません。</p>
     </article>
   {:else}
     <div class="timeline-list">
@@ -372,7 +372,7 @@
         {@const isConsolidated =
           tx.rawEventIds.length > 1 || tx.reconciliationKind !== undefined}
         <article class="no-margin border tx-card">
-          <div class="row wrap no-margin tx-main-row">
+          <div class="row wrap tx-main-row">
             {#if selectionMode}
               <label class="checkbox">
                 <input

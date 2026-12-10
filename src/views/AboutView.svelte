@@ -69,10 +69,10 @@
     {#if readmeHtml}
       <div class="s12">
         <article class="border readme-guide-card">
-          <header class="row no-margin readme-guide-header">
+          <nav>
             <i aria-hidden="true">menu_book</i>
             <h5 class="max no-margin">使い方・概要ガイド</h5>
-          </header>
+          </nav>
           <hr class="medium" />
           <!-- __APP_README_HTML__ はビルド時に @ankred/toolkit-dev/readme でサニタイズ生成される -->
           <div class="readme-guide-body">
@@ -143,12 +143,6 @@
     flex-direction: column;
     gap: 0.75rem;
     min-inline-size: 0;
-  }
-
-  .readme-guide-header {
-    padding: 0;
-    min-block-size: auto;
-    gap: 0.5rem;
   }
 
   .readme-guide-body {

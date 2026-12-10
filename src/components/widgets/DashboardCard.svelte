@@ -24,7 +24,7 @@
 </script>
 
 <article class={`fill dashboard-card ${spanClass}`} data-card-id={id}>
-  <header class="row no-margin card-header">
+  <div class="row card-header">
     <div class="max card-title-wrap">
       <h6 class="bold no-margin">{title}</h6>
       {#if subtitle}
@@ -32,7 +32,7 @@
       {/if}
     </div>
     <i class="small drag-handle" aria-hidden="true">drag_indicator</i>
-  </header>
+  </div>
   <div class="card-body">
     {@render children?.()}
   </div>
@@ -48,8 +48,6 @@
   }
 
   .card-header {
-    padding: 0;
-    min-block-size: auto;
     gap: 0.5rem;
   }
 

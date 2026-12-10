@@ -111,22 +111,22 @@
 </script>
 
 <article class="no-margin settings-section">
-  <h5 class="no-margin">JSON バックアップと復元</h5>
+  <h5>JSON バックアップと復元</h5>
   <hr class="medium" />
-  <p class="no-margin small-text">
+  <p class="small-text">
     すべての台帳データ（口座・カテゴリ・生ログ・取引・予算・ウィジェット・カスタムページ・設定）を
     JSON で書き出し、事前検証付きのアトミック置換で復元できます（読込上限 16
     MB）。
   </p>
 
   {#if backupError}
-    <p class="error-text no-margin" role="alert">{backupError}</p>
+    <p class="error-text" role="alert">{backupError}</p>
   {/if}
   {#if backupSuccess}
-    <p class="primary-text no-margin">{backupSuccess}</p>
+    <p class="primary-text">{backupSuccess}</p>
   {/if}
 
-  <div class="row wrap no-margin backup-actions">
+  <div class="row wrap backup-actions">
     <button
       type="button"
       class="primary"
@@ -150,7 +150,7 @@
   </div>
 
   {#if pendingCounts}
-    <article class="error-container no-margin">
+    <article class="error-container">
       <div class="restore-confirm">
         <div class="bold">
           以下のバックアップで現在の全データを置換復元しますか？

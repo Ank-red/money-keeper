@@ -52,31 +52,30 @@
     <progress class="circle"></progress>
   </div>
 {:else}
-  <div class="app-shell">
-    <Header />
-    <main class="responsive">
-      {#if routerState.currentPath === ""}
-        <IntroductionView />
-      {:else if routerState.currentPath === "dashboard"}
-        <DashboardView />
-      {:else if routerState.currentPath === "timeline"}
-        <TimelineView />
-      {:else if routerState.currentPath === "accounts"}
-        <AccountsView />
-      {:else if routerState.currentPath === "import"}
-        <ImportView />
-      {:else if isCustomPageRoute}
-        <CustomPageView />
-      {:else if routerState.currentPath === "settings"}
-        <SettingsView />
-      {:else if routerState.currentPath === "about"}
-        <AboutView />
-      {:else}
-        <NotFoundView />
-      {/if}
-    </main>
-    <DialogTransaction />
-  </div>
+  <Header />
+  <main class="responsive">
+    {#if routerState.currentPath === ""}
+      <IntroductionView />
+    {:else if routerState.currentPath === "dashboard"}
+      <DashboardView />
+    {:else if routerState.currentPath === "timeline"}
+      <TimelineView />
+    {:else if routerState.currentPath === "accounts"}
+      <AccountsView />
+    {:else if routerState.currentPath === "import"}
+      <ImportView />
+    {:else if isCustomPageRoute}
+      <CustomPageView />
+    {:else if routerState.currentPath === "settings"}
+      <SettingsView />
+    {:else if routerState.currentPath === "about"}
+      <AboutView />
+    {:else}
+      <NotFoundView />
+    {/if}
+    <div class="large-space s"></div>
+  </main>
+  <DialogTransaction />
 {/if}
 
 <style lang="scss">

@@ -40,7 +40,7 @@
 </script>
 
 <article class="no-margin settings-section">
-  <div class="row wrap no-margin">
+  <div class="row wrap">
     <h5 class="max no-margin">メニューレイアウト</h5>
     {#if settingsState.hasPinConfigured}
       <label class="switch">
@@ -56,16 +56,16 @@
   <hr class="medium" />
 
   {#if menuError}
-    <p class="error-text no-margin" role="alert">{menuError}</p>
+    <p class="error-text" role="alert">{menuError}</p>
   {/if}
 
   {#if settingsState.isMenuEditingLocked}
-    <article class="fill no-margin">
-      <p class="no-margin bold">
+    <article class="fill">
+      <p class="bold">
         メニューレイアウトの変更は暗証番号（PIN）でロックされています。
       </p>
       <form
-        class="row wrap no-margin unlock-form"
+        class="row wrap unlock-form"
         onsubmit={(e) => void handleUnlockMenuEdit(e)}
       >
         <div class="field label border no-margin max">
@@ -85,12 +85,12 @@
         </button>
       </form>
       {#if unlockError}
-        <p class="error-text no-margin small-text">{unlockError}</p>
+        <p class="error-text small-text">{unlockError}</p>
       {/if}
     </article>
   {:else}
     {#if settingsState.hasPinConfigured && settingsState.menuLayout.lockMenuEditingWithPin}
-      <div class="row no-margin">
+      <div class="row">
         <span class="small-text max"
           >メニュー編集の保護が一時解除されています。</span
         >
@@ -105,7 +105,7 @@
       </div>
     {/if}
 
-    <ul class="list border no-margin">
+    <ul class="list border">
       {#each sortedItems as item, idx (item.id)}
         <li class="menu-item-row">
           <div class="max menu-item-meta">
@@ -184,7 +184,7 @@
       {/each}
     </ul>
 
-    <nav class="right-align no-margin">
+    <nav class="right-align">
       <button
         type="button"
         class="border small"

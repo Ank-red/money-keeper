@@ -54,18 +54,14 @@
 </script>
 
 <article class="no-margin settings-section">
-  <h5 class="no-margin">カテゴリ管理</h5>
+  <h5>カテゴリ管理</h5>
   <hr class="medium" />
 
   {#if categoryMessage}
-    <p class="small-text no-margin">{categoryMessage}</p>
+    <p class="small-text">{categoryMessage}</p>
   {/if}
 
-  <form
-    class="grid no-margin"
-    onsubmit={(e) => void handleAddCategory(e)}
-    novalidate
-  >
+  <form class="grid" onsubmit={(e) => void handleAddCategory(e)} novalidate>
     <div class="s12 m4">
       <div class="field label border no-margin">
         <input
@@ -107,7 +103,7 @@
     </div>
   </form>
 
-  <ul class="list border no-margin category-list">
+  <ul class="list border category-list">
     {#each ledgerState.sortedCategories as category (category.id)}
       <li class="row no-margin">
         <span class="cat-dot" style:background-color={category.color}></span>
@@ -132,18 +128,14 @@
 </article>
 
 <article class="no-margin settings-section">
-  <h5 class="no-margin">予算設定</h5>
+  <h5>予算設定</h5>
   <hr class="medium" />
 
   {#if budgetMessage}
-    <p class="small-text no-margin">{budgetMessage}</p>
+    <p class="small-text">{budgetMessage}</p>
   {/if}
 
-  <form
-    class="grid no-margin"
-    onsubmit={(e) => void handleAddBudget(e)}
-    novalidate
-  >
+  <form class="grid" onsubmit={(e) => void handleAddBudget(e)} novalidate>
     <div class="s12 m4">
       <div class="field label suffix border no-margin">
         <select id="budget-category-select" bind:value={budgetCategoryId}>
@@ -188,7 +180,7 @@
   </form>
 
   {#if ledgerState.budgets.length > 0}
-    <ul class="list border no-margin">
+    <ul class="list border">
       {#each ledgerState.budgets as budget (budget.id)}
         <li class="row no-margin">
           <div class="max">

@@ -255,13 +255,13 @@
 
   {#if errorMessage}
     <article class="error-container no-margin" role="alert">
-      <p class="no-margin">{errorMessage}</p>
+      <p>{errorMessage}</p>
     </article>
   {/if}
 
   {#if statusMessage}
     <article class="secondary-container no-margin">
-      <div class="row wrap no-margin">
+      <div class="row wrap">
         <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
@@ -277,7 +277,7 @@
 
   {#if activeTab !== "future"}
     <article class="no-margin border">
-      <div class="field label suffix border no-margin">
+      <div class="field label suffix border">
         <select id="import-target-account" bind:value={selectedAccountId}>
           {#each ledgerState.activeAccounts as account (account.id)}
             <option value={account.id}>{account.name}</option>
@@ -293,8 +293,8 @@
 
   {#if activeTab === "csv"}
     <article class="no-margin border import-panel">
-      <h5 class="no-margin">CSV 明細インポート</h5>
-      <div class="grid no-margin">
+      <h5>CSV 明細インポート</h5>
+      <div class="grid">
         <div class="s12 m6">
           <div class="field label suffix border no-margin">
             <select
@@ -325,7 +325,7 @@
         </div>
       </div>
 
-      <div class="row wrap no-margin">
+      <div class="row wrap">
         <label class="button border">
           <i aria-hidden="true">upload_file</i>
           <span
@@ -347,7 +347,7 @@
       </div>
 
       {#if useCustomMapping}
-        <div class="grid no-margin mapping-grid">
+        <div class="grid mapping-grid">
           <div class="s6 m3">
             <div class="field label border no-margin">
               <input
@@ -402,7 +402,7 @@
         </div>
       {/if}
 
-      <div class="field textarea label border no-margin">
+      <div class="field textarea label border">
         <textarea
           id="csv-paste-area"
           rows="5"
@@ -419,7 +419,7 @@
         </label>
       </div>
 
-      <nav class="right-align no-margin">
+      <nav class="right-align">
         <button type="button" class="primary" onclick={runCsvPreview}>
           <i aria-hidden="true">preview</i>
           <span>解析してプレビュー</span>
@@ -428,13 +428,13 @@
     </article>
   {:else if activeTab === "email"}
     <article class="no-margin border import-panel">
-      <h5 class="no-margin">ローカル明細メール解析（HTML 非実行）</h5>
-      <p class="no-margin small-text">
+      <h5>ローカル明細メール解析（HTML 非実行）</h5>
+      <p class="small-text">
         HTML メールはスクリプトや画像タグを一切実行せずテキストのみ抽出します。
         ワンタイムパスワード（OTP）・セキュリティ警告・メルマガ等は自動的に破棄されます。
       </p>
 
-      <div class="row wrap no-margin">
+      <div class="row wrap">
         <label class="button border">
           <i aria-hidden="true">drafts</i>
           <span>
@@ -452,7 +452,7 @@
         </label>
       </div>
 
-      <div class="field textarea label border no-margin">
+      <div class="field textarea label border">
         <textarea
           id="email-paste-area"
           rows="6"
@@ -463,7 +463,7 @@
         </label>
       </div>
 
-      <nav class="right-align no-margin">
+      <nav class="right-align">
         <button type="button" class="primary" onclick={runEmailPreview}>
           <i aria-hidden="true">security</i>
           <span>安全に解析・仕分けプレビュー</span>
@@ -473,7 +473,7 @@
   {:else}
     <div class="grid no-margin">
       <article class="s12 m4 fill">
-        <h6 class="bold no-margin">ICOCA / FeliCa</h6>
+        <h6 class="bold">ICOCA / FeliCa</h6>
         <p class="small-text">
           交通系 IC カードの乗降履歴・物販・チャージを取り込む
           `IcocaAdapterContract` を予約定義済みです（WebUSB / NFC
@@ -481,14 +481,14 @@
         </p>
       </article>
       <article class="s12 m4 fill">
-        <h6 class="bold no-margin">Mobiry Days</h6>
+        <h6 class="bold">Mobiry Days</h6>
         <p class="small-text">
           Mobiry Days の乗車履歴・チャージ履歴を受け入れる
           `MobiryDaysAdapterContract` を定義済みです。
         </p>
       </article>
       <article class="s12 m4 fill">
-        <h6 class="bold no-margin">公開 API (OAuth)</h6>
+        <h6 class="bold">公開 API (OAuth)</h6>
         <p class="small-text">
           オクトパスエナジー等の公開 API 連携向け
           `OAuthImporterContract`（トークン平文非保存契約）を整備済みです。
@@ -499,9 +499,9 @@
 
   {#if parseResult}
     <article class="no-margin border preview-panel">
-      <h5 class="no-margin">取り込みプレビュー</h5>
+      <h5>取り込みプレビュー</h5>
 
-      <div class="row wrap no-margin preview-chips">
+      <div class="row wrap preview-chips">
         <span class="chip small fill">
           抽出イベント: {parseResult.events.length} 件
         </span>
@@ -543,9 +543,9 @@
       {/if}
 
       {#if parseResult.events.length === 0}
-        <p class="no-margin">取り込み可能な明細イベントはありませんでした。</p>
+        <p>取り込み可能な明細イベントはありませんでした。</p>
       {:else}
-        <ul class="list border no-margin">
+        <ul class="list border">
           {#each parseResult.events as ev (ev.id)}
             <li class="preview-event-row">
               <label class="checkbox">
@@ -576,7 +576,7 @@
           {/each}
         </ul>
 
-        <nav class="right-align no-margin">
+        <nav class="right-align">
           <button
             type="button"
             class="primary"
