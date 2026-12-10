@@ -1,5 +1,7 @@
 <script lang="ts">
+  import FelicaWebUsbPanel from "../components/connectors/FelicaWebUsbPanel.svelte";
   import MoneyForwardCsvPanel from "../components/connectors/MoneyForwardCsvPanel.svelte";
+  import OcrReceiptPanel from "../components/connectors/OcrReceiptPanel.svelte";
   import OctopusEnergyPanel from "../components/connectors/OctopusEnergyPanel.svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
@@ -18,9 +20,9 @@
   import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
 
-  let activeTab = $state<"mf_csv" | "csv" | "email" | "octopus" | "future">(
-    "mf_csv",
-  );
+  let activeTab = $state<
+    "mf_csv" | "csv" | "email" | "octopus" | "felica" | "ocr"
+  >("mf_csv");
   let selectedAccountId = $state("");
   let showResetConfirm = $state(false);
   let isResetting = $state(false);
@@ -293,14 +295,26 @@
     <button
       type="button"
       class="max"
-      class:active={activeTab === "future"}
+      class:active={activeTab === "felica"}
       onclick={() => {
-        activeTab = "future";
+        activeTab = "felica";
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">extension</i>
-      <span>対応予定アダプター</span>
+      <i aria-hidden="true">nfc</i>
+      <span>FeliCa (WebUSB)</span>
+    </button>
+    <button
+      type="button"
+      class="max"
+      class:active={activeTab === "ocr"}
+      onclick={() => {
+        activeTab = "ocr";
+        parseResult = null;
+      }}
+    >
+      <i aria-hidden="true">document_scanner</i>
+      <span>レシート / OCR</span>
     </button>
   </nav>
 
@@ -326,21 +340,19 @@
     </article>
   {/if}
 
-  {#if activeTab !== "future"}
-    <article class="no-margin border">
-      <div class="field label suffix border">
-        <select id="import-target-account" bind:value={selectedAccountId}>
-          {#each ledgerState.activeAccounts as account (account.id)}
-            <option value={account.id}>{account.name}</option>
-          {/each}
-        </select>
-        <label for="import-target-account" class="active">
-          取り込み先の標準口座
-        </label>
-        <i aria-hidden="true">arrow_drop_down</i>
-      </div>
-    </article>
-  {/if}
+  <article class="no-margin border">
+    <div class="field label suffix border">
+      <select id="import-target-account" bind:value={selectedAccountId}>
+        {#each ledgerState.activeAccounts as account (account.id)}
+          <option value={account.id}>{account.name}</option>
+        {/each}
+      </select>
+      <label for="import-target-account" class="active">
+        取り込み先の標準口座
+      </label>
+      <i aria-hidden="true">arrow_drop_down</i>
+    </div>
+  </article>
 
   {#if activeTab === "mf_csv"}
     <MoneyForwardCsvPanel defaultAccountId={selectedAccountId} />
@@ -525,31 +537,10 @@
     </article>
   {:else if activeTab === "octopus"}
     <OctopusEnergyPanel defaultAccountId={selectedAccountId} />
+  {:else if activeTab === "felica"}
+    <FelicaWebUsbPanel defaultAccountId={selectedAccountId} />
   {:else}
-    <div class="grid no-margin">
-      <article class="s12 m4 fill">
-        <h6 class="bold">ICOCA / FeliCa</h6>
-        <p class="small-text">
-          交通系 IC カードの乗降履歴・物販・チャージを取り込む
-          `IcocaAdapterContract` を予約定義済みです（WebUSB / NFC
-          ブリッジ連携予定）。
-        </p>
-      </article>
-      <article class="s12 m4 fill">
-        <h6 class="bold">Mobiry Days</h6>
-        <p class="small-text">
-          Mobiry Days の乗車履歴・チャージ履歴を受け入れる
-          `MobiryDaysAdapterContract` を定義済みです。
-        </p>
-      </article>
-      <article class="s12 m4 fill">
-        <h6 class="bold">公開 API (OAuth)</h6>
-        <p class="small-text">
-          オクトパスエナジー等の公開 API 連携向け
-          `OAuthImporterContract`（トークン平文非保存契約）を整備済みです。
-        </p>
-      </article>
-    </div>
+    <OcrReceiptPanel defaultAccountId={selectedAccountId} />
   {/if}
 
   {#if parseResult}
