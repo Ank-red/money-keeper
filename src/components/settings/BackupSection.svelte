@@ -15,6 +15,7 @@
   let backupError = $state<string | null>(null);
   let backupSuccess = $state<string | null>(null);
   let isWorking = $state(false);
+  let showResetConfirm = $state(false);
 
   const handleExport = async () => {
     backupError = null;
@@ -108,6 +109,26 @@
       isWorking = false;
     }
   };
+  const confirmResetTransactions = async () => {
+    if (isWorking) {
+      return;
+    }
+    isWorking = true;
+    backupError = null;
+    backupSuccess = null;
+    try {
+      const res = await ledgerState.resetTransactionsAndRawEvents();
+      showResetConfirm = false;
+      backupSuccess = `ローカルの取引 ${res.deletedTransactions} 件・生ログ ${res.deletedRawEvents} 件を初期化しました（口座・カテゴリ・設定は保持されています）。`;
+    } catch (err) {
+      backupError =
+        err instanceof Error
+          ? err.message
+          : "取引データの初期化に失敗しました。";
+    } finally {
+      isWorking = false;
+    }
+  };
 </script>
 
 <article class="no-margin settings-section">
@@ -147,7 +168,51 @@
         onchange={(e) => void handleFileSelect(e)}
       />
     </label>
+
+    <button
+      type="button"
+      class="border error-text"
+      disabled={isWorking}
+      onclick={() => (showResetConfirm = !showResetConfirm)}
+    >
+      <i aria-hidden="true">delete_sweep</i>
+      <span>取引・生ログのみ初期化</span>
+    </button>
   </div>
+
+  {#if showResetConfirm}
+    <article class="error-container">
+      <div class="restore-confirm">
+        <div class="bold">
+          取引（{ledgerState.transactions.length} 件）と生ログ（{ledgerState
+            .rawEvents.length} 件）を初期化しますか？
+        </div>
+        <div class="small-text">
+          口座・カテゴリ・予算・ウィジェット・設定・PIN
+          ロックはそのまま保持されます。
+        </div>
+        <nav class="right-align no-margin">
+          <button
+            type="button"
+            class="transparent link"
+            disabled={isWorking}
+            onclick={() => (showResetConfirm = false)}
+          >
+            キャンセル
+          </button>
+          <button
+            type="button"
+            class="error"
+            disabled={isWorking}
+            onclick={() => void confirmResetTransactions()}
+          >
+            <i aria-hidden="true">delete_forever</i>
+            <span>取引・生ログを初期化</span>
+          </button>
+        </nav>
+      </div>
+    </article>
+  {/if}
 
   {#if pendingCounts}
     <article class="error-container">

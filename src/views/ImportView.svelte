@@ -1,4 +1,5 @@
 <script lang="ts">
+  import MoneyForwardCsvPanel from "../components/connectors/MoneyForwardCsvPanel.svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
@@ -16,8 +17,10 @@
   import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
 
-  let activeTab = $state<"csv" | "email" | "future">("csv");
+  let activeTab = $state<"mf_csv" | "csv" | "email" | "future">("mf_csv");
   let selectedAccountId = $state("");
+  let showResetConfirm = $state(false);
+  let isResetting = $state(false);
 
   // CSV 入力状態
   let csvPresetId = $state<CsvPresetId>("generic");
@@ -199,6 +202,27 @@
       isCommitting = false;
     }
   };
+  const handleResetTransactions = async () => {
+    if (isResetting) {
+      return;
+    }
+    isResetting = true;
+    errorMessage = null;
+    try {
+      const res = await ledgerState.resetTransactionsAndRawEvents();
+      statusMessage = `ローカルの取引 ${res.deletedTransactions} 件・生ログ ${res.deletedRawEvents} 件を初期化しました（口座・カテゴリ・設定は保持されています）。`;
+      showResetConfirm = false;
+      parseResult = null;
+      selectedEventIds = new Set();
+    } catch (err) {
+      errorMessage =
+        err instanceof Error
+          ? err.message
+          : "取引データの初期化に失敗しました。";
+    } finally {
+      isResetting = false;
+    }
+  };
 </script>
 
 <section id="page-import" class="import-page">
@@ -218,6 +242,18 @@
     <button
       type="button"
       class="max"
+      class:active={activeTab === "mf_csv"}
+      onclick={() => {
+        activeTab = "mf_csv";
+        parseResult = null;
+      }}
+    >
+      <i aria-hidden="true">sync_alt</i>
+      <span>MoneyForward CSV</span>
+    </button>
+    <button
+      type="button"
+      class="max"
       class:active={activeTab === "csv"}
       onclick={() => {
         activeTab = "csv";
@@ -225,7 +261,7 @@
       }}
     >
       <i aria-hidden="true">table_view</i>
-      <span>CSV 明細</span>
+      <span>汎用 CSV</span>
     </button>
     <button
       type="button"
@@ -291,7 +327,9 @@
     </article>
   {/if}
 
-  {#if activeTab === "csv"}
+  {#if activeTab === "mf_csv"}
+    <MoneyForwardCsvPanel defaultAccountId={selectedAccountId} />
+  {:else if activeTab === "csv"}
     <article class="no-margin border import-panel">
       <h5>CSV 明細インポート</h5>
       <div class="grid">
@@ -594,6 +632,60 @@
       {/if}
     </article>
   {/if}
+  <article class="no-margin border import-panel">
+    <div class="row wrap">
+      <div class="max">
+        <h6 class="bold no-margin">
+          ドッグフーディング用：ローカル取引・生ログ初期化
+        </h6>
+        <div class="small-text">
+          取り込みテストをやり直す際に、口座・カテゴリ・設定を残したまま取引と生ログだけを初期化できます。
+        </div>
+      </div>
+      {#if !showResetConfirm}
+        <button
+          type="button"
+          class="border error-text"
+          onclick={() => (showResetConfirm = true)}
+        >
+          <i aria-hidden="true">delete_sweep</i>
+          <span>取引・生ログを初期化</span>
+        </button>
+      {/if}
+    </div>
+
+    {#if showResetConfirm}
+      <article class="error-container no-margin">
+        <div class="bold">
+          現在の取引 {ledgerState.transactions.length} 件と生ログ {ledgerState
+            .rawEvents.length} 件をすべて削除しますか？
+        </div>
+        <div class="small-text">
+          この操作は取り消せません。必要な場合は先に「設定」画面から JSON
+          バックアップを保存してください。
+        </div>
+        <nav class="right-align no-margin">
+          <button
+            type="button"
+            class="transparent link"
+            disabled={isResetting}
+            onclick={() => (showResetConfirm = false)}
+          >
+            キャンセル
+          </button>
+          <button
+            type="button"
+            class="error"
+            disabled={isResetting}
+            onclick={() => void handleResetTransactions()}
+          >
+            <i aria-hidden="true">delete_forever</i>
+            <span>{isResetting ? "初期化中..." : "初期化を実行"}</span>
+          </button>
+        </nav>
+      </article>
+    {/if}
+  </article>
 </section>
 
 <style lang="scss">

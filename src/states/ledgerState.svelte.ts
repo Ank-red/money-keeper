@@ -21,6 +21,12 @@ import {
   calculateTotalAssets,
 } from "../core/balance";
 import {
+  type ConnectorImportSummary,
+  type ConnectorResult,
+  filterMissingSuggestedAccounts,
+  filterMissingSuggestedCategories,
+} from "../core/connectors/types";
+import {
   db,
   initializeDatabase,
   type MoneyKeeperDatabase,
@@ -515,6 +521,39 @@ export class LedgerState {
     return updated;
   }
 
+  /**
+   * タイムライン等から既存取引のカテゴリ・メモだけを素早く更新する
+   */
+  async quickUpdateTransaction(
+    transactionId: string,
+    patch: { categoryId?: string; description?: string },
+  ): Promise<Transaction> {
+    const existing = this.transactions.find((tx) => tx.id === transactionId);
+    if (!existing) {
+      throw new Error("更新対象の取引が見つかりません。");
+    }
+    const now = new Date().toISOString();
+    const updated: Transaction = {
+      ...safeDeepClone(existing),
+      categoryId:
+        existing.type === "transfer"
+          ? undefined
+          : patch.categoryId !== undefined
+            ? patch.categoryId || undefined
+            : existing.categoryId,
+      description:
+        patch.description !== undefined
+          ? patch.description.trim()
+          : existing.description,
+      updatedAt: now,
+    };
+    await this.database.transactions.put(safeDeepClone(updated));
+    this.transactions = this.transactions.map((tx) =>
+      tx.id === transactionId ? updated : tx,
+    );
+    return updated;
+  }
+
   /** 指定 ID の取引を削除する */
   async deleteTransaction(transactionId: string): Promise<void> {
     await this.database.transactions.delete(transactionId);
@@ -709,6 +748,115 @@ export class LedgerState {
     return preview;
   }
 
+  /**
+   * コネクター出力結果を未登録口座・カテゴリーの自動補完込みで取り込む
+   */
+  async commitConnectorResult(
+    result: ConnectorResult,
+    options: {
+      defaultAccountId?: string;
+      autoCreateMissing?: boolean;
+      selectedEventIds?: ReadonlySet<string>;
+    } = {},
+  ): Promise<ConnectorImportSummary> {
+    const autoCreate = options.autoCreateMissing ?? true;
+    const createdAccountNames: string[] = [];
+    const createdCategoryNames: string[] = [];
+
+    if (autoCreate) {
+      const missingAccounts = filterMissingSuggestedAccounts(
+        result.suggestedAccounts,
+        this.accounts,
+      );
+      for (const acc of missingAccounts) {
+        const saved = await this.saveAccount({
+          name: acc.name,
+          type: acc.type,
+          initialBalance: 0,
+          icon: acc.icon,
+        });
+        createdAccountNames.push(saved.name);
+      }
+
+      const missingCategories = filterMissingSuggestedCategories(
+        result.suggestedCategories,
+        this.categories,
+      );
+      for (const cat of missingCategories) {
+        const saved = await this.saveCategory({
+          name: cat.name,
+          kind: cat.kind,
+          color: cat.color ?? "#90a4ae",
+          icon: cat.icon ?? "category",
+        });
+        createdCategoryNames.push(saved.name);
+      }
+    }
+
+    const accountByName = new Map(
+      this.accounts.map((a) => [a.name.trim().toLowerCase(), a.id]),
+    );
+
+    const targetEvents = (
+      options.selectedEventIds
+        ? result.events.filter((ev) => options.selectedEventIds?.has(ev.id))
+        : result.events
+    ).map((ev) => {
+      const cloned = safeDeepClone(ev);
+      const hint =
+        typeof cloned.payload.accountNameHint === "string"
+          ? cloned.payload.accountNameHint.trim().toLowerCase()
+          : "";
+      if (hint && accountByName.has(hint)) {
+        cloned.accountId = accountByName.get(hint);
+      } else if (!cloned.accountId && options.defaultAccountId) {
+        cloned.accountId = options.defaultAccountId;
+      }
+      return cloned;
+    });
+
+    const preview = await this.commitImportedRawEvents(targetEvents, {
+      defaultAccountId: options.defaultAccountId,
+    });
+
+    return {
+      connectorId: result.connectorId,
+      extractedCount: targetEvents.length,
+      acceptedRawCount: preview.acceptedRawEvents.length,
+      createdTransactionCount: preview.transactionsToCreate.length,
+      updatedTransactionCount: preview.transactionsToUpdate.length,
+      duplicateSkippedCount: preview.skippedAlreadyImportedCount,
+      discardedCount: result.discarded.length,
+      createdAccountNames,
+      createdCategoryNames,
+      warnings: [...result.warnings],
+    };
+  }
+
+  /**
+   * ドッグフーディング用：ローカルの取引（Transaction）と生ログ（RawEvent）のみを初期化する
+   *
+   * 口座・カテゴリ・予算・ウィジェット・設定・PIN ロックは保持する。
+   */
+  async resetTransactionsAndRawEvents(): Promise<{
+    deletedTransactions: number;
+    deletedRawEvents: number;
+  }> {
+    const deletedTransactions = this.transactions.length;
+    const deletedRawEvents = this.rawEvents.length;
+    await this.database.transaction(
+      "rw",
+      [this.database.transactions, this.database.rawEvents],
+      async () => {
+        await this.database.transactions.clear();
+        await this.database.rawEvents.clear();
+      },
+    );
+    this.transactions = [];
+    this.rawEvents = [];
+    return { deletedTransactions, deletedRawEvents };
+  }
+
   // ===========================================================================
   // 口座管理 CRUD
   // ===========================================================================
@@ -871,6 +1019,40 @@ export class LedgerState {
       this.categories = [...this.categories, record];
     }
     return record;
+  }
+
+  /** カテゴリの並び順を同一区分（支出/収入）内で上下へ移動する */
+  async moveCategory(
+    categoryId: string,
+    direction: "up" | "down",
+  ): Promise<void> {
+    const target = this.categories.find((c) => c.id === categoryId);
+    if (!target) {
+      return;
+    }
+    const sameKind = this.sortedCategories.filter(
+      (c) => c.kind === target.kind,
+    );
+    const idx = sameKind.findIndex((c) => c.id === categoryId);
+    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
+    if (idx < 0 || swapIdx < 0 || swapIdx >= sameKind.length) {
+      return;
+    }
+
+    const nextSameKind = [...sameKind];
+    const tmp = nextSameKind[idx];
+    nextSameKind[idx] = nextSameKind[swapIdx];
+    nextSameKind[swapIdx] = tmp;
+
+    const baseOffset = target.kind === "income" ? 100 : 0;
+    const updatedSameKind = nextSameKind.map((cat, index) => ({
+      ...safeDeepClone(cat),
+      sortOrder: baseOffset + index,
+    }));
+
+    await this.database.categories.bulkPut(safeDeepClone(updatedSameKind));
+    const updatedMap = new Map(updatedSameKind.map((c) => [c.id, c]));
+    this.categories = this.categories.map((c) => updatedMap.get(c.id) ?? c);
   }
 
   /** カテゴリのアーカイブ状態を切り替える */
