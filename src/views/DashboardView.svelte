@@ -300,13 +300,13 @@
 
   {#if ledgerState.errorMessage}
     <article class="error-container no-margin">
-      <p class="no-margin">{ledgerState.errorMessage}</p>
+      <p>{ledgerState.errorMessage}</p>
     </article>
   {/if}
 
   {#if statusMessage}
     <article class="secondary-container no-margin">
-      <div class="row no-margin">
+      <div class="row">
         <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
@@ -323,7 +323,7 @@
 
   {#if showWidgetManager}
     <article class="no-margin border widget-manager-card">
-      <div class="row wrap no-margin">
+      <div class="row wrap">
         <h5 class="max no-margin">ウィジェットの追加・編集・並び替え</h5>
         <button
           type="button"
@@ -503,7 +503,7 @@
         </nav>
       </form>
 
-      <ul class="list border no-margin">
+      <ul class="list border">
         {#each ledgerState.sortedWidgets as widget, idx (widget.id)}
           <li class="widget-list-row">
             <div class="max">
@@ -713,7 +713,7 @@
   </div>
 
   <article class="no-margin transactions-section">
-    <div class="row no-margin">
+    <div class="row">
       <h5 class="max no-margin">最近の取引履歴</h5>
       <button
         type="button"

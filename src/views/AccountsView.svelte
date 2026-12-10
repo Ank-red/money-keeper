@@ -126,7 +126,7 @@
   </header>
 
   <article class="fill no-margin summary-banner">
-    <div class="row wrap no-margin">
+    <div class="row wrap">
       <div class="max">
         <div class="small-text">有効口座の総資産残高</div>
         <h4 class="bold no-margin">
@@ -142,7 +142,7 @@
 
   {#if feedbackMessage}
     <article class="no-margin secondary-container">
-      <div class="row no-margin">
+      <div class="row">
         <i class="small" aria-hidden="true">info</i>
         <span class="max">{feedbackMessage}</span>
         <button
@@ -159,7 +159,7 @@
 
   {#if showForm}
     <article class="no-margin border account-form-card">
-      <header class="row no-margin">
+      <nav>
         <h5 class="max no-margin">
           {editingAccountId ? "口座を編集" : "新しい口座を作成"}
         </h5>
@@ -171,7 +171,7 @@
         >
           <i aria-hidden="true">close</i>
         </button>
-      </header>
+      </nav>
 
       <form class="account-form" onsubmit={handleSave} novalidate>
         {#if formError}
@@ -272,7 +272,7 @@
         class="s12 m6 fill account-card"
         class:archived={summary.archived}
       >
-        <div class="row no-margin account-card-top">
+        <div class="row account-card-top">
           <span
             class="account-avatar"
             style:background-color={account?.color ??
@@ -312,7 +312,7 @@
         </div>
 
         {#if account}
-          <nav class="row wrap no-margin account-actions">
+          <nav class="row wrap account-actions">
             <button
               type="button"
               class="circle transparent small"

@@ -100,9 +100,9 @@
   <h3 class="center-align no-margin">設定</h3>
 
   <article class="no-margin">
-    <h5 class="no-margin">テーマカラー</h5>
+    <h5>テーマカラー</h5>
     <hr class="medium" />
-    <div class="row wrap no-margin color-controls">
+    <div class="row wrap color-controls">
       <div class="color-picker-anchor" bind:this={pickerAnchorElement}>
         <button
           type="button"
@@ -144,9 +144,9 @@
   </article>
 
   <article class="no-margin">
-    <h5 class="no-margin">テーマモード</h5>
+    <h5>テーマモード</h5>
     <hr class="medium" />
-    <nav class="group connected no-margin" aria-label="テーマモード設定">
+    <nav class="group connected" aria-label="テーマモード設定">
       {#each themeModeOptions as option (option.value)}
         <button
           type="button"
@@ -163,9 +163,9 @@
   </article>
 
   <article class="no-margin">
-    <h5 class="no-margin">アクセシビリティ（動きの軽減）</h5>
+    <h5>アクセシビリティ（動きの軽減）</h5>
     <hr class="medium" />
-    <nav class="group connected no-margin" aria-label="動きの軽減設定">
+    <nav class="group connected" aria-label="動きの軽減設定">
       {#each reducedMotionOptions as option (option.value)}
         <button
           type="button"
@@ -181,26 +181,26 @@
   </article>
 
   <article class="no-margin custom-css-section">
-    <h5 class="no-margin">カスタム CSS</h5>
+    <h5>カスタム CSS</h5>
     <hr class="medium" />
-    <p class="no-margin small-text">
+    <p class="small-text">
       `@import`、`javascript:`、`expression(`、外部 `url(...)`
       等の危険な構文は自動的に除去されます。
     </p>
 
     {#if cssStatusMessage}
-      <p class="primary-text no-margin small-text">{cssStatusMessage}</p>
+      <p class="primary-text small-text">{cssStatusMessage}</p>
     {/if}
 
     {#if cssWarnings.length > 0}
-      <ul class="no-margin error-text small-text">
+      <ul class="error-text small-text">
         {#each cssWarnings as warn (warn)}
           <li>{warn}</li>
         {/each}
       </ul>
     {/if}
 
-    <div class="field textarea label border no-margin">
+    <div class="field textarea label border">
       <textarea
         id="custom-css-editor"
         rows="5"
@@ -211,7 +211,7 @@
       </label>
     </div>
 
-    <nav class="right-align no-margin">
+    <nav class="right-align">
       <button
         type="button"
         class="transparent link"

@@ -27,25 +27,6 @@ body {
     background-color 0.2s ease;
 }
 
-.app-shell {
-  transition:
-    color 0.2s ease,
-    background-color 0.2s ease;
-}
-
-main.responsive {
-  inline-size: 100%;
-  padding-inline: 1rem;
-  padding-block-start: 1rem;
-  padding-block-end: calc(1rem + var(--bottom, 0px));
-}
-
-@media only screen and (max-width: 600px) {
-  main.responsive {
-    padding-block-end: calc(5.5rem + var(--bottom, 0px));
-  }
-}
-
 :root[data-reduced-motion="on"] *,
 :root[data-reduced-motion="on"] *::before,
 :root[data-reduced-motion="on"] *::after {

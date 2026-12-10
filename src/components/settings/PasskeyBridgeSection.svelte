@@ -179,7 +179,7 @@
 </script>
 
 <article class="no-margin settings-section">
-  <div class="row wrap no-margin">
+  <div class="row wrap">
     <h5 class="max no-margin">ANKRED Passkey &amp; E2EE サマリーブリッジ</h5>
     <span class="chip small">
       RP ID: {effectiveRpId}
@@ -187,22 +187,22 @@
   </div>
   <hr class="medium" />
 
-  <p class="no-margin small-text">
+  <p class="small-text">
     生取引ログ・個別加盟店名・メモを一切含めない最小財務サマリー（総資産・当月収支・主要予算・固定費候補のみ）を
     AES-256-GCM でゼロ知識暗号化し、ANKRED アプリ間（unirk
     等）へ安全に連携できます。
   </p>
 
   {#if bridgeError}
-    <p class="error-text no-margin" role="alert">{bridgeError}</p>
+    <p class="error-text" role="alert">{bridgeError}</p>
   {/if}
   {#if bridgeStatus}
-    <p class="primary-text no-margin">{bridgeStatus}</p>
+    <p class="primary-text">{bridgeStatus}</p>
   {/if}
 
   <!-- 1. ank.red 共通パスキー登録 -->
-  <article class="fill no-margin passkey-box">
-    <div class="row wrap no-margin">
+  <article class="fill passkey-box">
+    <div class="row wrap">
       <div class="max passkey-meta">
         <div class="bold">
           1. {ANKRED_PASSKEY_DEFAULT_RP_ID} 共通パスキー（WebAuthn PRF）
@@ -310,7 +310,7 @@
 
   <!-- 3. 生成済みサマリー出力 -->
   {#if generatedEnvelope && generatedEnvelopeJson && generatedSummaryPreview}
-    <article class="border no-margin output-box">
+    <article class="border output-box">
       <div class="bold">
         生成済み E2EE サマリー（対象月: {generatedSummaryPreview.yearMonth}）
       </div>
@@ -320,7 +320,7 @@
         {generatedSummaryPreview.recurringItems.length} 件 / 鍵ラップ:
         {generatedEnvelope.keyWraps.map((w) => w.kind).join(", ")}
       </div>
-      <div class="row wrap no-margin output-actions">
+      <div class="row wrap output-actions">
         <button type="button" class="primary" onclick={handleDownloadSummary}>
           <i aria-hidden="true">download</i>
           <span>.mk-summary.json をダウンロード</span>

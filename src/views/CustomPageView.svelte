@@ -155,7 +155,7 @@
 
   {#if statusMessage}
     <article class="secondary-container no-margin">
-      <div class="row no-margin">
+      <div class="row">
         <i class="small" aria-hidden="true">check_circle</i>
         <span class="max">{statusMessage}</span>
         <button
@@ -174,12 +174,12 @@
     <form class="editor-grid" onsubmit={(e) => void handleSave(e)} novalidate>
       {#if formError}
         <article class="error-container no-margin" role="alert">
-          <p class="no-margin">{formError}</p>
+          <p>{formError}</p>
         </article>
       {/if}
 
       <article class="no-margin border editor-panel">
-        <div class="grid no-margin">
+        <div class="grid">
           <div class="s12 m5">
             <div class="field label border no-margin">
               <input
@@ -224,7 +224,7 @@
           </div>
         </div>
 
-        <div class="row wrap no-margin snippet-row">
+        <div class="row wrap snippet-row">
           <span class="small-text">集計値の埋め込み:</span>
           {#each FORMULA_SNIPPETS as snippet (snippet)}
             <button
@@ -237,7 +237,7 @@
           {/each}
         </div>
 
-        <div class="field textarea label border no-margin">
+        <div class="field textarea label border">
           <textarea
             id="custom-page-markdown"
             rows="12"
@@ -251,7 +251,7 @@
           </label>
         </div>
 
-        <nav class="right-align no-margin">
+        <nav class="right-align">
           <button type="button" class="transparent link" onclick={cancelEdit}>
             キャンセル
           </button>
@@ -273,7 +273,7 @@
     </form>
   {:else if activePage}
     <article class="no-margin border view-panel">
-      <header class="row wrap no-margin view-header">
+      <nav class="wrap">
         <i class="small" aria-hidden="true">{activePage.icon}</i>
         <h5 class="max no-margin">{activePage.title}</h5>
         <button
@@ -292,11 +292,11 @@
           <i aria-hidden="true">delete</i>
           <span>削除</span>
         </button>
-      </header>
+      </nav>
 
       {#if confirmingDeleteId === activePage.id}
         <article class="error-container no-margin">
-          <div class="row wrap no-margin">
+          <div class="row wrap">
             <span class="max bold">「{activePage.title}」を削除しますか？</span>
             <button
               type="button"

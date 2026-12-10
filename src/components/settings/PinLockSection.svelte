@@ -102,7 +102,7 @@
 </script>
 
 <article class="no-margin settings-section">
-  <div class="row wrap no-margin">
+  <div class="row wrap">
     <h5 class="max no-margin">セキュリティ（暗証番号 PIN ロック）</h5>
     {#if settingsState.hasPinConfigured}
       <button
@@ -117,24 +117,20 @@
   </div>
   <hr class="medium" />
 
-  <p class="no-margin small-text">
+  <p class="small-text">
     Web Crypto API の PBKDF2-HMAC-SHA-256（16 バイトランダムソルト・{PIN_PBKDF2_ITERATIONS.toLocaleString()}
     回反復）により端末内で暗号学的に保護します。
   </p>
 
   {#if pinError}
-    <p class="error-text no-margin" role="alert">{pinError}</p>
+    <p class="error-text" role="alert">{pinError}</p>
   {/if}
   {#if pinMessage}
-    <p class="primary-text no-margin">{pinMessage}</p>
+    <p class="primary-text">{pinMessage}</p>
   {/if}
 
   {#if !settingsState.hasPinConfigured}
-    <form
-      class="grid no-margin"
-      onsubmit={(e) => void handleSetupPin(e)}
-      novalidate
-    >
+    <form class="grid" onsubmit={(e) => void handleSetupPin(e)} novalidate>
       <div class="s12 m5">
         <div class="field label border no-margin">
           <input

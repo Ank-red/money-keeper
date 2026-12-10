@@ -17,13 +17,9 @@ try {
   // sessionStorage 利用不可環境では無視する
 }
 
-const appTarget = document.getElementById("app");
-if (!appTarget) {
-  throw new Error("アプリのマウント先要素 #app が見つかりません。");
-}
-
+// BeerCSS のレイアウト規則（body 直下の nav / header / main）に合わせて body へ直接マウントする
 const app = mount(App, {
-  target: appTarget,
+  target: document.body,
 });
 
 export default app;

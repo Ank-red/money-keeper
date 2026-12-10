@@ -28,7 +28,7 @@
 
 ## ゼロ知識 E2EE 連携・外部ブリッジ
 
-- [ ] `ank.red` 共通パスキー E2EE 財務サマリー出力（`ankred-e2ee-summary-v1`）による UNIRK 連携
+- [x] `ank.red` 共通パスキー E2EE 財務サマリー出力（`ankred-e2ee-summary-v1`）による UNIRK 連携
 - [ ] 端末側 E2EE 暗号化によるクラウド同期倉庫（Cloudflare D1 / R2）
 - [ ] Email Routing + Workers による転送メールの公開鍵暗号化＆一時キュー（TTL 自動消滅）
 
