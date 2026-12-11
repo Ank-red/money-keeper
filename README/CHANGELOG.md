@@ -1,5 +1,17 @@
 # 更新履歴
 
+## [1.0.0-pre.4] - 2026-12-11
+
+### 🛠️ 変更・改善
+
+- メニューを下タブバーと左右ドロワーの3系統へ統一し設定締め出し防止を追加 ([`4b4f811`](https://github.com/Ank-red/money-keeper/commit/4b4f811))
+- ダッシュボードを廃止しMarkdownウィジェット式のカスタムページへ一本化 ([`1338fe2`](https://github.com/Ank-red/money-keeper/commit/1338fe2))
+
+### 🐛 修正
+
+- 取り込み済みCSV明細の再選択を防止しプレビュー表示を軽量化 ([`3f595f7`](https://github.com/Ank-red/money-keeper/commit/3f595f7))
+- CSV取り込み時の口座残高ズレと大量明細読み込み時の遅延を修正 ([`c241386`](https://github.com/Ank-red/money-keeper/commit/c241386))
+
 ## [1.0.0-pre.3] - 2026-12-11
 
 ### 🐛 修正
