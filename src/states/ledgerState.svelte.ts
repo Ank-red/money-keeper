@@ -41,6 +41,8 @@ import {
   normalizeMappingKey,
 } from "../core/importMapping";
 import {
+  type ActiveImportedRawEventKeys,
+  collectActiveImportedRawEventKeys,
   type ImportReconcilePreview,
   mergeTransactions,
   previewRawEventImport,
@@ -719,7 +721,17 @@ export class LedgerState {
   }
 
   /**
+   * 既存取引が参照中の `RawEvent.id` および `[source, externalId]` キー集合を軽量取得する
+   */
+  getActiveImportedRawEventKeys(): ActiveImportedRawEventKeys {
+    return collectActiveImportedRawEventKeys(this.transactions, this.rawEvents);
+  }
+
+  /**
    * インポート対象 `RawEvent` 群をプレビュー確認する（DB は変更しない）
+   *
+   * `this.transactions` / `this.rawEvents` は `$state.raw` かつ `previewRawEventImport` は非破壊の純粋関数のため、
+   * 不要なディープクローンを避けて大量明細でも高速にプレビュー算出する。
    */
   previewImport(
     incomingRawEvents: readonly RawEvent[],
@@ -727,8 +739,8 @@ export class LedgerState {
   ): ImportReconcilePreview {
     return previewRawEventImport(
       safeDeepClone(incomingRawEvents),
-      safeDeepClone(this.transactions),
-      safeDeepClone(this.rawEvents),
+      this.transactions,
+      this.rawEvents,
       {
         accounts: safeDeepClone(this.accounts),
         categories: safeDeepClone(this.categories),
