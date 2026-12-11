@@ -7,7 +7,6 @@ import {
   createDefaultAppSettings,
   createDefaultCategories,
   createDefaultCustomPages,
-  createDefaultDashboardWidgets,
   type MoneyKeeperDatabase,
 } from "../src/core/db";
 import { createPinRecord } from "../src/core/pinLock";
@@ -17,7 +16,6 @@ import type {
   Budget,
   Category,
   CustomPage,
-  DashboardWidgetConfig,
   ImportMappingRule,
   RawEvent,
   Transaction,
@@ -134,10 +132,10 @@ function createMockDatabase(seed?: {
   transactions?: Transaction[];
   budgets?: Budget[];
   appSettings?: AppSettings[];
-  dashboardWidgets?: DashboardWidgetConfig[];
   customPages?: CustomPage[];
   importMappingRules?: ImportMappingRule[];
 }): MoneyKeeperDatabase {
+  const customPages = seed?.customPages ?? createDefaultCustomPages(NOW);
   const dbObj = {
     accounts: createInMemoryTable<Account>(
       seed?.accounts ?? createDefaultAccounts(NOW),
@@ -149,14 +147,9 @@ function createMockDatabase(seed?: {
     transactions: createInMemoryTable<Transaction>(seed?.transactions ?? []),
     budgets: createInMemoryTable<Budget>(seed?.budgets ?? []),
     appSettings: createInMemoryTable<AppSettings>(
-      seed?.appSettings ?? [createDefaultAppSettings(NOW)],
+      seed?.appSettings ?? [createDefaultAppSettings(NOW, customPages)],
     ),
-    dashboardWidgets: createInMemoryTable<DashboardWidgetConfig>(
-      seed?.dashboardWidgets ?? createDefaultDashboardWidgets(),
-    ),
-    customPages: createInMemoryTable<CustomPage>(
-      seed?.customPages ?? createDefaultCustomPages(NOW),
-    ),
+    customPages: createInMemoryTable<CustomPage>(customPages),
     importMappingRules: createInMemoryTable<ImportMappingRule>(
       seed?.importMappingRules ?? [],
     ),
@@ -191,6 +184,9 @@ function createSettingsForMockDb(
     },
     async putAppSettings(settings) {
       await mockDb.appSettings.put(settings);
+    },
+    async getCustomPages() {
+      return mockDb.customPages.orderBy("sortOrder").toArray();
     },
   };
   return new SettingsStateCtor({
@@ -291,8 +287,7 @@ describe("[MK-03] バックアップ復元前の PIN 必須検証強制", () => 
         transactions: [],
         budgets: [],
         appSettings: [createDefaultAppSettings(NOW)],
-        dashboardWidgets: createDefaultDashboardWidgets(),
-        customPages: [],
+        customPages: createDefaultCustomPages(NOW),
       },
       NOW,
     );
@@ -482,5 +477,41 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
     expect(overall2.id).toBe(overall1.id);
     expect(overall2.limitAmount).toBe(120_000);
     expect(ledger.budgets.length).toBe(2);
+  });
+
+  test("カスタムページの保存・削除でメニュー項目が自動同期され、初期ホームパスが解決される", async () => {
+    const mockDb = createMockDatabase();
+    const settings = createSettingsForMockDb(mockDb);
+    await settings.init();
+    const ledger = new LedgerStateCtor({ database: mockDb, settings });
+    await ledger.init();
+
+    expect(ledger.getDefaultHomePagePath()).toBe("pages/home");
+
+    const created = await ledger.saveCustomPage({
+      title: "旅行予算",
+      slug: "trip",
+      icon: "flight",
+      widgets: [
+        {
+          id: "w-1",
+          title: "メモ",
+          span: "full",
+          markdown: "残高: {{総残高}}",
+          sortOrder: 0,
+          enabled: true,
+        },
+      ],
+    });
+    expect(
+      settings.menuLayout.items.some(
+        (i) => i.id === `page:${created.id}` && i.path === "pages/trip",
+      ),
+    ).toBe(true);
+
+    await ledger.deleteCustomPage(created.id);
+    expect(
+      settings.menuLayout.items.some((i) => i.id === `page:${created.id}`),
+    ).toBe(false);
   });
 });
