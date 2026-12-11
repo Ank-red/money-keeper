@@ -6,6 +6,8 @@ import {
 } from "../functions/api/proxy/octopus";
 import {
   aggregateHalfHourlyToDaily,
+  fetchOctopusEnergyDataset,
+  formatOctopusAuthHeader,
   octopusEnergyConnector,
   parseOctopusJsonFallback,
 } from "../src/core/connectors/octopusEnergy";
@@ -61,6 +63,34 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     });
     const res = await onRequestPost({ request: req });
     expect(res.status).toBe(415);
+  });
+
+  test("redirect: manual で転送し、上流の 3xx リダイレクト応答を HTTP 502 で遮断する", async () => {
+    let capturedRedirect: RequestRedirect | undefined;
+    const mockFetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      capturedRedirect = init?.redirect;
+      return new Response(null, {
+        status: 302,
+        headers: { Location: "https://evil.example/redirected" },
+      });
+    }) as typeof fetch;
+
+    const req = new Request("https://money-keeper.example/api/proxy/octopus", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query: "{ __typename }" }),
+    });
+
+    const res = await onRequestPost({ request: req }, mockFetch);
+    expect(capturedRedirect).toBe("manual");
+    expect(res.status).toBe(502);
+    const body = (await res.json()) as { error?: string };
+    expect(body.error).toBe(
+      "上流 API からのリダイレクト応答を安全のため遮断しました。",
+    );
   });
 });
 
@@ -122,5 +152,103 @@ describe("connectors: オクトパスエナジー コネクター", () => {
     expect(billEv).toBeDefined();
     expect(billEv?.amount).toBe(-8420);
     expect(billEv?.payload.categoryHint).toBe("水道・光熱・通信");
+  });
+
+  test("Authorization ヘッダーに JWT プレフィックスを重複なく付与し、請求クエリ失敗時も電力使用量を取得できる", async () => {
+    expect(formatOctopusAuthHeader("raw-token")).toBe("JWT raw-token");
+    expect(formatOctopusAuthHeader("JWT already-prefixed")).toBe(
+      "JWT already-prefixed",
+    );
+
+    const capturedAuthHeaders: Array<string | null> = [];
+    const mockFetch = (async (
+      _input: RequestInfo | URL,
+      init?: RequestInit,
+    ) => {
+      const headers = new Headers(init?.headers);
+      capturedAuthHeaders.push(headers.get("Authorization"));
+      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+        query?: string;
+      };
+      const query = parsed.query ?? "";
+
+      if (query.includes("obtainKrakenToken")) {
+        return new Response(
+          JSON.stringify({
+            data: { obtainKrakenToken: { token: "tok-xyz" } },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (query.includes("FetchOctopusUsage")) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              account: {
+                number: "A-12345678",
+                properties: [
+                  {
+                    electricitySupplyPoints: [
+                      {
+                        halfHourlyReadings: [
+                          {
+                            startAt: "2026-12-01T00:00:00+09:00",
+                            endAt: "2026-12-01T00:30:00+09:00",
+                            value: "2.5",
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                ],
+              },
+            },
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      // 請求クエリは GraphQL エラーを返す
+      return new Response(
+        JSON.stringify({
+          errors: [{ message: "bills field is not available" }],
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }) as typeof fetch;
+
+    const dataset = await fetchOctopusEnergyDataset(
+      {
+        accountNumber: "A-12345678",
+        apiKey: "sk_live_test",
+        unitPriceYenPerKwh: 30,
+      },
+      mockFetch,
+    );
+
+    // 1回目はトークン取得のため Authorization なし、2・3回目は JWT プレフィックス付き
+    expect(capturedAuthHeaders).toEqual([null, "JWT tok-xyz", "JWT tok-xyz"]);
+    expect(dataset.dailyUsages).toHaveLength(1);
+    expect(dataset.dailyUsages[0].totalKwh).toBe(2.5);
+    expect(dataset.bills).toHaveLength(0);
+    expect(dataset.warnings?.length).toBe(1);
+    expect(dataset.warnings?.[0]).toContain("請求データの取得をスキップ");
+  });
+
+  test("プロキシが HTML 応答を返した場合は分かりやすいエラーメッセージを返す", async () => {
+    const mockFetch = (async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      new Response("<!doctype html><html><body>Not Found</body></html>", {
+        status: 404,
+        headers: { "Content-Type": "text/html" },
+      })) as typeof fetch;
+
+    await expect(
+      fetchOctopusEnergyDataset(
+        {
+          accountNumber: "A-12345678",
+          apiKey: "sk_live_test",
+        },
+        mockFetch,
+      ),
+    ).rejects.toThrow("HTML を返しました");
   });
 });

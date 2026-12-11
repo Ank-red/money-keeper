@@ -156,11 +156,20 @@
 
 <article class="no-margin border octopus-panel">
   <h5>オクトパスエナジー連携（電力使用量・電気代）</h5>
-  <p class="small-text">
-    認証情報は端末内のみで扱い、中継プロキシ（<code>/api/proxy/octopus</code
-    >）は公式エンドポイントへの CORS
-    パススルーのみを行い、トークンや応答内容を一切保存・ログ出力しません。
-  </p>
+  <div class="octopus-intro small-text">
+    <div class="bold">連携するとできること</div>
+    <ul class="octopus-feature-list">
+      <li>直近 30 日間の日別電力使用量グラフと概算電気代を確認できます。</li>
+      <li>
+        確定請求または日次概算を、電気代の支出明細としてタイムラインへ取り込めます。
+      </li>
+    </ul>
+    <p class="no-margin">
+      認証情報は端末内のみで扱い、中継プロキシ（<code>/api/proxy/octopus</code
+      >）は公式エンドポイントへの CORS
+      パススルーのみを行い、トークンや応答内容を一切保存・ログ出力しません。
+    </p>
+  </div>
 
   {#if errorMessage}
     <article class="error-container no-margin" role="alert">
@@ -171,6 +180,14 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <p class="no-margin">{statusMessage}</p>
+    </article>
+  {/if}
+
+  {#if dataset?.warnings && dataset.warnings.length > 0}
+    <article class="tertiary-container no-margin">
+      {#each dataset.warnings as warn, idx (idx)}
+        <p class="small-text no-margin">⚠ {warn}</p>
+      {/each}
     </article>
   {/if}
 
@@ -192,7 +209,7 @@
       </div>
     </div>
 
-    <div class="s6 m3">
+    <div class="s12 m3">
       <div class="field label suffix border no-margin">
         <select id="octopus-auth-mode" bind:value={authMode}>
           <option value="email">メール＋パスワード</option>
@@ -203,7 +220,7 @@
       </div>
     </div>
 
-    <div class="s6 m3">
+    <div class="s12 m3">
       <div class="field label border no-margin">
         <input
           type="number"
@@ -263,7 +280,7 @@
     {/if}
   </div>
 
-  <div class="row wrap action-row">
+  <div class="daily-option-box">
     <label class="switch">
       <input
         type="checkbox"
@@ -276,6 +293,14 @@
       />
       <span>確定請求に加えて日次概算も取り込み候補に含める</span>
     </label>
+    <p class="small-text no-margin daily-option-note">
+      ※ 日次概算スイッチは毎日の電気代を日割りで記録したい場合のみ ON
+      にしてください（銀行引落や CSV
+      の月次電気代と併用すると二重計上になります）。
+    </p>
+  </div>
+
+  <div class="row wrap action-row">
     <div class="max"></div>
     <label class="button border">
       <i aria-hidden="true">data_object</i>
@@ -378,6 +403,30 @@
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+  }
+
+  .octopus-intro {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    padding: 0.7rem 0.9rem;
+    border-radius: 0.75rem;
+    background-color: var(--surface-container-low);
+  }
+
+  .octopus-feature-list {
+    margin: 0;
+    padding-inline-start: 1.25rem;
+  }
+
+  .daily-option-box {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+  }
+
+  .daily-option-note {
+    opacity: 0.82;
   }
 
   .action-row {
