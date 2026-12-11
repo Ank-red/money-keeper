@@ -1,5 +1,12 @@
 # 更新履歴
 
+## [1.0.0-pre.3] - 2026-12-11
+
+### 🐛 修正
+
+- オクトパスエナジー連携の通信エラーを解消し画面説明と入力欄を改善 ([`e3c52bb`](https://github.com/Ank-red/money-keeper/commit/e3c52bb))
+- モバイル画面での割り当て一覧の重なりと統合明細の表示崩れを修正 ([`507a45a`](https://github.com/Ank-red/money-keeper/commit/507a45a))
+
 ## [1.0.0-pre.2] - 2026-12-11
 
 ### ✨ 追加
