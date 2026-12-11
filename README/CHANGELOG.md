@@ -1,5 +1,16 @@
 # 更新履歴
 
+## [1.0.0-pre.5] - 2026-12-11
+
+### ✨ 追加
+
+- 口座カテゴリ管理・階層カテゴリ即時追加・口座別数式チップUIを実装しモバイル崩れを修正 ([`69fe200`](https://github.com/Ank-red/money-keeper/commit/69fe200))
+
+### 🛠️ 変更・改善
+
+- 口座カテゴリ・連動ルール・階層カテゴリ・口座別数式のドキュメントを更新 ([`c4712b9`](https://github.com/Ank-red/money-keeper/commit/c4712b9))
+- 口座カテゴリ・連動ルール・親子カテゴリ・口座別数式へコアモデルを刷新 ([`b4af407`](https://github.com/Ank-red/money-keeper/commit/b4af407))
+
 ## [1.0.0-pre.4] - 2026-12-11
 
 ### 🛠️ 変更・改善
