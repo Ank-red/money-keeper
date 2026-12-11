@@ -23,6 +23,11 @@
     buildCategoryMappingDrafts,
     type CategoryMappingDraft,
   } from "../../core/importMapping";
+  import {
+    buildSourceExternalIdKey,
+    type ImportReconcilePreview,
+    isRawEventAlreadyImported,
+  } from "../../core/reconciler";
   import type {
     AccountMappingAction,
     AccountType,
@@ -57,7 +62,10 @@
   let statusMessage = $state<string | null>(null);
   let errorMessage = $state<string | null>(null);
   let connectorResult = $state<ConnectorResult | null>(null);
+  let alreadyImportedEventIds = $state<Set<string>>(new Set());
   let selectedEventIds = $state<Set<string>>(new Set());
+  let reconcilePreview = $state<ImportReconcilePreview | null>(null);
+  let isPreviewStale = $state(false);
   let accountDrafts = $state<AccountMappingDraft[]>([]);
   let categoryDrafts = $state<CategoryMappingDraft[]>([]);
   let showMappingEditor = $state(false);
@@ -91,19 +99,38 @@
     categoryDrafts.filter((d) => d.action === "create").length,
   );
 
+  const alreadyImportedCount = $derived(alreadyImportedEventIds.size);
+  const newEventCount = $derived(
+    connectorResult
+      ? Math.max(
+          0,
+          connectorResult.events.length - alreadyImportedEventIds.size,
+        )
+      : 0,
+  );
+
   const selectedEvents = $derived(
     connectorResult
       ? connectorResult.events.filter((ev) => selectedEventIds.has(ev.id))
       : [],
   );
 
-  const reconcilePreview = $derived(
-    selectedEvents.length > 0
-      ? ledgerState.previewImport(selectedEvents, {
-          defaultAccountId: defaultAccountId || undefined,
-        })
-      : null,
-  );
+  /** 明示操作時・パース直後のみ名寄せプレビューを再計算する（リアクティブ同期再計算を避けてフリーズを防止） */
+  const refreshReconcilePreview = (
+    targetEvents: readonly NonNullable<
+      typeof connectorResult
+    >["events"][number][],
+  ) => {
+    if (targetEvents.length === 0) {
+      reconcilePreview = null;
+      isPreviewStale = false;
+      return;
+    }
+    reconcilePreview = ledgerState.previewImport(targetEvents, {
+      defaultAccountId: defaultAccountId || undefined,
+    });
+    isPreviewStale = false;
+  };
 
   const parseFileBuffers = async (
     entries: Array<{ fileName: string; buffer: ArrayBuffer }>,
@@ -117,21 +144,58 @@
       existingAccounts: ledgerState.accounts,
       skipNonCalculationRows,
     });
+
+    // 台帳の既取り込み済み [source, externalId] / rawEventId と照合し、新規差分のみを初期選択にする
+    const activeKeys = ledgerState.getActiveImportedRawEventKeys();
+    const seenBatchSourceExtKeys = new Set<string>();
+    const importedIds = new Set<string>();
+    const initialSelectedIds = new Set<string>();
+    const newEvents: typeof result.events = [];
+
+    for (const ev of result.events) {
+      const sourceExtKey = buildSourceExternalIdKey(ev.source, ev.externalId);
+      const isDuplicateInLedger = isRawEventAlreadyImported(ev, activeKeys);
+      const isDuplicateInBatch =
+        sourceExtKey !== null && seenBatchSourceExtKeys.has(sourceExtKey);
+      if (isDuplicateInLedger || isDuplicateInBatch) {
+        importedIds.add(ev.id);
+      } else {
+        if (sourceExtKey !== null) {
+          seenBatchSourceExtKeys.add(sourceExtKey);
+        }
+        initialSelectedIds.add(ev.id);
+        newEvents.push(ev);
+      }
+    }
+
     connectorResult = result;
-    selectedEventIds = new Set(result.events.map((ev) => ev.id));
+    alreadyImportedEventIds = importedIds;
+    selectedEventIds = initialSelectedIds;
+
+    if (newEvents.length === 0) {
+      accountDrafts = [];
+      categoryDrafts = [];
+      showMappingEditor = false;
+      reconcilePreview = null;
+      isPreviewStale = false;
+      statusMessage = `全 ${result.events.length} 件中、新規 0 件・取り込み済みスキップ ${importedIds.size} 件です。すべての明細が既に取り込み済みのため、追加取り込みは不要です。`;
+      return;
+    }
 
     const nextAccountDrafts = buildAccountMappingDrafts(
-      result.events,
+      newEvents,
       ledgerState.accounts,
       ledgerState.importMappingRules,
     );
     const nextCategoryDrafts = buildCategoryMappingDrafts(
-      result.events,
+      newEvents,
       ledgerState.categories,
       ledgerState.importMappingRules,
     );
     accountDrafts = nextAccountDrafts;
     categoryDrafts = nextCategoryDrafts;
+
+    refreshReconcilePreview(newEvents);
 
     const unknownCount =
       nextAccountDrafts.filter((d) => !d.isKnownRule).length +
@@ -140,8 +204,8 @@
 
     statusMessage =
       unknownCount > 0
-        ? `${entries.length} 件の CSV から ${result.events.length} 件の明細を抽出しました。未知の口座・カテゴリ（${unknownCount} 件）の割り当てを確認して取り込みを実行してください。`
-        : `${entries.length} 件の CSV から ${result.events.length} 件の明細を抽出しました。保存済みマッピングルールを自動適用しています。`;
+        ? `全 ${result.events.length} 件中、新規 ${newEvents.length} 件・取り込み済みスキップ ${importedIds.size} 件を検出しました。未知の口座・カテゴリ（${unknownCount} 件）の割り当てを確認して取り込みを実行してください。`
+        : `全 ${result.events.length} 件中、新規 ${newEvents.length} 件・取り込み済みスキップ ${importedIds.size} 件を検出しました。保存済みマッピングルールを自動適用しています。`;
   };
 
   const updateAccountDraftAction = (
@@ -326,6 +390,9 @@
   };
 
   const toggleEvent = (id: string) => {
+    if (alreadyImportedEventIds.has(id)) {
+      return;
+    }
     const next = new Set(selectedEventIds);
     if (next.has(id)) {
       next.delete(id);
@@ -333,6 +400,7 @@
       next.add(id);
     }
     selectedEventIds = next;
+    isPreviewStale = true;
   };
 
   const handleCommit = async () => {
@@ -360,9 +428,14 @@
           `カテゴリ追加 ${summary.createdCategoryNames.length} 件`,
         );
       }
-      statusMessage = `取り込み完了: 新規取引 ${summary.createdTransactionCount} 件 / 既存統合 ${summary.updatedTransactionCount} 件 / 重複スキップ ${summary.duplicateSkippedCount} 件${autoNotes.length > 0 ? `（${autoNotes.join("・")}）` : ""}`;
+      const totalSkipped =
+        alreadyImportedEventIds.size + summary.duplicateSkippedCount;
+      statusMessage = `取り込み完了: 新規取引 ${summary.createdTransactionCount} 件 / 既存統合 ${summary.updatedTransactionCount} 件 / 取り込み済みスキップ ${totalSkipped} 件${autoNotes.length > 0 ? `（${autoNotes.join("・")}）` : ""}`;
       connectorResult = null;
+      alreadyImportedEventIds = new Set();
       selectedEventIds = new Set();
+      reconcilePreview = null;
+      isPreviewStale = false;
       accountDrafts = [];
       categoryDrafts = [];
       showMappingEditor = false;
@@ -493,18 +566,31 @@
     <div class="preview-box">
       <div class="row wrap preview-chips">
         <span class="chip small fill">
-          抽出: {connectorResult.events.length} 件
+          全 {connectorResult.events.length} 件
+        </span>
+        <span class="chip small primary">
+          新規: {newEventCount} 件
+        </span>
+        <span class="chip small">
+          取り込み済みスキップ: {alreadyImportedCount} 件
         </span>
         {#if reconcilePreview}
           <span class="chip small">
-            新規取引: {reconcilePreview.transactionsToCreate.length} 件
+            新規取引見込: {reconcilePreview.transactionsToCreate.length} 件
           </span>
           <span class="chip small">
-            既存統合: {reconcilePreview.transactionsToUpdate.length} 件
+            既存統合見込: {reconcilePreview.transactionsToUpdate.length} 件
           </span>
-          <span class="chip small">
-            重複スキップ: {reconcilePreview.skippedAlreadyImportedCount} 件
-          </span>
+        {/if}
+        {#if isPreviewStale && selectedEvents.length > 0}
+          <button
+            type="button"
+            class="border small"
+            onclick={() => refreshReconcilePreview(selectedEvents)}
+          >
+            <i aria-hidden="true">refresh</i>
+            <span>名寄せ見込を再計算</span>
+          </button>
         {/if}
         {#if connectorResult.discarded.length > 0}
           <span class="chip small">
@@ -727,11 +813,16 @@
       {#if connectorResult.events.length > 0}
         <ul class="list border preview-list">
           {#each connectorResult.events.slice(0, 100) as ev (ev.id)}
-            <li class="row preview-row">
+            {@const isAlreadyImported = alreadyImportedEventIds.has(ev.id)}
+            <li
+              class="row preview-row"
+              class:already-imported={isAlreadyImported}
+            >
               <label class="checkbox">
                 <input
                   type="checkbox"
                   checked={selectedEventIds.has(ev.id)}
+                  disabled={isAlreadyImported}
                   onchange={() => toggleEvent(ev.id)}
                 />
                 <span></span>
@@ -739,6 +830,9 @@
               <div class="max preview-meta">
                 <div class="bold">
                   {ev.occurredDate} ・ {ev.payee || "（内容なし）"}
+                  {#if isAlreadyImported}
+                    <span class="chip tiny">取込済</span>
+                  {/if}
                 </div>
                 <div class="small-text">
                   {typeof ev.payload.accountNameHint === "string"
@@ -764,7 +858,8 @@
         </ul>
         {#if connectorResult.events.length > 100}
           <p class="small-text no-margin">
-            ※ 先頭 100 件をプレビュー表示中（全 {connectorResult.events.length} 件が取り込み対象です）。
+            ※ 先頭 100 件をプレビュー表示中（全 {connectorResult.events.length} 件中、新規選択
+            {selectedEvents.length} 件が取り込み対象です）。
           </p>
         {/if}
 
@@ -779,7 +874,9 @@
             <span>
               {isBusy
                 ? "取り込み中..."
-                : `選択した ${selectedEvents.length} 件を取り込む`}
+                : selectedEvents.length === 0
+                  ? "新規取り込み対象はありません"
+                  : `選択した新規 ${selectedEvents.length} 件を取り込む`}
             </span>
           </button>
         </nav>
@@ -941,6 +1038,10 @@
 
   .preview-row {
     gap: 0.65rem;
+  }
+
+  .preview-row.already-imported {
+    opacity: 0.6;
   }
 
   .preview-meta {
