@@ -28,7 +28,7 @@
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#a4e56d9", { "bin": { "toolkit-dev": "./cli.ts", "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-a4e56d9", "sha512-vFJ0dOj5HRLhrK5+3ikBFfFhODFB15D8YiMUCD57HLLTTbN5GGNrxdZv+Hfi2zHnSma+I21QsatmsyWT0+FBdg=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@github:Ank-red/toolkit-dev#7b550a1", { "bin": { "toolkit-dev": "./cli.ts", "ank-dev": "./cli.ts", "ank-release": "./tools/release.ts", "ank-context": "./tools/context.ts", "ank-release-notes": "./tools/releaseNotes.ts", "ank-changelog": "./tools/changelog.ts", "ank-update": "./tools/update.ts" } }, "Ank-red-toolkit-dev-7b550a1", "sha512-qr18+761RT+Ydwu05WCc5wGw6/k5DbJqgZGAKzfJzDLNwQZa68d2ic0Ax0GWJsC+/y3nHfh3GKc1QWM6OEAqXQ=="],
 
     "@apideck/better-ajv-errors": ["@apideck/better-ajv-errors@0.3.7", "", { "dependencies": { "jsonpointer": "^5.0.1", "leven": "^3.1.0" }, "peerDependencies": { "ajv": ">=8" } }, "sha512-TajUJwGWbDwkCx/CZi7tRE8PVB7simCvKJfHUsSdvps+aTM/PDPP4gkLmKnc+x3CE//y9i/nj74GqdL/hwk7Iw=="],
 
