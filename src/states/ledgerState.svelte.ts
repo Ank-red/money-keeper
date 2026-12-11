@@ -18,7 +18,9 @@ import {
   calculateCategoryExpenses,
   calculateDailyCashflows,
   calculateMonthlySummary,
+  calculateSpendableBalance,
   calculateTotalAssets,
+  formatCategoryDisplayName,
 } from "../core/balance";
 import {
   type ConnectorImportSummary,
@@ -39,6 +41,8 @@ import {
   buildCategoryMappingRuleId,
   type CategoryMappingDraft,
   normalizeMappingKey,
+  parseCategoryNameSpec,
+  pickCategoryColor,
 } from "../core/importMapping";
 import {
   type ActiveImportedRawEventKeys,
@@ -53,13 +57,15 @@ import {
 import {
   type Account,
   type AccountBalanceSummary,
-  type AccountType,
+  type AccountCategory,
+  type AccountLinkBehavior,
   type Budget,
   type BudgetProgress,
   type Category,
   type CategoryExpenseSummary,
   type CategoryKind,
   type CustomPage,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_HOME_PAGE_SLUG,
   type DailyCashflowSummary,
   type ImportMappingRule,
@@ -83,12 +89,24 @@ export interface ManualTransactionInput {
   description: string;
 }
 
+/** 口座カテゴリ作成・編集の入力パラメータ */
+export interface SaveAccountCategoryInput {
+  id?: string;
+  name: string;
+  icon?: string;
+  showBalance: boolean;
+  includeInTotalAssets: boolean;
+  includeInSpendable: boolean;
+}
+
 /** 口座作成・編集の入力パラメータ */
 export interface SaveAccountInput {
   id?: string;
   name: string;
-  type: AccountType;
+  categoryId: string;
   initialBalance: number;
+  linkedAccountId?: string | null;
+  linkBehavior?: AccountLinkBehavior;
   color?: string;
   icon?: string;
   archived?: boolean;
@@ -99,6 +117,7 @@ export interface SaveCategoryInput {
   id?: string;
   name: string;
   kind: CategoryKind;
+  parentId?: string | null;
   color: string;
   icon: string;
   archived?: boolean;
@@ -256,6 +275,7 @@ export class LedgerState {
     this.settings = options?.settings ?? settingsState;
   }
 
+  accountCategories = $state<AccountCategory[]>([]);
   accounts = $state<Account[]>([]);
   categories = $state<Category[]>([]);
   /** 大量明細への深い Proxy 負荷を排除するため `$state.raw` を採用する */
@@ -269,6 +289,16 @@ export class LedgerState {
   initialized = $state<boolean>(false);
   isLoading = $state<boolean>(false);
   errorMessage = $state<string | null>(null);
+
+  /** 口座カテゴリ ID -> `AccountCategory` の O(1) 参照マップ */
+  readonly accountCategoriesById = $derived<Map<string, AccountCategory>>(
+    new Map(this.accountCategories.map((cat) => [cat.id, cat])),
+  );
+
+  /** 表示順で並んだ全口座カテゴリ一覧 */
+  readonly sortedAccountCategories = $derived<AccountCategory[]>(
+    [...this.accountCategories].sort((a, b) => a.sortOrder - b.sortOrder),
+  );
 
   /** 口座 ID -> `Account` の O(1) 参照マップ */
   readonly accountsById = $derived<Map<string, Account>>(
@@ -321,17 +351,35 @@ export class LedgerState {
 
   /** 有効口座の現在残高サマリ */
   readonly accountBalances = $derived<AccountBalanceSummary[]>(
-    calculateAllAccountBalances(this.activeAccounts, this.transactions),
+    calculateAllAccountBalances(
+      this.activeAccounts,
+      this.transactions,
+      this.accountCategories,
+    ),
+  );
+
+  /** 残高表示オンの有効口座残高サマリ（数式・ウィジェット向け） */
+  readonly visibleAccountBalances = $derived<AccountBalanceSummary[]>(
+    this.accountBalances.filter((summary) => summary.showBalance),
   );
 
   /** アーカイブ口座を含む全口座の現在残高サマリ */
   readonly allAccountBalances = $derived<AccountBalanceSummary[]>(
-    calculateAllAccountBalances(this.sortedAccounts, this.transactions),
+    calculateAllAccountBalances(
+      this.sortedAccounts,
+      this.transactions,
+      this.accountCategories,
+    ),
   );
 
-  /** 有効口座の総資産額 */
+  /** 有効口座の総資産額（`includeInTotalAssets: true` の口座合算） */
   readonly totalAssets = $derived<number>(
     calculateTotalAssets(this.accountBalances, false),
+  );
+
+  /** 今すぐ使える残高（`includeInSpendable: true` の口座合算・ロック貯蓄除外） */
+  readonly spendableBalance = $derived<number>(
+    calculateSpendableBalance(this.accountBalances, false),
   );
 
   /** 選択中の対象月の収支サマリ */
@@ -359,6 +407,7 @@ export class LedgerState {
       this.budgets,
       this.transactions,
       this.selectedYearMonth,
+      this.categories,
     ),
   );
 
@@ -369,6 +418,7 @@ export class LedgerState {
       this.transactions,
       this.categories,
       this.selectedYearMonth,
+      this.accountCategories,
     ),
   );
 
@@ -683,6 +733,7 @@ export class LedgerState {
   }> {
     const snapshotTxs = safeDeepClone(this.transactions);
     const snapshotAccounts = safeDeepClone(this.accounts);
+    const snapshotAccountCategories = safeDeepClone(this.accountCategories);
     const snapshotCategories = safeDeepClone(this.categories);
     const rawMap = new Map(
       this.rawEvents.map((ev) => [ev.id, safeDeepClone(ev)]),
@@ -690,6 +741,7 @@ export class LedgerState {
 
     const result = reconcileTransactions(snapshotTxs, rawMap, {
       accounts: snapshotAccounts,
+      accountCategories: snapshotAccountCategories,
       categories: snapshotCategories,
     });
 
@@ -736,6 +788,7 @@ export class LedgerState {
       this.rawEvents,
       {
         accounts: safeDeepClone(this.accounts),
+        accountCategories: safeDeepClone(this.accountCategories),
         categories: safeDeepClone(this.categories),
         ...options,
       },
@@ -756,6 +809,7 @@ export class LedgerState {
       safeDeepClone(this.rawEvents),
       {
         accounts: safeDeepClone(this.accounts),
+        accountCategories: safeDeepClone(this.accountCategories),
         categories: safeDeepClone(this.categories),
         ...options,
       },
@@ -864,7 +918,7 @@ export class LedgerState {
           sourceKey: draft.sourceKey,
           action: "unlinked",
           targetId: null,
-          accountType: draft.accountType,
+          accountCategoryId: draft.accountCategoryId,
           icon: draft.icon,
           updatedAt: now,
         });
@@ -876,7 +930,7 @@ export class LedgerState {
           sourceKey: draft.sourceKey,
           action: "merge",
           targetId: draft.targetId,
-          accountType: draft.accountType,
+          accountCategoryId: draft.accountCategoryId,
           icon: draft.icon,
           updatedAt: now,
         });
@@ -890,16 +944,24 @@ export class LedgerState {
             sourceKey: draft.sourceKey,
             action: "merge",
             targetId: already.id,
-            accountType: already.type,
+            accountCategoryId: already.categoryId,
             icon: already.icon,
             updatedAt: now,
           });
         } else {
+          const resolvedCategoryId = this.accountCategoriesById.has(
+            draft.accountCategoryId,
+          )
+            ? draft.accountCategoryId
+            : (this.sortedAccountCategories[0]?.id ??
+              DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
           const created: Account = {
             id: crypto.randomUUID(),
             name: draft.sourceKey.trim(),
-            type: draft.accountType,
+            categoryId: resolvedCategoryId,
             initialBalance: 0,
+            linkedAccountId: null,
+            linkBehavior: "none",
             icon: draft.icon || "account_balance_wallet",
             sortOrder: nextAccSortOrder++,
             archived: false,
@@ -916,7 +978,7 @@ export class LedgerState {
             sourceKey: draft.sourceKey,
             action: "merge",
             targetId: created.id,
-            accountType: created.type,
+            accountCategoryId: created.categoryId,
             icon: created.icon,
             updatedAt: now,
           });
@@ -932,12 +994,79 @@ export class LedgerState {
       this.categories
         .filter((c) => c.kind === "income")
         .reduce((max, c) => Math.max(max, c.sortOrder), 100) + 1;
-    const existingCatByNormKey = new Map(
-      this.categories.map((c) => [
-        `${c.kind}:${normalizeMappingKey(c.name)}`,
-        c,
-      ]),
-    );
+
+    // 既存＋本インポート内で作成したカテゴリを `(kind, parentId ?? "", normName)` で即時索引化（同名自動合流用）
+    const catByCompositeKey = new Map<string, Category>();
+    const catById = new Map<string, Category>();
+    const registerCat = (cat: Category) => {
+      catById.set(cat.id, cat);
+      const compKey = `${cat.kind}:${cat.parentId ?? ""}:${normalizeMappingKey(cat.name)}`;
+      if (!catByCompositeKey.has(compKey)) {
+        catByCompositeKey.set(compKey, cat);
+      }
+    };
+    for (const cat of this.categories) {
+      if (!cat.archived) {
+        registerCat(cat);
+      }
+    }
+
+    const ensureCategoryInBatch = (
+      specText: string,
+      kind: CategoryKind,
+      color: string,
+      icon: string,
+    ): Category | null => {
+      const parsed = parseCategoryNameSpec(specText);
+      if (!parsed) {
+        return null;
+      }
+      let parentId: string | null = null;
+      if (parsed.parentName) {
+        const parentKey = `${kind}::${normalizeMappingKey(parsed.parentName)}`;
+        let parentCat = catByCompositeKey.get(parentKey);
+        if (!parentCat) {
+          parentCat = {
+            id: crypto.randomUUID(),
+            name: parsed.parentName,
+            kind,
+            parentId: null,
+            color: color || pickCategoryColor(parsed.parentName),
+            icon: icon || (kind === "income" ? "payments" : "category"),
+            sortOrder:
+              kind === "income" ? nextIncSortOrder++ : nextExpSortOrder++,
+            archived: false,
+          };
+          newCategoriesToPersist.push(parentCat);
+          registerCat(parentCat);
+          createdCategoryNames.push(parentCat.name);
+        }
+        parentId = parentCat.id;
+      }
+      const targetKey = `${kind}:${parentId ?? ""}:${normalizeMappingKey(parsed.name)}`;
+      const existingTarget = catByCompositeKey.get(targetKey);
+      if (existingTarget) {
+        return existingTarget;
+      }
+      const created: Category = {
+        id: crypto.randomUUID(),
+        name: parsed.name,
+        kind,
+        parentId,
+        color: color || pickCategoryColor(parsed.name),
+        icon: icon || (kind === "income" ? "payments" : "category"),
+        sortOrder: kind === "income" ? nextIncSortOrder++ : nextExpSortOrder++,
+        archived: false,
+      };
+      newCategoriesToPersist.push(created);
+      registerCat(created);
+      createdCategoryNames.push(
+        parsed.parentName
+          ? `${parsed.parentName} / ${created.name}`
+          : created.name,
+      );
+      return created;
+    };
 
     for (const draft of options.categoryDrafts) {
       const normKey = `${draft.categoryKind}:${normalizeMappingKey(draft.sourceKey)}`;
@@ -973,46 +1102,38 @@ export class LedgerState {
           updatedAt: now,
         });
       } else {
-        const already = existingCatByNormKey.get(normKey);
-        if (already) {
-          categoryMap.set(normKey, already.id);
+        const specText = (draft.customCategoryName || draft.sourceKey).trim();
+        const resolved = ensureCategoryInBatch(
+          specText,
+          draft.categoryKind,
+          draft.color,
+          draft.icon,
+        );
+        if (!resolved) {
+          categoryMap.set(normKey, null);
           rulesToPersist.push({
             id: ruleId,
             kind: "category",
             sourceKey: draft.sourceKey,
             categoryKind: draft.categoryKind,
-            action: "merge",
-            targetId: already.id,
-            color: already.color,
-            icon: already.icon,
+            action: "uncategorized",
+            targetId: null,
+            color: draft.color,
+            icon: draft.icon,
             updatedAt: now,
           });
         } else {
-          const created: Category = {
-            id: crypto.randomUUID(),
-            name: draft.sourceKey.trim(),
-            kind: draft.categoryKind,
-            color: draft.color || "#90a4ae",
-            icon: draft.icon || "category",
-            sortOrder:
-              draft.categoryKind === "income"
-                ? nextIncSortOrder++
-                : nextExpSortOrder++,
-            archived: false,
-          };
-          newCategoriesToPersist.push(created);
-          existingCatByNormKey.set(normKey, created);
-          createdCategoryNames.push(created.name);
-          categoryMap.set(normKey, created.id);
+          categoryMap.set(normKey, resolved.id);
           rulesToPersist.push({
             id: ruleId,
             kind: "category",
             sourceKey: draft.sourceKey,
             categoryKind: draft.categoryKind,
-            action: "merge",
-            targetId: created.id,
-            color: created.color,
-            icon: created.icon,
+            action: "custom_name",
+            targetId: resolved.id,
+            customCategoryName: specText,
+            color: resolved.color,
+            icon: resolved.icon,
             updatedAt: now,
           });
         }
@@ -1138,7 +1259,7 @@ export class LedgerState {
       for (const acc of missingAccounts) {
         const saved = await this.saveAccount({
           name: acc.name,
-          type: acc.type,
+          categoryId: acc.categoryId,
           initialBalance: 0,
           icon: acc.icon,
         });
@@ -1225,6 +1346,92 @@ export class LedgerState {
   }
 
   // ===========================================================================
+  // 口座カテゴリ管理 CRUD
+  // ===========================================================================
+
+  /** 口座カテゴリを作成または更新する */
+  async saveAccountCategory(
+    input: SaveAccountCategoryInput,
+  ): Promise<AccountCategory> {
+    const trimmedName = input.name.trim();
+    if (!trimmedName) {
+      throw new Error("口座カテゴリ名を入力してください。");
+    }
+    const existing = input.id
+      ? this.accountCategories.find((c) => c.id === input.id)
+      : undefined;
+
+    const record: AccountCategory = existing
+      ? {
+          ...safeDeepClone(existing),
+          name: trimmedName,
+          icon: input.icon?.trim() || existing.icon,
+          showBalance: input.showBalance,
+          includeInTotalAssets: input.showBalance
+            ? input.includeInTotalAssets
+            : false,
+          includeInSpendable:
+            input.showBalance && input.includeInTotalAssets
+              ? input.includeInSpendable
+              : input.showBalance
+                ? input.includeInSpendable
+                : false,
+        }
+      : {
+          id: crypto.randomUUID(),
+          name: trimmedName,
+          icon: input.icon?.trim() || "account_balance_wallet",
+          showBalance: input.showBalance,
+          includeInTotalAssets: input.showBalance
+            ? input.includeInTotalAssets
+            : false,
+          includeInSpendable: input.showBalance
+            ? input.includeInSpendable
+            : false,
+          sortOrder:
+            this.accountCategories.reduce(
+              (max, c) => Math.max(max, c.sortOrder),
+              -1,
+            ) + 1,
+        };
+
+    await this.database.accountCategories.put(safeDeepClone(record));
+    if (existing) {
+      this.accountCategories = this.accountCategories.map((c) =>
+        c.id === record.id ? record : c,
+      );
+    } else {
+      this.accountCategories = [...this.accountCategories, record];
+    }
+    return record;
+  }
+
+  /** 口座カテゴリを削除する（口座で使用中の場合は保護エラーを返す） */
+  async deleteAccountCategory(
+    categoryId: string,
+  ): Promise<{ deleted: boolean; reason?: string }> {
+    const inUse = this.accounts.some((acc) => acc.categoryId === categoryId);
+    if (inUse) {
+      return {
+        deleted: false,
+        reason:
+          "この口座カテゴリを使用中の口座が存在するため削除できません。先に口座のカテゴリを変更してください。",
+      };
+    }
+    if (this.accountCategories.length <= 1) {
+      return {
+        deleted: false,
+        reason: "最低 1 つの口座カテゴリが必要です。",
+      };
+    }
+    await this.database.accountCategories.delete(categoryId);
+    this.accountCategories = this.accountCategories.filter(
+      (c) => c.id !== categoryId,
+    );
+    return { deleted: true };
+  }
+
+  // ===========================================================================
   // 口座管理 CRUD
   // ===========================================================================
 
@@ -1243,22 +1450,40 @@ export class LedgerState {
       ? this.accounts.find((a) => a.id === input.id)
       : undefined;
 
+    const resolvedCategoryId = this.accountCategoriesById.has(input.categoryId)
+      ? input.categoryId
+      : (this.sortedAccountCategories[0]?.id ??
+        DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
+
+    const nextId = existing?.id ?? crypto.randomUUID();
+    const rawLinkedId =
+      input.linkedAccountId === undefined
+        ? (existing?.linkedAccountId ?? null)
+        : input.linkedAccountId || null;
+    const normalizedLinkedId = rawLinkedId === nextId ? null : rawLinkedId;
+    const nextBehavior: AccountLinkBehavior =
+      input.linkBehavior ?? existing?.linkBehavior ?? "none";
+
     const record: Account = existing
       ? {
           ...safeDeepClone(existing),
           name: trimmedName,
-          type: input.type,
+          categoryId: resolvedCategoryId,
           initialBalance: Math.round(input.initialBalance),
+          linkedAccountId: nextBehavior === "none" ? null : normalizedLinkedId,
+          linkBehavior: nextBehavior,
           color: input.color?.trim() || undefined,
           icon: input.icon?.trim() || existing.icon,
           archived: input.archived ?? existing.archived,
           updatedAt: now,
         }
       : {
-          id: crypto.randomUUID(),
+          id: nextId,
           name: trimmedName,
-          type: input.type,
+          categoryId: resolvedCategoryId,
           initialBalance: Math.round(input.initialBalance),
+          linkedAccountId: nextBehavior === "none" ? null : normalizedLinkedId,
+          linkBehavior: nextBehavior,
           color: input.color?.trim() || undefined,
           icon: input.icon?.trim() || "account_balance_wallet",
           sortOrder:
@@ -1356,11 +1581,25 @@ export class LedgerState {
       ? this.categories.find((c) => c.id === input.id)
       : undefined;
 
+    const rawParentId =
+      input.parentId === undefined
+        ? (existing?.parentId ?? null)
+        : input.parentId || null;
+    // 自己参照・存在しない親・異なる収支区分・2階層超えを防止
+    const validParent =
+      rawParentId && rawParentId !== existing?.id
+        ? this.categories.find(
+            (c) => c.id === rawParentId && c.kind === input.kind && !c.parentId,
+          )
+        : undefined;
+    const resolvedParentId = validParent ? validParent.id : null;
+
     const record: Category = existing
       ? {
           ...safeDeepClone(existing),
           name: trimmedName,
           kind: input.kind,
+          parentId: resolvedParentId,
           color: input.color,
           icon: input.icon.trim() || existing.icon,
           archived: input.archived ?? existing.archived,
@@ -1369,8 +1608,11 @@ export class LedgerState {
           id: crypto.randomUUID(),
           name: trimmedName,
           kind: input.kind,
-          color: input.color || "#90a4ae",
-          icon: input.icon.trim() || "category",
+          parentId: resolvedParentId,
+          color: input.color || pickCategoryColor(trimmedName),
+          icon:
+            input.icon.trim() ||
+            (input.kind === "income" ? "payments" : "category"),
           sortOrder:
             this.categories.reduce((max, c) => Math.max(max, c.sortOrder), 0) +
             1,
@@ -1386,6 +1628,64 @@ export class LedgerState {
       this.categories = [...this.categories, record];
     }
     return record;
+  }
+
+  /**
+   * 文字列指定（単一名または `親 / 子`）からカテゴリを確保する（同名既存があれば自動合流）
+   */
+  async ensureCategoryByNameSpec(
+    spec: string,
+    kind: CategoryKind,
+    options: { parentId?: string | null; color?: string; icon?: string } = {},
+  ): Promise<Category> {
+    const parsed = parseCategoryNameSpec(spec);
+    if (!parsed) {
+      throw new Error("カテゴリ名を入力してください。");
+    }
+
+    let parentId: string | null = options.parentId ?? null;
+    if (parsed.parentName) {
+      const normParent = normalizeMappingKey(parsed.parentName);
+      const existingParent = this.categories.find(
+        (c) =>
+          !c.archived &&
+          c.kind === kind &&
+          !c.parentId &&
+          normalizeMappingKey(c.name) === normParent,
+      );
+      if (existingParent) {
+        parentId = existingParent.id;
+      } else {
+        const createdParent = await this.saveCategory({
+          name: parsed.parentName,
+          kind,
+          parentId: null,
+          color: options.color ?? pickCategoryColor(parsed.parentName),
+          icon: options.icon ?? (kind === "income" ? "payments" : "category"),
+        });
+        parentId = createdParent.id;
+      }
+    }
+
+    const normName = normalizeMappingKey(parsed.name);
+    const existingTarget = this.categories.find(
+      (c) =>
+        !c.archived &&
+        c.kind === kind &&
+        (c.parentId ?? null) === parentId &&
+        normalizeMappingKey(c.name) === normName,
+    );
+    if (existingTarget) {
+      return existingTarget;
+    }
+
+    return this.saveCategory({
+      name: parsed.name,
+      kind,
+      parentId,
+      color: options.color ?? pickCategoryColor(parsed.name),
+      icon: options.icon ?? (kind === "income" ? "payments" : "category"),
+    });
   }
 
   /** カテゴリの並び順を同一区分（支出/収入）内で上下へ移動する */
@@ -1600,12 +1900,73 @@ export class LedgerState {
     return this.accountsById.get(accountId)?.name ?? "不明";
   }
 
-  /** カテゴリ ID から表示名を取得する（O(1) Map ルックアップ） */
+  /** 口座カテゴリ ID からオブジェクトを取得する（O(1) Map ルックアップ） */
+  getAccountCategory(categoryId?: string): AccountCategory | undefined {
+    if (!categoryId) {
+      return undefined;
+    }
+    return this.accountCategoriesById.get(categoryId);
+  }
+
+  /** カテゴリ ID から表示名（小カテゴリは `親 / 子`）を取得する */
   getCategoryName(categoryId?: string): string {
     if (!categoryId) {
       return "未分類";
     }
-    return this.categoriesById.get(categoryId)?.name ?? "未分類";
+    const cat = this.categoriesById.get(categoryId);
+    if (!cat) {
+      return "未分類";
+    }
+    return formatCategoryDisplayName(cat, this.categoriesById);
+  }
+
+  /** 親カテゴリ→配下小カテゴリの順に整列した有効カテゴリ一覧を返す（`<select>` 用） */
+  getOrderedCategoriesByKind(
+    kind: CategoryKind,
+    options: { includeArchived?: boolean } = {},
+  ): Array<{ category: Category; depth: 0 | 1; label: string }> {
+    const filtered = this.sortedCategories.filter(
+      (c) => c.kind === kind && (options.includeArchived || !c.archived),
+    );
+    const parents = filtered.filter((c) => !c.parentId);
+    const childrenByParent = new Map<string, Category[]>();
+    const orphans: Category[] = [];
+
+    for (const c of filtered) {
+      if (!c.parentId) {
+        continue;
+      }
+      const parent = filtered.find((p) => p.id === c.parentId);
+      if (parent) {
+        const list = childrenByParent.get(parent.id) ?? [];
+        list.push(c);
+        childrenByParent.set(parent.id, list);
+      } else {
+        orphans.push(c);
+      }
+    }
+
+    const result: Array<{ category: Category; depth: 0 | 1; label: string }> =
+      [];
+    for (const parent of parents) {
+      result.push({ category: parent, depth: 0, label: parent.name });
+      const children = childrenByParent.get(parent.id) ?? [];
+      for (const child of children) {
+        result.push({
+          category: child,
+          depth: 1,
+          label: `${parent.name} / ${child.name}`,
+        });
+      }
+    }
+    for (const orphan of orphans) {
+      result.push({
+        category: orphan,
+        depth: 0,
+        label: formatCategoryDisplayName(orphan, this.categoriesById),
+      });
+    }
+    return result;
   }
 
   /** カテゴリ ID からオブジェクトを取得する（O(1) Map ルックアップ） */
@@ -1618,6 +1979,7 @@ export class LedgerState {
 
   private async loadAllTables(): Promise<void> {
     const [
+      accountCategories,
       accounts,
       categories,
       rawEvents,
@@ -1626,6 +1988,7 @@ export class LedgerState {
       customPages,
       importMappingRules,
     ] = await Promise.all([
+      this.database.accountCategories.orderBy("sortOrder").toArray(),
       this.database.accounts.orderBy("sortOrder").toArray(),
       this.database.categories.orderBy("sortOrder").toArray(),
       this.database.rawEvents.toArray(),
@@ -1634,6 +1997,7 @@ export class LedgerState {
       this.database.customPages.orderBy("sortOrder").toArray(),
       this.database.importMappingRules.toArray(),
     ]);
+    this.accountCategories = accountCategories;
     this.accounts = accounts;
     this.categories = categories;
     this.rawEvents = rawEvents;

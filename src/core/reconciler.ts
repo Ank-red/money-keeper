@@ -2,10 +2,10 @@
  * MoneyKeeper 非破壊名寄せ・振替チェーン統合エンジン
  *
  * 1. 同一決済の重複明細名寄せ（速報メール＋確定 CSV 等のマージ。同一ソース・別 externalId は統合しない）
- * 2. デビット経由の電子マネー／IC カード 3 段チャージ統合
- * 3. 明示的な `振替=1` の口座間振替ペア統合（通常振替ペアを最優先で保護）
- * 4. Amazon 割引・ポイント・ギフト券明細の 3 段階事前相殺＆実請求額アンカー統合
- * 5. デビットカード／Amazon 等の決済引き落とし連鎖（残余の `-X[振替=1]` + `-X[振替=0]`）統合
+ * 2. 通過枠・名目マージ口座（`showBalance: false` / `linkBehavior: "merge_detail"`）経由の 3 段チャージ統合
+ * 3. 明示的 `振替=1` の口座間振替ペアおよび `linkBehavior: "auto_transfer"` 連動ペア統合（最優先で通常振替を保護）
+ * 4. 通過枠（EC 履歴・決済通過枠）内の割引・ポイント明細の 3 段階事前相殺＆実請求額アンカー統合
+ * 5. `linkBehavior: "merge_detail"` / 通過枠口座の決済引き落とし連鎖統合（名目・カテゴリを連動先口座へ引き継ぎ）
  * 6. キーワード推定による口座間振替ペアおよび多段振替チェーン統合
  * 7. 相手不在の単独 `振替=1` の片側振替化・`計算対象=0` の集計除外保持
  * 8. 手動解除（`splitTransaction`）および手動再統合（`mergeTransactions`）
@@ -15,6 +15,8 @@
 
 import {
   type Account,
+  type AccountCategory,
+  type AccountLinkBehavior,
   type Category,
   DEFAULT_ACCOUNT_IDS,
   type RawEvent,
@@ -58,9 +60,11 @@ export interface ReconcileOptions {
   dateWindowDays?: number;
   /** 店舗・摘要の類似度閾値（0.0〜1.0・既定 `0.5`） */
   similarityThreshold?: number;
-  /** 口座一覧（経由口座名表示や口座種別判定に利用・任意） */
+  /** 口座一覧（経由口座名表示や連動ルール判定に利用・任意） */
   accounts?: readonly Account[];
-  /** カテゴリ一覧（CSV の `categoryHint` からの自動カテゴリ照合に利用・任意） */
+  /** 口座カテゴリ一覧（通過枠 `showBalance === false` 等の宣言的判定に利用・任意） */
+  accountCategories?: readonly AccountCategory[];
+  /** カテゴリ一覧（CSV の `categoryHint` からの完全一致照合に利用・任意） */
   categories?: readonly Category[];
   /** 振替キーワードの上書き・追加（任意） */
   transferKeywords?: readonly string[];
@@ -447,64 +451,38 @@ function getTxAccountIdentityKey(
   return "unlinked";
 }
 
-function isAmazonRawEvent(ev: RawEvent): boolean {
-  const hint =
-    typeof ev.payload?.accountNameHint === "string"
-      ? ev.payload.accountNameHint.normalize("NFKC").trim().toLowerCase()
-      : "";
-  if (!hint) {
+/** 口座のカテゴリ設定・連動ルールから通過枠（残高非表示または名目マージ口座）かどうかを判定する */
+function isPassthroughAccount(
+  account: Account | undefined,
+  accountCategoriesById: ReadonlyMap<string, AccountCategory>,
+): boolean {
+  if (!account) {
     return false;
   }
-  return (
-    hint === "amazon" ||
-    hint === "amazon.co.jp" ||
-    hint === "アマゾン" ||
-    hint.startsWith("amazon ")
-  );
-}
-
-function isAmazonTx(
-  tx: Transaction,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-  accountsById: ReadonlyMap<string, Account>,
-): boolean {
-  const raws = getRawEventsForTx(tx, rawEventsById);
-  if (raws.some((ev) => isAmazonRawEvent(ev))) {
+  if (account.linkBehavior === "merge_detail") {
     return true;
   }
-  if (tx.accountId) {
-    const accName = accountsById
-      .get(tx.accountId)
-      ?.name.normalize("NFKC")
-      .trim()
-      .toLowerCase();
-    if (
-      accName === "amazon" ||
-      accName === "amazon.co.jp" ||
-      accName === "アマゾン"
-    ) {
-      return true;
-    }
-  }
-  return false;
+  const cat = accountCategoriesById.get(account.categoryId);
+  return cat ? !cat.showBalance : false;
 }
 
-function isAmazonDiscountTx(
+/** 通過枠口座内の割引・ポイント・クーポン相殺明細かどうかを判定する */
+function isPassthroughDiscountTx(
   tx: Transaction,
+  meta: TxStepMeta,
   rawEventsById: ReadonlyMap<string, RawEvent>,
-  accountsById: ReadonlyMap<string, Account>,
 ): boolean {
   if (tx.type !== "income" || tx.amount <= 0) {
     return false;
   }
-  if (!isAmazonTx(tx, rawEventsById, accountsById)) {
+  if (!meta.isPassthrough) {
     return false;
   }
-  const raws = getRawEventsForTx(tx, rawEventsById);
   const text = `${tx.payee} ${tx.description}`.normalize("NFKC").toLowerCase();
   if (/割引|セール|ポイント|ギフト券|クーポン|discount|point|gift/.test(text)) {
     return true;
   }
+  const raws = getRawEventsForTx(tx, rawEventsById);
   for (const ev of raws) {
     const major =
       typeof ev.payload?.majorCategory === "string"
@@ -523,166 +501,56 @@ function isAmazonDiscountTx(
   return false;
 }
 
-function isAmazonShippingTx(
-  tx: Transaction,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-  accountsById: ReadonlyMap<string, Account>,
-): boolean {
+/** 通過枠口座内の配送料明細かどうかを判定する */
+function isPassthroughShippingTx(tx: Transaction, meta: TxStepMeta): boolean {
   if (tx.type !== "expense" || tx.amount <= 0) {
     return false;
   }
-  if (isMfTransferTx(tx, rawEventsById)) {
-    return false;
-  }
-  if (!isAmazonTx(tx, rawEventsById, accountsById)) {
+  if (meta.isMfTransfer || !meta.isPassthrough) {
     return false;
   }
   const text = `${tx.payee} ${tx.description}`.normalize("NFKC").toLowerCase();
   return /配送料|送料|配送手数料|代引き手数料|shipping/.test(text);
 }
 
-function isDebitTx(
-  tx: Transaction,
-  accountsById: ReadonlyMap<string, Account>,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-): boolean {
-  if (tx.accountId) {
-    const acc = accountsById.get(tx.accountId);
-    if (acc?.type === "debit") {
-      return true;
-    }
-  }
-  const name = getTxAccountDisplayName(tx, accountsById, rawEventsById)
-    .normalize("NFKC")
-    .toLowerCase();
-  return name.includes("デビット") || name.includes("debit");
-}
-
-function isBankTx(
-  tx: Transaction,
-  accountsById: ReadonlyMap<string, Account>,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-): boolean {
-  if (tx.accountId) {
-    const acc = accountsById.get(tx.accountId);
-    if (acc?.type === "bank") {
-      return true;
-    }
-  }
-  const name = getTxAccountDisplayName(tx, accountsById, rawEventsById)
-    .normalize("NFKC")
-    .toLowerCase();
-  return (
-    name.includes("銀行") || name.includes("bank") || name.includes("信金")
-  );
-}
-
-function isEmoneyTx(
-  tx: Transaction,
-  accountsById: ReadonlyMap<string, Account>,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-): boolean {
-  if (tx.accountId) {
-    const acc = accountsById.get(tx.accountId);
-    if (acc?.type === "emoney") {
-      return true;
-    }
-  }
-  const name = getTxAccountDisplayName(tx, accountsById, rawEventsById)
-    .normalize("NFKC")
-    .toLowerCase();
-  return /icoca|suica|pasmo|ゆめか|kyash|waon|nanaco|edy|pay|電子マネー|mobiry/.test(
-    name,
-  );
-}
-
-function isCashTx(
-  tx: Transaction,
-  accountsById: ReadonlyMap<string, Account>,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-): boolean {
-  if (tx.accountId) {
-    const acc = accountsById.get(tx.accountId);
-    if (acc?.type === "cash") {
-      return true;
-    }
-  }
-  const name = getTxAccountDisplayName(tx, accountsById, rawEventsById)
-    .normalize("NFKC")
-    .toLowerCase();
-  return /現金|財布|ウォレット|wallet|cash/.test(name);
-}
-
-/**
- * 引き落とし側明細がカード引き落とし／デビット系であるかを判定する
- */
-function isCardOrDebitWithdrawalTx(
-  tx: Transaction,
-  accountsById: ReadonlyMap<string, Account>,
-  rawEventsById: ReadonlyMap<string, RawEvent>,
-): boolean {
-  if (isDebitTx(tx, accountsById, rawEventsById)) {
-    return true;
-  }
-  if (tx.accountId) {
-    const acc = accountsById.get(tx.accountId);
-    if (acc?.type === "credit") {
-      return true;
-    }
-  }
-  const raws = getRawEventsForTx(tx, rawEventsById);
-  const categoryText = raws
-    .map((ev) => {
-      const major =
-        typeof ev.payload?.majorCategory === "string"
-          ? ev.payload.majorCategory
-          : "";
-      const minor =
-        typeof ev.payload?.minorCategory === "string"
-          ? ev.payload.minorCategory
-          : "";
-      return `${major} ${minor}`;
-    })
-    .join(" ");
-  const text = `${tx.payee} ${tx.description} ${categoryText}`
-    .normalize("NFKC")
-    .toLowerCase();
-  return /デビット|debit|カード|card|引落|引き落とし|クレジット|jcb|visa|mastercard|amex/.test(
-    text,
-  );
-}
-
-/** ループ高速化用の事前計算済み取引メタ情報 */
+/** ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース） */
 interface TxStepMeta {
   isMfTransfer: boolean;
   signedAmount: number;
   absAmount: number;
   accountKey: string;
   dateMs: number;
-  isBank: boolean;
-  isDebit: boolean;
-  isCash: boolean;
-  isAmazon: boolean;
+  /** 口座カテゴリの `showBalance === false` または `linkBehavior === "merge_detail"` */
+  isPassthrough: boolean;
+  /** 実残高を持つ口座（`accountId !== null` かつ `!isPassthrough`） */
+  isRealAccount: boolean;
+  /** 口座の宣言的連動挙動 */
+  linkBehavior: AccountLinkBehavior;
+  /** 口座の連動先口座 ID */
+  linkedAccountId: string | null;
 }
 
 function buildTxStepMetaList(
   list: readonly Transaction[],
   rawEventsById: ReadonlyMap<string, RawEvent>,
   accountsById: ReadonlyMap<string, Account>,
+  accountCategoriesById: ReadonlyMap<string, AccountCategory>,
 ): TxStepMeta[] {
   const result: TxStepMeta[] = new Array(list.length);
   for (let i = 0; i < list.length; i++) {
     const tx = list[i];
+    const acc = tx.accountId ? accountsById.get(tx.accountId) : undefined;
+    const isPassthrough = isPassthroughAccount(acc, accountCategoriesById);
     result[i] = {
       isMfTransfer: isMfTransferTx(tx, rawEventsById),
       signedAmount: getTxSignedAmount(tx, rawEventsById),
       absAmount: Math.abs(tx.amount),
       accountKey: getTxAccountIdentityKey(tx, rawEventsById),
       dateMs: parseIsoDateMs(tx.date),
-      isBank: isBankTx(tx, accountsById, rawEventsById),
-      isDebit: isDebitTx(tx, accountsById, rawEventsById),
-      isCash: isCashTx(tx, accountsById, rawEventsById),
-      isAmazon: isAmazonTx(tx, rawEventsById, accountsById),
+      isPassthrough,
+      isRealAccount: acc !== undefined && !isPassthrough,
+      linkBehavior: acc?.linkBehavior ?? "none",
+      linkedAccountId: acc?.linkedAccountId ?? null,
     };
   }
   return result;
@@ -943,7 +811,9 @@ function findDiscountSubsetMatchingSum(
 }
 
 /**
- * CSV インポーター等が抽出した `categoryHint` 文字列を既存カテゴリ一覧と照合して初期 `categoryId` を解決する
+ * カテゴリヒント文字列を既存カテゴリ一覧と完全一致（単一名または `親 / 子`）で照合して初期 `categoryId` を解決する
+ *
+ * 曖昧な部分一致推測は行わず、明示的なマッピングまたは完全一致のみを採用する。
  */
 export function resolveCategoryIdFromHint(
   categoryHint: string | undefined,
@@ -965,35 +835,39 @@ export function resolveCategoryIdFromHint(
     return undefined;
   }
 
-  // 1. 完全一致
-  for (const cat of candidates) {
-    if (cat.name.normalize("NFKC").trim().toLowerCase() === normalizedHint) {
-      return cat.id;
-    }
-  }
+  const byId = new Map<string, Category>(candidates.map((c) => [c.id, c]));
 
-  // 2. 区切り語（「水道・光熱・通信」→「水道」「光熱」「通信」等）での部分語完全一致
-  for (const cat of candidates) {
-    const parts = cat.name
-      .normalize("NFKC")
-      .toLowerCase()
-      .split(/[・/\s、,]+/)
-      .filter((p) => p.length > 0);
-    if (parts.includes(normalizedHint)) {
-      return cat.id;
-    }
-  }
-
-  // 3. 2 文字以上の部分包含一致
-  if (normalizedHint.length >= 2) {
+  // 1. 階層表記（`親 / 子` または `親 > 子`）の完全一致
+  const sepMatch = normalizedHint.split(/\s*[/>＞／]\s*/).filter(Boolean);
+  if (sepMatch.length === 2) {
+    const [parentNorm, childNorm] = sepMatch;
     for (const cat of candidates) {
-      const normalizedName = cat.name.normalize("NFKC").trim().toLowerCase();
+      if (!cat.parentId) {
+        continue;
+      }
+      const parent = byId.get(cat.parentId);
       if (
-        normalizedName.includes(normalizedHint) ||
-        normalizedHint.includes(normalizedName)
+        parent &&
+        parent.name.normalize("NFKC").trim().toLowerCase() === parentNorm &&
+        cat.name.normalize("NFKC").trim().toLowerCase() === childNorm
       ) {
         return cat.id;
       }
+    }
+  }
+
+  // 2. カテゴリ単体名の完全一致（親カテゴリ優先）
+  for (const cat of candidates) {
+    if (
+      !cat.parentId &&
+      cat.name.normalize("NFKC").trim().toLowerCase() === normalizedHint
+    ) {
+      return cat.id;
+    }
+  }
+  for (const cat of candidates) {
+    if (cat.name.normalize("NFKC").trim().toLowerCase() === normalizedHint) {
+      return cat.id;
     }
   }
 
@@ -1068,6 +942,10 @@ export function rawEventToTransaction(
       : typeof payload.toAccountId === "string"
         ? payload.toAccountId
         : undefined;
+  const payloadMappedCategoryId =
+    typeof payload.mappedCategoryId === "string"
+      ? payload.mappedCategoryId
+      : undefined;
   const payloadCategoryId =
     typeof payload.categoryId === "string" ? payload.categoryId : undefined;
   const payloadCategoryHint =
@@ -1097,7 +975,8 @@ export function rawEventToTransaction(
   const resolvedCategoryId =
     type === "transfer" || isTransferRaw
       ? undefined
-      : (payloadCategoryId ??
+      : (payloadMappedCategoryId ??
+        payloadCategoryId ??
         resolveCategoryIdFromHint(
           payloadCategoryHint,
           type,
@@ -1161,6 +1040,9 @@ export function reconcileTransactions(
   const accountsById = new Map<string, Account>(
     (options.accounts ?? []).map((a) => [a.id, a]),
   );
+  const accountCategoriesById = new Map<string, AccountCategory>(
+    (options.accountCategories ?? []).map((c) => [c.id, c]),
+  );
 
   let working: Transaction[] = inputTransactions.map((tx) => ({
     ...tx,
@@ -1181,7 +1063,12 @@ export function reconcileTransactions(
   // Step 1: 同一決済の重複明細名寄せ（金額バケット索引化・同一ソース別 externalId は統合禁止）
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
     const amountBuckets = buildAmountBuckets(working);
     const slots: Array<Transaction | null> = [...working];
     const consumedDup = new Set<number>();
@@ -1270,11 +1157,16 @@ export function reconcileTransactions(
   }
 
   // ===========================================================================
-  // Step 2: パターン 3 — デビット経由の電子マネー／IC カード多重チャージ 3 段チェーン
-  // (`-X [銀行, 振替=1]` + `-X [デビット, 振替=1]` + `+X [ICOCA等, 振替=1]`)
+  // Step 2: パターン 3 — 通過枠（`isPassthrough`）経由の 3 段チャージチェーン
+  // (`-X [連動先/実口座, 振替=1]` + `-X [通過枠, 振替=1]` + `+X [受取口座, 振替=1]`)
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
     const amountBuckets = buildAmountBuckets(working);
     const consumedMultiHop = new Set<number>();
     const createdMultiHop: Transaction[] = [];
@@ -1287,22 +1179,22 @@ export function reconcileTransactions(
         if (consumedMultiHop.has(i)) {
           continue;
         }
-        const emoneyIn = working[i];
-        const emoneyMeta = metaList[i];
+        const targetIn = working[i];
+        const targetMeta = metaList[i];
         if (
-          emoneyIn.skipAutoReconcile ||
-          emoneyIn.type === "transfer" ||
-          !emoneyMeta.isMfTransfer ||
-          emoneyMeta.signedAmount <= 0
+          targetIn.skipAutoReconcile ||
+          targetIn.type === "transfer" ||
+          !targetMeta.isMfTransfer ||
+          targetMeta.signedAmount <= 0
         ) {
           continue;
         }
-        const emoneyKey = emoneyMeta.accountKey;
-        const amount = emoneyMeta.absAmount;
+        const targetKey = targetMeta.accountKey;
+        const amount = targetMeta.absAmount;
 
-        // 中継デビット出金（-X, 振替=1）を探す
-        let bestDebitIdx = -1;
-        let bestDebitDiff = Number.POSITIVE_INFINITY;
+        // 中継の通過枠出金（-X, 振替=1, isPassthrough）を探す
+        let bestMidIdx = -1;
+        let bestMidDiff = Number.POSITIVE_INFINITY;
         for (const j of bucketIndices) {
           if (j === i || consumedMultiHop.has(j)) {
             continue;
@@ -1317,31 +1209,28 @@ export function reconcileTransactions(
           ) {
             continue;
           }
-          if (candMeta.accountKey === emoneyKey) {
+          if (candMeta.accountKey === targetKey || !candMeta.isPassthrough) {
             continue;
           }
-          if (!candMeta.isDebit) {
-            continue;
-          }
-          const diff = diffDaysFromMs(emoneyMeta.dateMs, candMeta.dateMs);
-          if (diff <= 1 && diff < bestDebitDiff) {
-            bestDebitDiff = diff;
-            bestDebitIdx = j;
+          const diff = diffDaysFromMs(targetMeta.dateMs, candMeta.dateMs);
+          if (diff <= 1 && diff < bestMidDiff) {
+            bestMidDiff = diff;
+            bestMidIdx = j;
           }
         }
 
-        if (bestDebitIdx === -1) {
+        if (bestMidIdx === -1) {
           continue;
         }
-        const debitMid = working[bestDebitIdx];
-        const debitMeta = metaList[bestDebitIdx];
-        const debitKey = debitMeta.accountKey;
+        const midOut = working[bestMidIdx];
+        const midMeta = metaList[bestMidIdx];
+        const midKey = midMeta.accountKey;
 
-        // 銀行出金（-X, 振替=1）を探す
-        let bestBankIdx = -1;
-        let bestBankDiff = Number.POSITIVE_INFINITY;
+        // 出金元の実口座（連動先が指定されていれば厳密一致、未指定なら別実口座）を探す
+        let bestSrcIdx = -1;
+        let bestSrcDiff = Number.POSITIVE_INFINITY;
         for (const k of bucketIndices) {
-          if (k === i || k === bestDebitIdx || consumedMultiHop.has(k)) {
+          if (k === i || k === bestMidIdx || consumedMultiHop.has(k)) {
             continue;
           }
           const cand = working[k];
@@ -1355,46 +1244,50 @@ export function reconcileTransactions(
             continue;
           }
           if (
-            candMeta.accountKey === emoneyKey ||
-            candMeta.accountKey === debitKey
+            candMeta.accountKey === targetKey ||
+            candMeta.accountKey === midKey
           ) {
             continue;
           }
-          if (!candMeta.isBank && candMeta.isDebit) {
+          if (midMeta.linkedAccountId) {
+            if (cand.accountId !== midMeta.linkedAccountId) {
+              continue;
+            }
+          } else if (candMeta.isPassthrough) {
             continue;
           }
-          const diff = diffDaysFromMs(debitMeta.dateMs, candMeta.dateMs);
-          if (diff <= 1 && diff < bestBankDiff) {
-            bestBankDiff = diff;
-            bestBankIdx = k;
+          const diff = diffDaysFromMs(midMeta.dateMs, candMeta.dateMs);
+          if (diff <= 1 && diff < bestSrcDiff) {
+            bestSrcDiff = diff;
+            bestSrcIdx = k;
           }
         }
 
-        if (bestBankIdx === -1) {
+        if (bestSrcIdx === -1) {
           continue;
         }
-        const bankOut = working[bestBankIdx];
+        const srcOut = working[bestSrcIdx];
         consumedMultiHop.add(i);
-        consumedMultiHop.add(bestDebitIdx);
-        consumedMultiHop.add(bestBankIdx);
+        consumedMultiHop.add(bestMidIdx);
+        consumedMultiHop.add(bestSrcIdx);
         transferChainsMergedCount += 1;
 
         const viaName = getTxAccountDisplayName(
-          debitMid,
+          midOut,
           accountsById,
           rawEventsById,
         );
         const viaNote = `経由: ${viaName}`;
         const mergedPayee =
           pickRicherString(
-            pickRicherString(emoneyIn.payee, debitMid.payee),
-            bankOut.payee,
+            pickRicherString(targetIn.payee, midOut.payee),
+            srcOut.payee,
           ) || "口座間振替";
         const baseDesc = sanitizeDescriptionAgainstPayee(
           mergedPayee,
           pickRicherString(
-            pickRicherString(emoneyIn.description, debitMid.description),
-            bankOut.description,
+            pickRicherString(targetIn.description, midOut.description),
+            srcOut.description,
           ),
         );
         const mergedDesc = baseDesc.includes(viaNote)
@@ -1404,31 +1297,31 @@ export function reconcileTransactions(
             : viaNote;
 
         const earliestDate = [
-          bankOut.date,
-          debitMid.date,
-          emoneyIn.date,
+          srcOut.date,
+          midOut.date,
+          targetIn.date,
         ].sort()[0];
         createdMultiHop.push({
-          id: bankOut.id,
+          id: srcOut.id,
           date: earliestDate,
           type: "transfer",
           amount,
-          accountId: bankOut.accountId,
-          toAccountId: emoneyIn.accountId,
+          accountId: srcOut.accountId,
+          toAccountId: targetIn.accountId,
           categoryId: undefined,
           payee: mergedPayee,
           description: mergedDesc,
           rawEventIds: combineUniqueIds(
-            bankOut.rawEventIds,
-            debitMid.rawEventIds,
-            emoneyIn.rawEventIds,
+            srcOut.rawEventIds,
+            midOut.rawEventIds,
+            targetIn.rawEventIds,
           ),
           reconciliationKind: "transfer_chain",
           reconciliationMeta: {
             viaAccounts: [viaName],
             pattern: "transfer_multi_hop",
           },
-          createdAt: bankOut.createdAt,
+          createdAt: srcOut.createdAt,
           updatedAt: now,
         });
       }
@@ -1443,11 +1336,16 @@ export function reconcileTransactions(
   }
 
   // ===========================================================================
-  // Step 3: パターン 1-a — 明示的な `振替=1` の口座間振替ペア統合
-  // (`-X [振替=1]` + `+X [振替=1]`, 前後 1 日以内・最優先で通常振替ペアを保護)
+  // Step 3: パターン 1-a — 明示的な `振替=1` の口座間振替ペア、および
+  // `linkBehavior === "auto_transfer"` の連動先口座間ペア統合（最優先で保護）
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
     const amountBuckets = buildAmountBuckets(working);
     const consumedPair = new Set<number>();
     const createdPairs: Transaction[] = [];
@@ -1466,7 +1364,6 @@ export function reconcileTransactions(
         if (
           txA.skipAutoReconcile ||
           txA.type === "transfer" ||
-          !metaA.isMfTransfer ||
           metaA.signedAmount === 0
         ) {
           continue;
@@ -1484,11 +1381,7 @@ export function reconcileTransactions(
           }
           const txB = working[j];
           const metaB = metaList[j];
-          if (
-            txB.skipAutoReconcile ||
-            txB.type === "transfer" ||
-            !metaB.isMfTransfer
-          ) {
+          if (txB.skipAutoReconcile || txB.type === "transfer") {
             continue;
           }
           // 符号が逆で絶対値が一致
@@ -1496,12 +1389,26 @@ export function reconcileTransactions(
             continue;
           }
           const keyB = metaB.accountKey;
-          // 同じ確定口座同士の自己振替は除外（ただし両方 unlinked の場合はヒント一致しない限り別口座扱い）
           if (keyA === keyB && keyA !== "unlinked") {
             continue;
           }
+
+          const isExplicitMfPair = metaA.isMfTransfer && metaB.isMfTransfer;
+          const isDeclaredAutoTransfer =
+            (metaA.linkBehavior === "auto_transfer" &&
+              metaA.linkedAccountId !== null &&
+              txB.accountId === metaA.linkedAccountId) ||
+            (metaB.linkBehavior === "auto_transfer" &&
+              metaB.linkedAccountId !== null &&
+              txA.accountId === metaB.linkedAccountId);
+
+          if (!isExplicitMfPair && !isDeclaredAutoTransfer) {
+            continue;
+          }
+
           const diffDays = diffDaysFromMs(metaA.dateMs, metaB.dateMs);
-          if (diffDays > 1) {
+          const maxDays = isDeclaredAutoTransfer ? dateWindowDays : 1;
+          if (diffDays > maxDays) {
             continue;
           }
           if (diffDays < bestDiff) {
@@ -1556,14 +1463,21 @@ export function reconcileTransactions(
   }
 
   // ===========================================================================
-  // Step 4: Amazon 割引・ポイント明細の 3 段階事前相殺と実請求額アンカー統合
-  // （Step 2・3 でペアにならなかった残余のマイナス `振替=1` のみをアンカー候補にする）
+  // Step 4: 通過枠（`isPassthrough`）内の割引・ポイント明細の 3 段階事前相殺と実請求額アンカー統合
+  // （Step 2・3 でペアにならなかった残余のマイナス `振替=1` または連動先出金をアンカー候補にする）
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
-    const amazonByDate = new Map<
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
+    const passthroughByAccountAndDate = new Map<
       string,
       {
+        accountId: string | null;
+        linkedAccountId: string | null;
         orderDateMs: number;
         items: number[];
         shippings: number[];
@@ -1578,35 +1492,38 @@ export function reconcileTransactions(
       if (tx.skipAutoReconcile) {
         continue;
       }
-      if (meta.isAmazon) {
-        const bucket = amazonByDate.get(tx.date) ?? {
+      if (meta.isPassthrough) {
+        const groupKey = `${meta.accountKey}\0${tx.date}`;
+        const bucket = passthroughByAccountAndDate.get(groupKey) ?? {
+          accountId: tx.accountId,
+          linkedAccountId: meta.linkedAccountId,
           orderDateMs: meta.dateMs,
           items: [],
           shippings: [],
           discounts: [],
         };
-        if (isAmazonDiscountTx(tx, rawEventsById, accountsById)) {
+        if (isPassthroughDiscountTx(tx, meta, rawEventsById)) {
           bucket.discounts.push(i);
-        } else if (isAmazonShippingTx(tx, rawEventsById, accountsById)) {
+        } else if (isPassthroughShippingTx(tx, meta)) {
           bucket.shippings.push(i);
         } else if (tx.type === "expense" && !meta.isMfTransfer) {
           bucket.items.push(i);
         }
-        amazonByDate.set(tx.date, bucket);
+        passthroughByAccountAndDate.set(groupKey, bucket);
       } else if (
-        meta.isMfTransfer &&
         tx.type !== "transfer" &&
         meta.signedAmount < 0 &&
-        tx.amount > 0
+        tx.amount > 0 &&
+        (meta.isMfTransfer || meta.isRealAccount)
       ) {
         anchorWithdrawalIndices.push(i);
       }
     }
 
-    const consumedAmazonStep = new Set<number>();
+    const consumedDiscountStep = new Set<number>();
     const anchorMatchedItemIndices = new Set<number>();
 
-    for (const bucket of amazonByDate.values()) {
+    for (const bucket of passthroughByAccountAndDate.values()) {
       if (bucket.discounts.length === 0 || bucket.items.length === 0) {
         continue;
       }
@@ -1617,26 +1534,54 @@ export function reconcileTransactions(
       }
 
       const unusedDiscounts = () =>
-        bucket.discounts.filter((idx) => !consumedAmazonStep.has(idx));
+        bucket.discounts.filter((idx) => !consumedDiscountStep.has(idx));
       const unusedShippings = () =>
-        bucket.shippings.filter((idx) => !consumedAmazonStep.has(idx));
+        bucket.shippings.filter((idx) => !consumedDiscountStep.has(idx));
 
-      // Step 4-1: 近接日（前後 5 日以内）の引き落とし実額（振替=1）をアンカーにした逆算一致
+      // Step 4-1: 近接日（前後 5 日以内）の連動先口座または残余引落（振替=1）をアンカーにした逆算一致
       const nearbyAnchors = anchorWithdrawalIndices
-        .filter(
-          (idx) =>
-            !consumedAmazonStep.has(idx) &&
-            diffDaysFromMs(bucket.orderDateMs, metaList[idx].dateMs) <=
-              AMAZON_ANCHOR_WINDOW_DAYS,
-        )
-        .sort(
-          (a, b) =>
+        .filter((idx) => {
+          if (consumedDiscountStep.has(idx)) {
+            return false;
+          }
+          const aMeta = metaList[idx];
+          const aTx = working[idx];
+          if (
+            diffDaysFromMs(bucket.orderDateMs, aMeta.dateMs) >
+            AMAZON_ANCHOR_WINDOW_DAYS
+          ) {
+            return false;
+          }
+          // 連動先が設定されている場合は連動先口座または振替=1 のみ許可
+          if (bucket.linkedAccountId) {
+            return (
+              aTx.accountId === bucket.linkedAccountId || aMeta.isMfTransfer
+            );
+          }
+          return aMeta.isMfTransfer;
+        })
+        .sort((a, b) => {
+          const aLinked =
+            bucket.linkedAccountId &&
+            working[a].accountId === bucket.linkedAccountId
+              ? 0
+              : 1;
+          const bLinked =
+            bucket.linkedAccountId &&
+            working[b].accountId === bucket.linkedAccountId
+              ? 0
+              : 1;
+          if (aLinked !== bLinked) {
+            return aLinked - bLinked;
+          }
+          return (
             diffDaysFromMs(bucket.orderDateMs, metaList[a].dateMs) -
-            diffDaysFromMs(bucket.orderDateMs, metaList[b].dateMs),
-        );
+            diffDaysFromMs(bucket.orderDateMs, metaList[b].dateMs)
+          );
+        });
 
       for (const itemIdx of bucket.items) {
-        if (consumedAmazonStep.has(itemIdx)) {
+        if (consumedDiscountStep.has(itemIdx)) {
           continue;
         }
         const availDiscounts = unusedDiscounts();
@@ -1651,7 +1596,7 @@ export function reconcileTransactions(
         let matchedShippingIdx = -1;
 
         for (const anchorIdx of nearbyAnchors) {
-          if (consumedAmazonStep.has(anchorIdx)) {
+          if (consumedDiscountStep.has(anchorIdx)) {
             continue;
           }
           const anchor = working[anchorIdx];
@@ -1704,19 +1649,20 @@ export function reconcileTransactions(
             matchedShippingIdx !== -1 ? working[matchedShippingIdx].amount : 0;
           const originalTotal = item.amount + shipAmount;
 
-          // アンカーと対になる別口座の同日・同額マイナス振替（銀行+デビット 2 段引き落とし）も回収
+          // アンカーと対になる別口座の同日・同額マイナス振替も回収
           const extraAnchors: number[] = [];
           const anchorAccKey = anchorMeta.accountKey;
           for (const otherIdx of nearbyAnchors) {
             if (
               otherIdx === matchedAnchorIdx ||
-              consumedAmazonStep.has(otherIdx)
+              consumedDiscountStep.has(otherIdx)
             ) {
               continue;
             }
             const other = working[otherIdx];
             const otherMeta = metaList[otherIdx];
             if (
+              otherMeta.isMfTransfer &&
               other.amount === anchor.amount &&
               diffDaysFromMs(anchorMeta.dateMs, otherMeta.dateMs) <= 1 &&
               otherMeta.accountKey !== anchorAccKey
@@ -1727,38 +1673,32 @@ export function reconcileTransactions(
           }
 
           const allAnchorIdxs = [matchedAnchorIdx, ...extraAnchors];
-          const bankAnchorIdx = allAnchorIdxs.find(
-            (idx) => metaList[idx].isBank,
+          const realAnchorIdx = allAnchorIdxs.find(
+            (idx) => metaList[idx].isRealAccount,
           );
-          const debitAnchorIdx = allAnchorIdxs.find(
-            (idx) => metaList[idx].isDebit,
-          );
-          const bankAnchor =
-            bankAnchorIdx !== undefined ? working[bankAnchorIdx] : undefined;
-          const debitAnchor =
-            debitAnchorIdx !== undefined ? working[debitAnchorIdx] : undefined;
+          const primaryAnchor =
+            realAnchorIdx !== undefined ? working[realAnchorIdx] : anchor;
           const resolvedAccountId =
-            bankAnchor?.accountId ??
-            debitAnchor?.accountId ??
-            anchor.accountId ??
-            item.accountId;
+            primaryAnchor.accountId ?? anchor.accountId ?? item.accountId;
 
-          const viaNames: string[] = [];
-          if (bankAnchor) {
-            viaNames.push(
-              getTxAccountDisplayName(bankAnchor, accountsById, rawEventsById),
-            );
-          }
-          if (debitAnchor) {
-            viaNames.push(
-              getTxAccountDisplayName(debitAnchor, accountsById, rawEventsById),
-            );
-          }
-          if (viaNames.length === 0) {
-            viaNames.push(
-              getTxAccountDisplayName(anchor, accountsById, rawEventsById),
-            );
-          }
+          const primaryAccountName =
+            resolvedAccountId !== null && resolvedAccountId !== undefined
+              ? (accountsById.get(resolvedAccountId)?.name ?? "")
+              : "";
+          const rawViaNames = [
+            ...allAnchorIdxs.map((idx) =>
+              getTxAccountDisplayName(
+                working[idx],
+                accountsById,
+                rawEventsById,
+              ),
+            ),
+            getTxAccountDisplayName(item, accountsById, rawEventsById),
+          ];
+          const viaNames = filterViaAccountsForDisplay(
+            primaryAccountName,
+            rawViaNames,
+          );
 
           const mergedRawIds = combineUniqueIds(
             item.rawEventIds,
@@ -1789,20 +1729,20 @@ export function reconcileTransactions(
           };
 
           for (const dIdx of matchedDiscountIdxs) {
-            consumedAmazonStep.add(dIdx);
+            consumedDiscountStep.add(dIdx);
           }
           if (matchedShippingIdx !== -1) {
-            consumedAmazonStep.add(matchedShippingIdx);
+            consumedDiscountStep.add(matchedShippingIdx);
           }
           for (const aIdx of allAnchorIdxs) {
-            consumedAmazonStep.add(aIdx);
+            consumedDiscountStep.add(aIdx);
           }
           anchorMatchedItemIndices.add(itemIdx);
           transferChainsMergedCount += 1;
         }
       }
 
-      // Step 4-2: 同日単一商品・定期おトク便の定率一致（5% / 10% / 15%）
+      // Step 4-2: 同日単一商品・定期購入等の定率一致（5% / 10% / 15%）
       const remainingDiscountsAfterStep1 = unusedDiscounts();
       const unanchoredItems = bucket.items.filter(
         (idx) => !anchorMatchedItemIndices.has(idx),
@@ -1841,7 +1781,7 @@ export function reconcileTransactions(
           updatedAt: now,
         };
         for (const dIdx of remainingDiscountsAfterStep1) {
-          consumedAmazonStep.add(dIdx);
+          consumedDiscountStep.add(dIdx);
         }
         transferChainsMergedCount += 1;
       } else if (
@@ -1850,7 +1790,7 @@ export function reconcileTransactions(
       ) {
         const matchedSubscriptionItems = new Set<number>();
         for (const dIdx of remainingDiscountsAfterStep1) {
-          if (consumedAmazonStep.has(dIdx)) {
+          if (consumedDiscountStep.has(dIdx)) {
             continue;
           }
           const disc = working[dIdx];
@@ -1895,7 +1835,7 @@ export function reconcileTransactions(
               },
               updatedAt: now,
             };
-            consumedAmazonStep.add(dIdx);
+            consumedDiscountStep.add(dIdx);
             matchedSubscriptionItems.add(bestItemIdx);
             transferChainsMergedCount += 1;
           }
@@ -1922,7 +1862,6 @@ export function reconcileTransactions(
               }
             }
             if (maxIdx === -1) {
-              // すべて 0 円になった場合は先頭商品にメタだけ紐付けて終了
               if (!appliedOnce && fallbackCandidates.length > 0) {
                 const headIdx = fallbackCandidates[0];
                 const target = working[headIdx];
@@ -1976,37 +1915,50 @@ export function reconcileTransactions(
           }
 
           if (appliedOnce) {
-            consumedAmazonStep.add(dIdx);
+            consumedDiscountStep.add(dIdx);
             transferChainsMergedCount += 1;
           }
         }
       }
     }
 
-    if (consumedAmazonStep.size > 0) {
-      working = working.filter((_, idx) => !consumedAmazonStep.has(idx));
+    if (consumedDiscountStep.size > 0) {
+      working = working.filter((_, idx) => !consumedDiscountStep.has(idx));
     }
   }
 
   // ===========================================================================
-  // Step 5: パターン 2 — デビットカード／Amazon 等の決済引き落とし連鎖
-  // （残余のマイナス `振替=1` + `-X [振替=0]`、金額バケット索引化・支出側対象厳格化）
+  // Step 5: パターン 2 — `linkBehavior: "merge_detail"` / 通過枠口座の決済引き落とし連鎖
+  // （名目・カテゴリを通過枠から連動先の実口座へ引き継ぎ、重複計上を解消）
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
     const consumedWithdrawals = new Set<number>();
     const withdrawalBuckets = new Map<number, number[]>();
-    const isCardOrDebitWithdrawalCache = new Map<number, boolean>();
+    const incomeBuckets = new Map<number, number[]>();
 
     for (let i = 0; i < working.length; i++) {
       const tx = working[i];
       const meta = metaList[i];
+      if (!tx.skipAutoReconcile && tx.type === "income" && tx.amount > 0) {
+        let incBucket = incomeBuckets.get(meta.absAmount);
+        if (!incBucket) {
+          incBucket = [];
+          incomeBuckets.set(meta.absAmount, incBucket);
+        }
+        incBucket.push(i);
+      }
       if (
         !tx.skipAutoReconcile &&
         tx.type !== "transfer" &&
-        meta.isMfTransfer &&
         meta.signedAmount < 0 &&
-        tx.amount > 0
+        tx.amount > 0 &&
+        (meta.isMfTransfer || meta.isRealAccount)
       ) {
         let bucket = withdrawalBuckets.get(meta.absAmount);
         if (!bucket) {
@@ -2016,20 +1968,6 @@ export function reconcileTransactions(
         bucket.push(i);
       }
     }
-
-    const checkIsCardOrDebitWithdrawal = (idx: number): boolean => {
-      const cached = isCardOrDebitWithdrawalCache.get(idx);
-      if (cached !== undefined) {
-        return cached;
-      }
-      const result = isCardOrDebitWithdrawalTx(
-        working[idx],
-        accountsById,
-        rawEventsById,
-      );
-      isCardOrDebitWithdrawalCache.set(idx, result);
-      return result;
-    };
 
     for (let i = 0; i < working.length; i++) {
       const exp = working[i];
@@ -2043,54 +1981,77 @@ export function reconcileTransactions(
         continue;
       }
 
+      // 対象は宣言的な通過枠（`showBalance === false` / `linkBehavior === "merge_detail"`）または口座なしのみ
+      // 実残高を持つ通常口座の独立した支出が他口座の引き落としを横取りするのを防止する
+      const isEligibleDetailSource =
+        expMeta.isPassthrough || exp.accountId === null;
+      if (!isEligibleDetailSource) {
+        continue;
+      }
+
+      // 同額の振替先入金（チャージ等）が別口座に存在する場合は、支出マージではなく Step 6/7 の振替ペア統合へ譲る
+      const candidateIncomes = incomeBuckets.get(expMeta.absAmount);
+      if (candidateIncomes && candidateIncomes.length > 0) {
+        const hasMatchingTransferIncome = candidateIncomes.some((incIdx) => {
+          const inc = working[incIdx];
+          const incMeta = metaList[incIdx];
+          if (inc.accountId === exp.accountId) {
+            return false;
+          }
+          if (diffDaysFromMs(expMeta.dateMs, incMeta.dateMs) > dateWindowDays) {
+            return false;
+          }
+          return hasTransferHint(exp, inc, accountsById, keywords);
+        });
+        if (hasMatchingTransferIncome) {
+          continue;
+        }
+      }
+
       const candidateWithdrawals = withdrawalBuckets.get(expMeta.absAmount);
       if (!candidateWithdrawals || candidateWithdrawals.length === 0) {
         continue;
       }
 
-      // 銀行・現金財布の独立した通常支出が他口座の振替を横取りするのを防止する
-      const isDirectEligibleExp =
-        expMeta.isDebit || expMeta.isAmazon || exp.accountId === null;
-      const isBankOrCashExp = expMeta.isBank || expMeta.isCash;
-      if (!isDirectEligibleExp && isBankOrCashExp) {
-        continue;
-      }
-
-      const maxWindow = expMeta.isAmazon
-        ? AMAZON_ANCHOR_WINDOW_DAYS
-        : Math.min(dateWindowDays, 3);
+      const maxWindow =
+        expMeta.linkBehavior === "merge_detail"
+          ? Math.max(dateWindowDays, AMAZON_ANCHOR_WINDOW_DAYS)
+          : Math.min(dateWindowDays, 3);
       const expAccKey = expMeta.accountKey;
       const usedAccountKeys = new Set<string>([expAccKey]);
       const matchedWithdrawals: number[] = [];
 
-      // 最大 2 件（例: 銀行[振替=1] + デビット[振替=1]）まで異なる口座の引き落としを 1 対 1 消費で統合
+      // 最大 2 ホップ（例: EC 通過枠 -> デビット通過枠 -> 実口座）まで 1 対 1 消費で統合
+      let targetLinkedId = expMeta.linkedAccountId;
       for (let hop = 0; hop < 2; hop++) {
         let bestWIdx = -1;
         let bestDiff = Number.POSITIVE_INFINITY;
         let bestPriority = -1;
 
         for (const wIdx of candidateWithdrawals) {
-          if (consumedWithdrawals.has(wIdx)) {
+          if (wIdx === i || consumedWithdrawals.has(wIdx)) {
             continue;
           }
+          const wTx = working[wIdx];
           const wMeta = metaList[wIdx];
           if (usedAccountKeys.has(wMeta.accountKey)) {
             continue;
           }
-          // デビット・Amazon・口座なし以外の支出側は、引き落とし側がカード／デビット系の場合のみ許可
-          if (!isDirectEligibleExp && !checkIsCardOrDebitWithdrawal(wIdx)) {
+
+          const isExactLinkedTarget =
+            targetLinkedId !== null && wTx.accountId === targetLinkedId;
+          // `linkedAccountId` が指定されている場合は、連動先一致または振替=1 を許可。
+          // 連動先未指定の通過枠・口座なしは `振替=1` のみ対象とする（通常の他口座支出を誤統合しない）
+          if (!isExactLinkedTarget && !wMeta.isMfTransfer) {
             continue;
           }
-          // 既に 1 件目の引き落としとマッチ済みなら、2 件目は 1 件目と同日/前後1日以内の銀行またはデビット連鎖に限定
+
           if (matchedWithdrawals.length > 0) {
             const firstMeta = metaList[matchedWithdrawals[0]];
             if (diffDaysFromMs(firstMeta.dateMs, wMeta.dateMs) > 1) {
               continue;
             }
-            if (!(
-              (firstMeta.isBank && wMeta.isDebit) ||
-              (firstMeta.isDebit && wMeta.isBank)
-            )) {
+            if (!isExactLinkedTarget && !wMeta.isRealAccount) {
               continue;
             }
           }
@@ -2099,11 +2060,14 @@ export function reconcileTransactions(
           if (diff > maxWindow) {
             continue;
           }
-          // 銀行・デビット口座を優先
-          const priority = wMeta.isBank ? 2 : wMeta.isDebit ? 1 : 0;
+          const priority = isExactLinkedTarget
+            ? 3
+            : wMeta.isRealAccount
+              ? 2
+              : 1;
           if (
-            diff < bestDiff ||
-            (diff === bestDiff && priority > bestPriority)
+            priority > bestPriority ||
+            (priority === bestPriority && diff < bestDiff)
           ) {
             bestDiff = diff;
             bestPriority = priority;
@@ -2117,57 +2081,39 @@ export function reconcileTransactions(
         consumedWithdrawals.add(bestWIdx);
         usedAccountKeys.add(metaList[bestWIdx].accountKey);
         matchedWithdrawals.push(bestWIdx);
+        // 1 ホップ目がさらに別の連動先を持つ通過枠であれば 2 ホップ目のターゲットを連鎖
+        if (
+          metaList[bestWIdx].isPassthrough &&
+          metaList[bestWIdx].linkedAccountId
+        ) {
+          targetLinkedId = metaList[bestWIdx].linkedAccountId;
+        } else {
+          break;
+        }
       }
 
       if (matchedWithdrawals.length > 0) {
-        const bankWIdx = matchedWithdrawals.find((idx) => metaList[idx].isBank);
-        const debitWIdx = matchedWithdrawals.find(
-          (idx) => metaList[idx].isDebit,
+        const realWIdx = matchedWithdrawals.find(
+          (idx) => metaList[idx].isRealAccount,
         );
-        const otherWIdx = matchedWithdrawals.find(
-          (idx) => idx !== bankWIdx && idx !== debitWIdx,
-        );
-        const bankW = bankWIdx !== undefined ? working[bankWIdx] : undefined;
-        const debitW = debitWIdx !== undefined ? working[debitWIdx] : undefined;
-        const otherW = otherWIdx !== undefined ? working[otherWIdx] : undefined;
+        const primaryW =
+          realWIdx !== undefined
+            ? working[realWIdx]
+            : working[matchedWithdrawals[matchedWithdrawals.length - 1]];
         const wTxs = matchedWithdrawals.map((idx) => working[idx]);
 
-        const resolvedAccountId =
-          bankW?.accountId ??
-          debitW?.accountId ??
-          otherW?.accountId ??
-          exp.accountId;
-
+        const resolvedAccountId = primaryW.accountId ?? exp.accountId;
         const primaryAccountName =
           resolvedAccountId !== null && resolvedAccountId !== undefined
             ? (accountsById.get(resolvedAccountId)?.name ?? "")
             : "";
 
-        const rawViaNames: string[] = [];
-        if (bankW) {
-          rawViaNames.push(
-            getTxAccountDisplayName(bankW, accountsById, rawEventsById),
-          );
-        }
-        if (debitW) {
-          rawViaNames.push(
-            getTxAccountDisplayName(debitW, accountsById, rawEventsById),
-          );
-        }
-        if (otherW) {
-          rawViaNames.push(
-            getTxAccountDisplayName(otherW, accountsById, rawEventsById),
-          );
-        }
-        // 元の支出側がデビットや Amazon 等の場合も経由情報として末尾に記録
-        const expAccName = getTxAccountDisplayName(
-          exp,
-          accountsById,
-          rawEventsById,
-        );
-        if (expAccName && expAccName !== "口座なし") {
-          rawViaNames.push(expAccName);
-        }
+        const rawViaNames = [
+          ...wTxs.map((w) =>
+            getTxAccountDisplayName(w, accountsById, rawEventsById),
+          ),
+          getTxAccountDisplayName(exp, accountsById, rawEventsById),
+        ];
         const viaNames = filterViaAccountsForDisplay(
           primaryAccountName,
           rawViaNames,
@@ -2204,7 +2150,12 @@ export function reconcileTransactions(
   // Step 6: パターン 1-b — 残余に対する従来のキーワード推定による振替ペア統合
   // ===========================================================================
   {
-    const metaList = buildTxStepMetaList(working, rawEventsById, accountsById);
+    const metaList = buildTxStepMetaList(
+      working,
+      rawEventsById,
+      accountsById,
+      accountCategoriesById,
+    );
     const amountBuckets = buildAmountBuckets(working);
     const consumedPair = new Set<number>();
     const createdPairs: Transaction[] = [];
@@ -2489,9 +2440,6 @@ export function reconcileTransactions(
       updatedAt: now,
     };
   });
-
-  // 電子マネー判定ヘルパーの未使用警告防止（将来の拡張や型整合用）
-  void isEmoneyTx;
 
   return {
     transactions: working,

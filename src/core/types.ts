@@ -5,8 +5,26 @@
  * 家計簿上の統合済み取引（`Transaction`）を分離する 2 層データモデルを採用する。
  */
 
-/** 口座の種別 */
-export type AccountType = "cash" | "bank" | "debit" | "credit" | "emoney";
+/** 口座の連動ルール種別 */
+export type AccountLinkBehavior = "none" | "merge_detail" | "auto_transfer";
+
+/** カスタム可能な口座カテゴリ（残高表示・総資産・使える残高の扱いを宣言） */
+export interface AccountCategory {
+  /** 口座カテゴリの一意識別子 */
+  id: string;
+  /** 口座カテゴリ名（例: 普通預金・現金 / ロック貯蓄・積立 / デビット・決済通過枠） */
+  name: string;
+  /** Material Symbols アイコン名 */
+  icon: string;
+  /** 口座一覧・残高ウィジェット・個別残高数式で残高を表示するか */
+  showBalance: boolean;
+  /** 総資産（総残高）に含めるか */
+  includeInTotalAssets: boolean;
+  /** 生活費・やりくり用の「使える残高」に含めるか */
+  includeInSpendable: boolean;
+  /** 表示順（昇順） */
+  sortOrder: number;
+}
 
 /** 口座情報 */
 export interface Account {
@@ -14,8 +32,12 @@ export interface Account {
   id: string;
   /** 口座名 */
   name: string;
-  /** 口座種別 */
-  type: AccountType;
+  /** 所属する口座カテゴリ ID（`AccountCategory.id`） */
+  categoryId: string;
+  /** 連動先の親口座 ID（例: デビットカード → 銀行口座） */
+  linkedAccountId?: string | null;
+  /** 連動先口座との自動統合ルール */
+  linkBehavior: AccountLinkBehavior;
   /** 初期残高（円） */
   initialBalance: number;
   /** 表示色（HEX・任意） */
@@ -35,7 +57,7 @@ export interface Account {
 /** カテゴリの収支区分 */
 export type CategoryKind = "expense" | "income";
 
-/** 取引カテゴリ */
+/** 取引カテゴリ（親子階層対応） */
 export interface Category {
   /** カテゴリの一意識別子 */
   id: string;
@@ -43,6 +65,8 @@ export interface Category {
   name: string;
   /** 支出 / 収入区分 */
   kind: CategoryKind;
+  /** 親カテゴリ ID（設定されている場合は小カテゴリ） */
+  parentId?: string | null;
   /** 表示色（HEX） */
   color: string;
   /** Material Symbols アイコン名 */
@@ -166,7 +190,7 @@ export interface Transaction {
 export type AccountMappingAction = "create" | "merge" | "unlinked";
 
 /** CSV カテゴリマッピングの割り当て方式 */
-export type CategoryMappingAction = "create" | "merge" | "uncategorized";
+export type CategoryMappingAction = "merge" | "custom_name" | "uncategorized";
 
 /** CSV インポート時の口座・カテゴリマッピング永続化ルール */
 export interface ImportMappingRule {
@@ -174,16 +198,18 @@ export interface ImportMappingRule {
   id: string;
   /** マッピング種別（口座 / カテゴリ） */
   kind: "account" | "category";
-  /** CSV 側の元名称（保有金融機関名 / 大項目名） */
+  /** CSV 側の元名称（保有金融機関名 / 大項目または「大項目 > 中項目」） */
   sourceKey: string;
   /** カテゴリマッピング時の収支区分 */
   categoryKind?: CategoryKind;
   /** 割り当てアクション */
   action: AccountMappingAction | CategoryMappingAction;
-  /** `merge` 時の対象 ID（または `create` で作成された ID） */
+  /** `merge` 時の対象 ID（または作成後の解決済み ID） */
   targetId?: string | null;
-  /** `create` 時の口座種別 */
-  accountType?: AccountType;
+  /** `create` 時の口座カテゴリ ID（`AccountCategory.id`） */
+  accountCategoryId?: string;
+  /** `custom_name` 時の指定カテゴリ名（例: `"食費 / 外食"`・`"給与"`） */
+  customCategoryName?: string;
   /** `create` 時のアイコン */
   icon?: string;
   /** `create` 時の表示色 */
@@ -317,7 +343,11 @@ export interface AppSettings {
 export interface AccountBalanceSummary {
   accountId: string;
   accountName: string;
-  accountType: AccountType;
+  categoryId: string;
+  categoryName: string;
+  showBalance: boolean;
+  includeInTotalAssets: boolean;
+  includeInSpendable: boolean;
   archived: boolean;
   initialBalance: number;
   incomeTotal: number;
@@ -390,6 +420,15 @@ export interface BudgetProgress {
   /** 予算上限を超過しているか */
   isOverBudget: boolean;
 }
+
+/** 初期口座カテゴリの固定 ID 定数 */
+export const DEFAULT_ACCOUNT_CATEGORY_IDS = {
+  bankCash: "acc-cat-bank-cash",
+  emoney: "acc-cat-emoney",
+  lockedSavings: "acc-cat-locked-savings",
+  passthrough: "acc-cat-passthrough",
+  credit: "acc-cat-credit",
+} as const;
 
 /** 初期口座の固定 ID 定数 */
 export const DEFAULT_ACCOUNT_IDS = {

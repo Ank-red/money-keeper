@@ -6,6 +6,7 @@
  */
 
 import {
+  createDefaultAccountCategories,
   createDefaultAppSettings,
   createDefaultCustomPages,
   type MoneyKeeperDatabase,
@@ -16,26 +17,28 @@ import {
   PIN_MAX_ITERATIONS,
   PIN_MIN_ITERATIONS,
 } from "./pinLock";
-import type {
-  Account,
-  AccountType,
-  AppSettings,
-  Budget,
-  Category,
-  CategoryKind,
-  CustomPage,
-  ImportMappingRule,
-  MarkdownWidget,
-  MarkdownWidgetSpan,
-  RawEvent,
-  RawEventSource,
-  Transaction,
-  TransactionReconciliationMeta,
-  TransactionType,
+import {
+  type Account,
+  type AccountCategory,
+  type AccountLinkBehavior,
+  type AppSettings,
+  type Budget,
+  type Category,
+  type CategoryKind,
+  type CustomPage,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
+  type ImportMappingRule,
+  type MarkdownWidget,
+  type MarkdownWidgetSpan,
+  type RawEvent,
+  type RawEventSource,
+  type Transaction,
+  type TransactionReconciliationMeta,
+  type TransactionType,
 } from "./types";
 
 /** バックアップ形式の現在スキーマバージョン（単一最新スキーマ） */
-export const BACKUP_SCHEMA_VERSION = 4;
+export const BACKUP_SCHEMA_VERSION = 5;
 
 /** インポート・バックアップファイルの最大許可サイズ（16 MB） */
 export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
@@ -63,6 +66,7 @@ export function validateImportFileSize(
 
 /** バックアップ内の全テーブルデータ集合 */
 export interface MoneyKeeperBackupData {
+  accountCategories?: AccountCategory[];
   accounts: Account[];
   categories: Category[];
   rawEvents: RawEvent[];
@@ -83,6 +87,7 @@ export interface MoneyKeeperBackup {
 
 /** バックアップ復元時の件数サマリ */
 export interface BackupSummaryCounts {
+  accountCategories: number;
   accounts: number;
   categories: number;
   rawEvents: number;
@@ -92,12 +97,10 @@ export interface BackupSummaryCounts {
   customPages: number;
 }
 
-const VALID_ACCOUNT_TYPES = new Set<AccountType>([
-  "cash",
-  "bank",
-  "debit",
-  "credit",
-  "emoney",
+const VALID_ACCOUNT_LINK_BEHAVIORS = new Set<AccountLinkBehavior>([
+  "none",
+  "merge_detail",
+  "auto_transfer",
 ]);
 const VALID_CATEGORY_KINDS = new Set<CategoryKind>(["expense", "income"]);
 const VALID_RAW_SOURCES = new Set<RawEventSource>([
@@ -178,7 +181,47 @@ function assertSafeMoneyAmount(val: unknown, label: string): number {
   return num;
 }
 
-function validateAccounts(rawList: unknown): Account[] {
+function validateAccountCategories(rawList: unknown): AccountCategory[] {
+  if (rawList === undefined) {
+    return createDefaultAccountCategories();
+  }
+  if (!Array.isArray(rawList)) {
+    throw new Error("accountCategories テーブルが配列ではありません。");
+  }
+  if (rawList.length === 0) {
+    return createDefaultAccountCategories();
+  }
+  return rawList.map((entry, idx) => {
+    if (!isPlainRecord(entry)) {
+      throw new Error(`accountCategories[${idx}] の形式が不正です。`);
+    }
+    const id = assertNonEmptyString(entry.id, `accountCategories[${idx}].id`);
+    const name = assertNonEmptyString(
+      entry.name,
+      `accountCategories[${idx}].name`,
+    );
+    return {
+      id,
+      name,
+      icon:
+        typeof entry.icon === "string" && entry.icon.trim().length > 0
+          ? entry.icon.trim()
+          : "account_balance_wallet",
+      showBalance: entry.showBalance !== false,
+      includeInTotalAssets: entry.includeInTotalAssets !== false,
+      includeInSpendable: entry.includeInSpendable !== false,
+      sortOrder:
+        typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
+          ? entry.sortOrder
+          : idx,
+    };
+  });
+}
+
+function validateAccounts(
+  rawList: unknown,
+  validCategoryIds: ReadonlySet<string>,
+): Account[] {
   if (!Array.isArray(rawList)) {
     throw new Error("accounts テーブルが配列ではありません。");
   }
@@ -187,18 +230,36 @@ function validateAccounts(rawList: unknown): Account[] {
       "accounts テーブルが空（0 件）のバックアップは復元できません。",
     );
   }
+  const fallbackCategoryId =
+    validCategoryIds.values().next().value ??
+    DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash;
   return rawList.map((entry, idx) => {
     if (!isPlainRecord(entry)) {
       throw new Error(`accounts[${idx}] の形式が不正です。`);
     }
     const id = assertNonEmptyString(entry.id, `accounts[${idx}].id`);
     const name = assertNonEmptyString(entry.name, `accounts[${idx}].name`);
-    if (
-      typeof entry.type !== "string" ||
-      !VALID_ACCOUNT_TYPES.has(entry.type as AccountType)
-    ) {
-      throw new Error(`accounts[${idx}].type が不正です。`);
-    }
+    const rawCategoryId = assertNonEmptyString(
+      entry.categoryId,
+      `accounts[${idx}].categoryId`,
+    );
+    const categoryId = validCategoryIds.has(rawCategoryId)
+      ? rawCategoryId
+      : fallbackCategoryId;
+    const linkBehavior: AccountLinkBehavior =
+      typeof entry.linkBehavior === "string" &&
+      VALID_ACCOUNT_LINK_BEHAVIORS.has(
+        entry.linkBehavior as AccountLinkBehavior,
+      )
+        ? (entry.linkBehavior as AccountLinkBehavior)
+        : "none";
+    const linkedAccountId =
+      entry.linkedAccountId === null
+        ? null
+        : typeof entry.linkedAccountId === "string" &&
+            entry.linkedAccountId.trim().length > 0
+          ? entry.linkedAccountId.trim()
+          : null;
     const initialBalance = assertSafeMoneyAmount(
       entry.initialBalance,
       `accounts[${idx}].initialBalance`,
@@ -211,7 +272,9 @@ function validateAccounts(rawList: unknown): Account[] {
     return {
       id,
       name,
-      type: entry.type as AccountType,
+      categoryId,
+      linkedAccountId,
+      linkBehavior,
       initialBalance,
       color: typeof entry.color === "string" ? entry.color : undefined,
       icon: typeof entry.icon === "string" ? entry.icon : undefined,
@@ -239,10 +302,17 @@ function validateCategories(rawList: unknown): Category[] {
     ) {
       throw new Error(`categories[${idx}].kind が不正です。`);
     }
+    const parentId =
+      entry.parentId === null
+        ? null
+        : typeof entry.parentId === "string" && entry.parentId.trim().length > 0
+          ? entry.parentId.trim()
+          : null;
     return {
       id,
       name,
       kind: entry.kind as CategoryKind,
+      parentId,
       color: typeof entry.color === "string" ? entry.color : "#90a4ae",
       icon: typeof entry.icon === "string" ? entry.icon : "category",
       sortOrder:
@@ -572,6 +642,7 @@ function validateImportMappingRules(
     const action =
       entry.action === "create" ||
       entry.action === "merge" ||
+      entry.action === "custom_name" ||
       entry.action === "unlinked" ||
       entry.action === "uncategorized"
         ? entry.action
@@ -583,10 +654,15 @@ function validateImportMappingRules(
       entry.categoryKind === "expense" || entry.categoryKind === "income"
         ? entry.categoryKind
         : undefined;
-    const accountType =
-      typeof entry.accountType === "string" &&
-      VALID_ACCOUNT_TYPES.has(entry.accountType as AccountType)
-        ? (entry.accountType as AccountType)
+    const accountCategoryId =
+      typeof entry.accountCategoryId === "string" &&
+      entry.accountCategoryId.trim().length > 0
+        ? entry.accountCategoryId.trim()
+        : undefined;
+    const customCategoryName =
+      typeof entry.customCategoryName === "string" &&
+      entry.customCategoryName.trim().length > 0
+        ? entry.customCategoryName.trim()
         : undefined;
     return {
       id,
@@ -600,7 +676,8 @@ function validateImportMappingRules(
           : typeof entry.targetId === "string"
             ? entry.targetId
             : undefined,
-      accountType,
+      accountCategoryId,
+      customCategoryName,
       icon: typeof entry.icon === "string" ? entry.icon : undefined,
       color: typeof entry.color === "string" ? entry.color : undefined,
       updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
@@ -620,6 +697,9 @@ export function createBackupPayload(
     appName: "MoneyKeeper",
     exportedAt: now,
     data: {
+      accountCategories: structuredClone(
+        data.accountCategories ?? createDefaultAccountCategories(),
+      ),
       accounts: structuredClone(data.accounts),
       categories: structuredClone(data.categories),
       rawEvents: structuredClone(data.rawEvents),
@@ -684,7 +764,9 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
 
   const now = new Date().toISOString();
   const data = parsed.data;
-  const accounts = validateAccounts(data.accounts);
+  const accountCategories = validateAccountCategories(data.accountCategories);
+  const validCategoryIds = new Set(accountCategories.map((c) => c.id));
+  const accounts = validateAccounts(data.accounts, validCategoryIds);
   const categories = validateCategories(data.categories);
   const rawEvents = validateRawEvents(data.rawEvents);
   const transactions = validateTransactions(data.transactions);
@@ -704,6 +786,7 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
         ? parsed.exportedAt
         : now,
     data: {
+      accountCategories,
       accounts,
       categories,
       rawEvents,
@@ -721,6 +804,7 @@ export function summarizeBackupCounts(
   backup: MoneyKeeperBackup,
 ): BackupSummaryCounts {
   return {
+    accountCategories: backup.data.accountCategories?.length ?? 0,
     accounts: backup.data.accounts.length,
     categories: backup.data.categories.length,
     rawEvents: backup.data.rawEvents.length,
@@ -740,6 +824,7 @@ export async function exportDatabaseBackup(
   const snapshot = await database.transaction(
     "r",
     [
+      database.accountCategories,
       database.accounts,
       database.categories,
       database.rawEvents,
@@ -751,6 +836,7 @@ export async function exportDatabaseBackup(
     ],
     async (): Promise<MoneyKeeperBackupData> => {
       const [
+        accountCategories,
         accounts,
         categories,
         rawEvents,
@@ -760,6 +846,7 @@ export async function exportDatabaseBackup(
         customPages,
         importMappingRules,
       ] = await Promise.all([
+        database.accountCategories.toArray(),
         database.accounts.toArray(),
         database.categories.toArray(),
         database.rawEvents.toArray(),
@@ -771,6 +858,7 @@ export async function exportDatabaseBackup(
       ]);
 
       return {
+        accountCategories,
         accounts,
         categories,
         rawEvents,
@@ -798,6 +886,7 @@ export async function importDatabaseBackup(
   await database.transaction(
     "rw",
     [
+      database.accountCategories,
       database.accounts,
       database.categories,
       database.rawEvents,
@@ -809,6 +898,7 @@ export async function importDatabaseBackup(
     ],
     async () => {
       await Promise.all([
+        database.accountCategories.clear(),
         database.accounts.clear(),
         database.categories.clear(),
         database.rawEvents.clear(),
@@ -820,6 +910,9 @@ export async function importDatabaseBackup(
       ]);
 
       const { data } = validated;
+      if (data.accountCategories && data.accountCategories.length > 0) {
+        await database.accountCategories.bulkPut(data.accountCategories);
+      }
       if (data.accounts.length > 0) {
         await database.accounts.bulkPut(data.accounts);
       }

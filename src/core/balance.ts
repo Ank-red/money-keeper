@@ -7,6 +7,7 @@
 import {
   type Account,
   type AccountBalanceSummary,
+  type AccountCategory,
   type Budget,
   type BudgetProgress,
   type Category,
@@ -18,11 +19,41 @@ import {
 } from "./types";
 
 /**
+ * 親子カテゴリ構造を考慮した表示用ラベル（例: `食費 / 外食` または `給与`）を生成する
+ */
+export function formatCategoryDisplayName(
+  category: Category | undefined,
+  categoriesById?: ReadonlyMap<string, Category>,
+): string {
+  if (!category) {
+    return "未分類";
+  }
+  if (category.parentId && categoriesById) {
+    const parent = categoriesById.get(category.parentId);
+    if (parent && parent.id !== category.id) {
+      return `${parent.name} / ${category.name}`;
+    }
+  }
+  return category.name;
+}
+
+/**
+ * 変数識別子として安全な名前へ正規化する（数式パーサーおよび挿入チップ共通）
+ */
+export function normalizeFormulaIdentifierKey(raw: string): string {
+  return raw
+    .trim()
+    .replace(/[\s・\-/／()（）【】[\]「」『』.,:：]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
+
+/**
  * 指定口座の現在残高および収支・振替内訳を算出する
  */
 export function calculateAccountBalance(
   account: Account,
   transactions: readonly Transaction[],
+  accountCategoriesById?: ReadonlyMap<string, AccountCategory>,
 ): AccountBalanceSummary {
   let incomeTotal = 0;
   let expenseTotal = 0;
@@ -56,10 +87,20 @@ export function calculateAccountBalance(
     transferInTotal -
     transferOutTotal;
 
+  const accountCategory = accountCategoriesById?.get(account.categoryId);
+
   return {
     accountId: account.id,
     accountName: account.name,
-    accountType: account.type,
+    categoryId: account.categoryId,
+    categoryName: accountCategory?.name ?? "未設定",
+    showBalance: accountCategory ? accountCategory.showBalance : true,
+    includeInTotalAssets: accountCategory
+      ? accountCategory.includeInTotalAssets
+      : true,
+    includeInSpendable: accountCategory
+      ? accountCategory.includeInSpendable
+      : true,
     archived: account.archived,
     initialBalance: account.initialBalance,
     incomeTotal,
@@ -76,14 +117,18 @@ export function calculateAccountBalance(
 export function calculateAllAccountBalances(
   accounts: readonly Account[],
   transactions: readonly Transaction[],
+  accountCategories?: readonly AccountCategory[],
 ): AccountBalanceSummary[] {
+  const catMap = accountCategories
+    ? new Map(accountCategories.map((cat) => [cat.id, cat]))
+    : undefined;
   return accounts.map((account) =>
-    calculateAccountBalance(account, transactions),
+    calculateAccountBalance(account, transactions, catMap),
   );
 }
 
 /**
- * 口座残高サマリ一覧から総資産額を算出する
+ * 口座残高サマリ一覧から総資産額（`includeInTotalAssets === true`）を算出する
  *
  * 既定ではアーカイブ済み口座を除外する。
  */
@@ -94,6 +139,31 @@ export function calculateTotalAssets(
   let total = 0;
   for (const summary of balances) {
     if (!includeArchived && summary.archived) {
+      continue;
+    }
+    if (!summary.includeInTotalAssets) {
+      continue;
+    }
+    total += summary.currentBalance;
+  }
+  return total;
+}
+
+/**
+ * 口座残高サマリ一覧から「使える残高」（`includeInSpendable === true`）を算出する
+ *
+ * ロック貯金やデビット通過枠・アーカイブ済み口座を除外した流動資産合計を返す。
+ */
+export function calculateSpendableBalance(
+  balances: readonly AccountBalanceSummary[],
+  includeArchived: boolean = false,
+): number {
+  let total = 0;
+  for (const summary of balances) {
+    if (!includeArchived && summary.archived) {
+      continue;
+    }
+    if (!summary.includeInSpendable) {
       continue;
     }
     total += summary.currentBalance;
@@ -204,6 +274,7 @@ export function calculateDailyCashflows(
  * カテゴリ別の支出合計と構成比を算出する（支出額降順）
  *
  * `yearMonth` を指定した場合は対象月の支出のみを集計する。
+ * 小カテゴリは `親カテゴリ / 小カテゴリ` の表示名で出力する。
  */
 export function calculateCategoryExpenses(
   transactions: readonly Transaction[],
@@ -253,7 +324,9 @@ export function calculateCategoryExpenses(
 
     summaries.push({
       categoryId,
-      categoryName: category?.name ?? "未分類",
+      categoryName: category
+        ? formatCategoryDisplayName(category, categoryMap)
+        : "未分類",
       color: category?.color ?? "#9e9e9e",
       icon: category?.icon ?? "label",
       amount: stats.amount,
@@ -270,23 +343,41 @@ export function calculateCategoryExpenses(
 
 /**
  * 単一の予算設定に対する消化状況を算出する
+ *
+ * 親カテゴリに予算が設定されている場合は、配下の小カテゴリの支出も合算する。
  */
 export function calculateBudgetProgress(
   budget: Budget,
   transactions: readonly Transaction[],
   targetYearMonth?: string,
+  categories?: readonly Category[],
 ): BudgetProgress {
   const effectiveYearMonth = budget.yearMonth ?? targetYearMonth;
   const scopedTransactions = effectiveYearMonth
     ? filterTransactionsByMonth(transactions, effectiveYearMonth)
     : transactions;
 
+  let matchedCategoryIds: Set<string> | null = null;
+  if (budget.categoryId) {
+    matchedCategoryIds = new Set([budget.categoryId]);
+    if (categories) {
+      for (const cat of categories) {
+        if (cat.parentId === budget.categoryId) {
+          matchedCategoryIds.add(cat.id);
+        }
+      }
+    }
+  }
+
   let spentAmount = 0;
   for (const tx of scopedTransactions) {
     if (tx.type !== "expense" || tx.excludeFromSummary) {
       continue;
     }
-    if (budget.categoryId && tx.categoryId !== budget.categoryId) {
+    if (
+      matchedCategoryIds &&
+      (!tx.categoryId || !matchedCategoryIds.has(tx.categoryId))
+    ) {
       continue;
     }
     spentAmount += Math.abs(tx.amount);
@@ -317,39 +408,44 @@ export function calculateAllBudgetProgresses(
   budgets: readonly Budget[],
   transactions: readonly Transaction[],
   targetYearMonth: string,
+  categories?: readonly Category[],
 ): BudgetProgress[] {
   return budgets
     .filter(
       (budget) => !budget.yearMonth || budget.yearMonth === targetYearMonth,
     )
     .map((budget) =>
-      calculateBudgetProgress(budget, transactions, targetYearMonth),
+      calculateBudgetProgress(
+        budget,
+        transactions,
+        targetYearMonth,
+        categories,
+      ),
     );
-}
-
-/**
- * 変数識別子として安全な名前へ正規化する
- */
-function normalizeIdentifierKey(raw: string): string {
-  return raw
-    .trim()
-    .replace(/[\s・\-/／()（）]+/g, "_")
-    .replace(/^_+|_+$/g, "");
 }
 
 /**
  * 数式パーサー（`formulaParser.ts`）へ渡す安全な集計変数マップを構築する
  *
- * 日本語名および英語エイリアス双方を登録し、動的計算ウィジェットやカスタムページから参照可能にする。
+ * - `使える残高` / `流動残高` / `spendable_balance`
+ * - `総残高` / `総資産` / `total_assets`
+ * - 表示対象口座ごとの `残高_<正規化口座名>`（ロック貯金も含み、`showBalance: false` の通過枠は除外）
+ * - 親カテゴリ（配下小カテゴリ合算）および小カテゴリ（`親_子`・単体名）の当月支出
  */
 export function buildFormulaVariables(
   accounts: readonly Account[],
   transactions: readonly Transaction[],
   categories: readonly Category[],
   yearMonth: string,
+  accountCategories?: readonly AccountCategory[],
 ): Map<string, number> {
-  const balances = calculateAllAccountBalances(accounts, transactions);
+  const balances = calculateAllAccountBalances(
+    accounts,
+    transactions,
+    accountCategories,
+  );
   const totalAssets = calculateTotalAssets(balances, false);
+  const spendableBalance = calculateSpendableBalance(balances, false);
   const monthly = calculateMonthlySummary(transactions, yearMonth);
   const categoryExpenses = calculateCategoryExpenses(
     transactions,
@@ -357,10 +453,15 @@ export function buildFormulaVariables(
     yearMonth,
   );
   const activeAccountsCount = accounts.filter((a) => !a.archived).length;
+  const categoriesById = new Map(categories.map((c) => [c.id, c]));
 
   const vars = new Map<string, number>();
 
   // 基本集計変数（日本語 + 英語エイリアス）
+  vars.set("使える残高", spendableBalance);
+  vars.set("流動残高", spendableBalance);
+  vars.set("spendable_balance", spendableBalance);
+
   vars.set("総残高", totalAssets);
   vars.set("総資産", totalAssets);
   vars.set("total_assets", totalAssets);
@@ -389,39 +490,77 @@ export function buildFormulaVariables(
   vars.set("口座数", activeAccountsCount);
   vars.set("account_count", activeAccountsCount);
 
-  // 全支出カテゴリをまず 0 で初期化してから実績を上書きする
-  for (const category of categories) {
-    if (category.archived || category.kind !== "expense") {
-      continue;
-    }
-    const safeName = normalizeIdentifierKey(category.name);
-    if (safeName) {
-      vars.set(safeName, 0);
-      vars.set(`今月使った${safeName}`, 0);
-      vars.set(`今月の${safeName}`, 0);
-    }
-  }
-
+  // カテゴリ別当月実績マップ（直接支出＋親カテゴリへの配下合算）
+  const directExpenseByCategoryId = new Map<string, number>();
   for (const item of categoryExpenses) {
-    const safeName = normalizeIdentifierKey(item.categoryName);
-    if (safeName) {
-      vars.set(safeName, item.amount);
-      vars.set(`今月使った${safeName}`, item.amount);
-      vars.set(`今月の${safeName}`, item.amount);
+    directExpenseByCategoryId.set(item.categoryId, item.amount);
+  }
+  const rolledUpExpenseByCategoryId = new Map<string, number>(
+    directExpenseByCategoryId,
+  );
+  for (const cat of categories) {
+    if (cat.parentId) {
+      const childAmount = directExpenseByCategoryId.get(cat.id) ?? 0;
+      if (childAmount > 0) {
+        rolledUpExpenseByCategoryId.set(
+          cat.parentId,
+          (rolledUpExpenseByCategoryId.get(cat.parentId) ?? 0) + childAmount,
+        );
+      }
     }
   }
 
-  // 有効口座の残高を口座名でも参照可能にする（既存キーを上書きしない）
-  for (const balance of balances) {
-    if (balance.archived) {
+  // まず親カテゴリ（または単体カテゴリ）を登録（配下小カテゴリ合算値）
+  for (const category of categories) {
+    if (category.archived || category.kind !== "expense" || category.parentId) {
       continue;
     }
-    const safeName = normalizeIdentifierKey(balance.accountName);
-    if (safeName && !vars.has(safeName)) {
-      vars.set(safeName, balance.currentBalance);
+    const safeName = normalizeFormulaIdentifierKey(category.name);
+    const amount = rolledUpExpenseByCategoryId.get(category.id) ?? 0;
+    if (safeName) {
+      vars.set(safeName, amount);
+      vars.set(`今月使った${safeName}`, amount);
+      vars.set(`今月の${safeName}`, amount);
     }
+  }
+
+  // 小カテゴリを `親名_小名`（および重複しない場合は `小名` 単体）で登録
+  for (const category of categories) {
+    if (
+      category.archived ||
+      category.kind !== "expense" ||
+      !category.parentId
+    ) {
+      continue;
+    }
+    const parent = categoriesById.get(category.parentId);
+    const amount = directExpenseByCategoryId.get(category.id) ?? 0;
+    const childKey = normalizeFormulaIdentifierKey(category.name);
+    const parentKey = parent ? normalizeFormulaIdentifierKey(parent.name) : "";
+    if (parentKey && childKey) {
+      const fullKey = `${parentKey}_${childKey}`;
+      vars.set(fullKey, amount);
+      vars.set(`今月使った${fullKey}`, amount);
+      vars.set(`今月の${fullKey}`, amount);
+    }
+    if (childKey && !vars.has(childKey)) {
+      vars.set(childKey, amount);
+      vars.set(`今月使った${childKey}`, amount);
+      vars.set(`今月の${childKey}`, amount);
+    }
+  }
+
+  // 表示対象口座（`showBalance === true`・非アーカイブ、ロック貯金含む）の残高を登録
+  for (const balance of balances) {
+    if (balance.archived || !balance.showBalance) {
+      continue;
+    }
+    const safeName = normalizeFormulaIdentifierKey(balance.accountName);
     if (safeName) {
       vars.set(`残高_${safeName}`, balance.currentBalance);
+      if (!vars.has(safeName)) {
+        vars.set(safeName, balance.currentBalance);
+      }
     }
   }
 

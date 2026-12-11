@@ -10,10 +10,12 @@ import { sanitizeCustomCss } from "./cssSanitizer";
 import { isValidPinIterations } from "./pinLock";
 import {
   type Account,
+  type AccountCategory,
   type AppSettings,
   type Budget,
   type Category,
   type CustomPage,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_ACCOUNT_IDS,
   DEFAULT_CATEGORY_IDS,
   DEFAULT_HOME_PAGE_ID,
@@ -29,7 +31,7 @@ import {
 } from "./types";
 
 /** データベース名（新スキーマ用に分離し旧開発端末 DB との競合を防止） */
-export const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v2";
+export const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v3";
 
 /** HEX カラー文字列の妥当性検証パターン */
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
@@ -120,7 +122,8 @@ export function createDefaultCustomPages(
           markdown: [
             "Markdown と `{{数式}}`・`{{ブロック:...}}` を組み合わせて自由にカスタマイズできます。",
             "",
-            "- 現在の総残高: **{{総残高}} 円**",
+            "- 使える残高（流動資産）: **{{使える残高}} 円**",
+            "- 総資産残高: **{{総残高}} 円**",
             "- 今月の収支差額: **{{今月の収支}} 円**",
             "- 収入の 20% 目安から食費を引いた余力: **{{ROUND(今月の収入 * 0.2 - 食費)}} 円**",
           ].join("\n"),
@@ -412,6 +415,7 @@ export function sanitizeAppSettings(
 
 /** MoneyKeeper 用 Dexie データベースクラス（クリーン単一スキーマ） */
 export class MoneyKeeperDatabase extends Dexie {
+  accountCategories!: EntityTable<AccountCategory, "id">;
   accounts!: EntityTable<Account, "id">;
   categories!: EntityTable<Category, "id">;
   rawEvents!: EntityTable<RawEvent, "id">;
@@ -424,8 +428,9 @@ export class MoneyKeeperDatabase extends Dexie {
   constructor(name: string = MONEY_KEEPER_DB_NAME) {
     super(name);
     this.version(1).stores({
-      accounts: "id, type, sortOrder, archived",
-      categories: "id, kind, sortOrder, archived",
+      accountCategories: "id, sortOrder",
+      accounts: "id, categoryId, linkedAccountId, sortOrder, archived",
+      categories: "id, kind, parentId, sortOrder, archived",
       rawEvents:
         "id, source, occurredDate, externalId, [source+externalId], importedAt",
       transactions: "id, date, type, accountId, toAccountId, categoryId",
@@ -440,6 +445,57 @@ export class MoneyKeeperDatabase extends Dexie {
 /** アプリ全体で共有する既定の Dexie インスタンス */
 export const db = new MoneyKeeperDatabase();
 
+/** 初期シード用の口座カテゴリ一覧を生成する */
+export function createDefaultAccountCategories(): AccountCategory[] {
+  return [
+    {
+      id: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+      name: "普通預金・現金",
+      icon: "account_balance",
+      showBalance: true,
+      includeInTotalAssets: true,
+      includeInSpendable: true,
+      sortOrder: 0,
+    },
+    {
+      id: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
+      name: "電子マネー・IC",
+      icon: "contactless",
+      showBalance: true,
+      includeInTotalAssets: true,
+      includeInSpendable: true,
+      sortOrder: 1,
+    },
+    {
+      id: DEFAULT_ACCOUNT_CATEGORY_IDS.lockedSavings,
+      name: "ロック貯蓄・積立",
+      icon: "savings",
+      showBalance: true,
+      includeInTotalAssets: true,
+      includeInSpendable: false,
+      sortOrder: 2,
+    },
+    {
+      id: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
+      name: "デビット・決済通過枠",
+      icon: "credit_card",
+      showBalance: false,
+      includeInTotalAssets: false,
+      includeInSpendable: false,
+      sortOrder: 3,
+    },
+    {
+      id: DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
+      name: "クレジットカード",
+      icon: "credit_score",
+      showBalance: true,
+      includeInTotalAssets: true,
+      includeInSpendable: true,
+      sortOrder: 4,
+    },
+  ];
+}
+
 /** 初期シード用の固定口座一覧を生成する */
 export function createDefaultAccounts(
   now: string = new Date().toISOString(),
@@ -448,7 +504,9 @@ export function createDefaultAccounts(
     {
       id: DEFAULT_ACCOUNT_IDS.cash,
       name: "現金",
-      type: "cash",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+      linkedAccountId: null,
+      linkBehavior: "none",
       initialBalance: 0,
       icon: "payments",
       sortOrder: 0,
@@ -459,7 +517,9 @@ export function createDefaultAccounts(
     {
       id: DEFAULT_ACCOUNT_IDS.bankMain,
       name: "銀行口座",
-      type: "bank",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+      linkedAccountId: null,
+      linkBehavior: "none",
       initialBalance: 0,
       icon: "account_balance",
       sortOrder: 1,
@@ -470,7 +530,9 @@ export function createDefaultAccounts(
     {
       id: DEFAULT_ACCOUNT_IDS.emoney,
       name: "電子マネー",
-      type: "emoney",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
+      linkedAccountId: null,
+      linkBehavior: "none",
       initialBalance: 0,
       icon: "contactless",
       sortOrder: 2,
@@ -481,7 +543,9 @@ export function createDefaultAccounts(
     {
       id: DEFAULT_ACCOUNT_IDS.credit,
       name: "クレジットカード",
-      type: "credit",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
+      linkedAccountId: null,
+      linkBehavior: "none",
       initialBalance: 0,
       icon: "credit_card",
       sortOrder: 3,
@@ -607,12 +671,18 @@ export async function seedInitialData(
   await database.transaction(
     "rw",
     [
+      database.accountCategories,
       database.accounts,
       database.categories,
       database.appSettings,
       database.customPages,
     ],
     async () => {
+      if ((await database.accountCategories.count()) === 0) {
+        await database.accountCategories.bulkAdd(
+          createDefaultAccountCategories(),
+        );
+      }
       if ((await database.accounts.count()) === 0) {
         await database.accounts.bulkAdd(createDefaultAccounts(now));
       }
