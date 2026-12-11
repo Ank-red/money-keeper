@@ -53,18 +53,34 @@ body > nav.bottom.app-bottom-nav {
   height: calc(5rem + env(safe-area-inset-bottom, 0px));
 }
 
-body > dialog#nav-drawer {
+body > nav.bottom.app-bottom-nav > a > span {
+  white-space: nowrap;
+  font-size: 0.72rem;
+}
+
+body > dialog.app-nav-drawer {
   padding-top: max(
     1rem,
     env(safe-area-inset-top, 0px),
     env(titlebar-area-height, 0px)
   );
   padding-bottom: max(1rem, env(safe-area-inset-bottom, 0px));
+}
+
+body > dialog#nav-drawer-left {
   padding-left: max(1rem, env(safe-area-inset-left, 0px));
+}
+
+body > dialog#nav-drawer-right {
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
 }
 
 main.responsive {
   padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+.app-bottom-spacer {
+  block-size: calc(5.5rem + env(safe-area-inset-bottom, 0px));
 }
 
 /* View Transitions API 画面遷移アニメーション */
