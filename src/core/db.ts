@@ -1,8 +1,8 @@
 /**
- * MoneyKeeper IndexedDB (Dexie.js) 永続化基盤（v2 スキーマ対応）
+ * MoneyKeeper IndexedDB (Dexie.js) 永続化基盤
  *
- * 初回起動時の固定 ID シード、旧プロトタイプ時代の `localStorage` データからの
- * 1 回限り安全移行、および Dexie v1 → v2 非破壊マイグレーションを担う。
+ * Markdown ウィジェット式カスタムページと全画面共通 3 系統メニューを前提とした
+ * クリーンな単一スキーマと初回シード・締め出し防止正規化を提供する。
  */
 
 import Dexie, { type EntityTable } from "dexie";
@@ -14,11 +14,10 @@ import {
   type Budget,
   type Category,
   type CustomPage,
-  type DashboardWidgetConfig,
-  type DashboardWidgetType,
   DEFAULT_ACCOUNT_IDS,
   DEFAULT_CATEGORY_IDS,
-  DEFAULT_DASHBOARD_ORDER,
+  DEFAULT_HOME_PAGE_ID,
+  DEFAULT_HOME_PAGE_SLUG,
   DEFAULT_MENU_LAYOUT_ITEMS,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
@@ -29,172 +28,106 @@ import {
   type Transaction,
 } from "./types";
 
-/** データベース名 */
-export const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB";
-
-/** 旧 localStorage 移行完了を記録するキー */
-const LEGACY_MIGRATION_FLAG_KEY = "mk:legacy-migrated-v1";
+/** データベース名（新スキーマ用に分離し旧開発端末 DB との競合を防止） */
+export const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v2";
 
 /** HEX カラー文字列の妥当性検証パターン */
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-/** 日付文字列（YYYY-MM-DD）の妥当性検証パターン */
-const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-/** 既定のメニューレイアウト設定を生成する */
-export function createDefaultMenuLayoutConfig(): MenuLayoutConfig {
-  return {
-    items: DEFAULT_MENU_LAYOUT_ITEMS.map((item) => ({ ...item })),
-    lockMenuEditingWithPin: false,
-  };
+/** カスタムページ用メニュー項目 ID を生成する */
+export function buildCustomPageMenuItemId(pageId: string): string {
+  return `page:${pageId}`;
 }
 
-/**
- * 任意のメニューレイアウト設定を標準項目と整合させて正規化する
- *
- * v1 からの移行や将来新ルートが増えた場合でも既存順序を維持しつつ不足項目を末尾補完する。
- */
-export function normalizeMenuLayoutConfig(
-  raw: Partial<MenuLayoutConfig> | undefined,
-): MenuLayoutConfig {
-  const defaultConfig = createDefaultMenuLayoutConfig();
-  if (!raw || !Array.isArray(raw.items) || raw.items.length === 0) {
-    return {
-      ...defaultConfig,
-      lockMenuEditingWithPin: Boolean(raw?.lockMenuEditingWithPin),
-    };
-  }
-
-  const defaultById = new Map(defaultConfig.items.map((i) => [i.id, i]));
-  const seenIds = new Set<string>();
-  const normalized: MenuLayoutItem[] = [];
-
-  for (const item of raw.items) {
-    if (!item || typeof item.id !== "string" || seenIds.has(item.id)) {
-      continue;
-    }
-    const base = defaultById.get(item.id);
-    if (!base) {
-      continue;
-    }
-    seenIds.add(item.id);
-    normalized.push({
-      id: base.id,
-      path: base.path,
-      label:
-        typeof item.label === "string" && item.label.trim().length > 0
-          ? item.label.trim()
-          : base.label,
-      icon:
-        typeof item.icon === "string" && item.icon.trim().length > 0
-          ? item.icon.trim()
-          : base.icon,
-      showInAppBar:
-        typeof item.showInAppBar === "boolean"
-          ? item.showInAppBar
-          : base.showInAppBar,
-      showInTabBar:
-        typeof item.showInTabBar === "boolean"
-          ? item.showInTabBar
-          : base.showInTabBar,
-      showInDrawer:
-        typeof item.showInDrawer === "boolean"
-          ? item.showInDrawer
-          : base.showInDrawer,
-      sortOrder: normalized.length,
-    });
-  }
-
-  for (const base of defaultConfig.items) {
-    if (!seenIds.has(base.id)) {
-      normalized.push({
-        ...base,
-        sortOrder: normalized.length,
-      });
-    }
-  }
-
-  return {
-    items: normalized,
-    lockMenuEditingWithPin: Boolean(raw.lockMenuEditingWithPin),
-  };
-}
-
-const DEFAULT_WIDGET_METADATA: Record<
-  string,
-  { type: DashboardWidgetType; title: string; description: string }
-> = {
-  summary: {
-    type: "summary",
-    title: "今月の収支",
-    description: "選択中の月の収入・支出サマリ",
-  },
-  categories: {
-    type: "categories",
-    title: "カテゴリ別支出",
-    description: "今月の支出割合が高いカテゴリ",
-  },
-  balances: {
-    type: "balances",
-    title: "総資産残高",
-    description: "有効口座の合算残高",
-  },
-  recent: {
-    type: "recent",
-    title: "最近の取引",
-    description: "直近に登録された取引",
-  },
-};
-
-/**
- * 既定または指定順から初期ダッシュボードウィジェット一覧を生成する
- */
-export function createDefaultDashboardWidgets(
-  order: readonly string[] = DEFAULT_DASHBOARD_ORDER,
-): DashboardWidgetConfig[] {
-  const uniqueOrder = Array.from(
-    new Set([
-      ...order.filter((id) => id in DEFAULT_WIDGET_METADATA),
-      ...DEFAULT_DASHBOARD_ORDER,
-    ]),
+/** 有効になっているメニュー系統（下タブバー・左ドロワー・右ドロワー）の数を返す */
+export function countEnabledMenuSystems(
+  layout: Pick<
+    MenuLayoutConfig,
+    "enableTabBar" | "enableLeftDrawer" | "enableRightDrawer"
+  >,
+): number {
+  return (
+    (layout.enableTabBar ? 1 : 0) +
+    (layout.enableLeftDrawer ? 1 : 0) +
+    (layout.enableRightDrawer ? 1 : 0)
   );
+}
 
-  return uniqueOrder.map((id, index) => {
-    const meta = DEFAULT_WIDGET_METADATA[id];
-    return {
-      id,
-      type: meta.type,
-      title: meta.title,
-      description: meta.description,
-      sortOrder: index,
-      enabled: true,
-    };
-  });
+/** 現在有効なメニュー系統の中で「設定（settings）」が表示 ON になっている箇所数を返す */
+export function countActiveSettingsPlacements(
+  layout: MenuLayoutConfig,
+): number {
+  const settingsItem = layout.items.find((item) => item.id === "settings");
+  if (!settingsItem) {
+    return 0;
+  }
+  return (
+    (layout.enableTabBar && settingsItem.showInTabBar ? 1 : 0) +
+    (layout.enableLeftDrawer && settingsItem.showInLeftDrawer ? 1 : 0) +
+    (layout.enableRightDrawer && settingsItem.showInRightDrawer ? 1 : 0)
+  );
 }
 
 /**
- * 初回起動時用のサンプルカスタムページを生成する
+ * 初期シード用の「ホーム」カスタムページ一覧を生成する
  */
 export function createDefaultCustomPages(
   now: string = new Date().toISOString(),
 ): CustomPage[] {
   return [
     {
-      id: "page-welcome-memo",
-      slug: "budget-notes",
-      title: "家計メモ",
-      icon: "edit_note",
-      markdown: [
-        "# 今月の振り返りメモ",
-        "",
-        "カスタムページでは Markdown に加えて `{{数式}}` で現在の集計値を安全に埋め込めます。",
-        "",
-        "- 現在の総残高: **{{総残高}} 円**",
-        "- 今月の収入: **{{今月の収入}} 円**",
-        "- 今月の支出: **{{今月の支出}} 円**",
-        "- 今月の収支差額: **{{今月の収支}} 円**",
-        "- 収入の 20% 目安から食費を差し引いた余力: **{{ROUND(今月の収入 * 0.2 - 食費)}} 円**",
-      ].join("\n"),
+      id: DEFAULT_HOME_PAGE_ID,
+      slug: DEFAULT_HOME_PAGE_SLUG,
+      title: "ホーム",
+      icon: "home",
+      widgets: [
+        {
+          id: "widget-home-summary",
+          title: "今月の収支",
+          span: "half",
+          markdown: "{{ブロック:今月の収支}}",
+          sortOrder: 0,
+          enabled: true,
+        },
+        {
+          id: "widget-home-balances",
+          title: "総資産・口座残高",
+          span: "half",
+          markdown: "{{ブロック:口座残高}}",
+          sortOrder: 1,
+          enabled: true,
+        },
+        {
+          id: "widget-home-categories",
+          title: "カテゴリ別支出",
+          span: "half",
+          markdown: "{{ブロック:カテゴリ別支出}}",
+          sortOrder: 2,
+          enabled: true,
+        },
+        {
+          id: "widget-home-recent",
+          title: "最近の取引",
+          span: "half",
+          markdown: "{{ブロック:最近の取引(5)}}",
+          sortOrder: 3,
+          enabled: true,
+        },
+        {
+          id: "widget-home-memo",
+          title: "今月の振り返りメモ",
+          span: "full",
+          markdown: [
+            "Markdown と `{{数式}}`・`{{ブロック:...}}` を組み合わせて自由にカスタマイズできます。",
+            "",
+            "- 現在の総残高: **{{総残高}} 円**",
+            "- 今月の収支差額: **{{今月の収支}} 円**",
+            "- 収入の 20% 目安から食費を引いた余力: **{{ROUND(今月の収入 * 0.2 - 食費)}} 円**",
+          ].join("\n"),
+          sortOrder: 4,
+          enabled: true,
+        },
+      ],
       sortOrder: 0,
       createdAt: now,
       updatedAt: now,
@@ -202,14 +135,219 @@ export function createDefaultCustomPages(
   ];
 }
 
+function buildDefaultMenuItemsForPages(
+  customPages: readonly CustomPage[],
+): MenuLayoutItem[] {
+  const sortedPages = [...customPages].sort(
+    (a, b) => a.sortOrder - b.sortOrder,
+  );
+  const homePage = sortedPages.find(
+    (p) => p.id === DEFAULT_HOME_PAGE_ID || p.slug === DEFAULT_HOME_PAGE_SLUG,
+  );
+  const otherPages = sortedPages.filter((p) => p !== homePage);
+
+  const items: MenuLayoutItem[] = [];
+  if (homePage) {
+    items.push({
+      id: buildCustomPageMenuItemId(homePage.id),
+      path: `pages/${homePage.slug}`,
+      label: homePage.title,
+      icon: homePage.icon || "home",
+      showInTabBar: true,
+      showInLeftDrawer: true,
+      showInRightDrawer: false,
+      sortOrder: 0,
+      isCustomPage: true,
+    });
+  }
+
+  for (const base of DEFAULT_MENU_LAYOUT_ITEMS) {
+    items.push({ ...base });
+  }
+
+  for (const page of otherPages) {
+    items.push({
+      id: buildCustomPageMenuItemId(page.id),
+      path: `pages/${page.slug}`,
+      label: page.title,
+      icon: page.icon || "article",
+      showInTabBar: false,
+      showInLeftDrawer: true,
+      showInRightDrawer: false,
+      sortOrder: items.length,
+      isCustomPage: true,
+    });
+  }
+
+  return items.map((item, sortOrder) => ({ ...item, sortOrder }));
+}
+
+/** 既定のメニューレイアウト設定を生成する */
+export function createDefaultMenuLayoutConfig(
+  customPages: readonly CustomPage[] = createDefaultCustomPages(),
+): MenuLayoutConfig {
+  return {
+    enableTabBar: true,
+    enableLeftDrawer: true,
+    enableRightDrawer: false,
+    items: buildDefaultMenuItemsForPages(customPages),
+    lockMenuEditingWithPin: false,
+  };
+}
+
 /**
- * v1 の `AppSettings` レコードを非破壊で v2 スキーマへアップグレードする
+ * メニューレイアウト設定を標準項目＋カスタムページと整合させ、
+ * 締め出し防止の不変条件を強制する純粋関数
+ *
+ * 不変条件 1: `enableTabBar` / `enableLeftDrawer` / `enableRightDrawer` のうち最低 1 つは `true`
+ * 不変条件 2: 有効（`true`）な系統の中に `id === "settings"` が表示 ON の箇所が最低 1 つあること
  */
-export function upgradeAppSettingsV1ToV2(
+export function validateAndNormalizeMenuLayout(
+  raw: Partial<MenuLayoutConfig> | undefined,
+  customPages: readonly CustomPage[] = createDefaultCustomPages(),
+): MenuLayoutConfig {
+  const defaultConfig = createDefaultMenuLayoutConfig(customPages);
+
+  let enableTabBar =
+    typeof raw?.enableTabBar === "boolean"
+      ? raw.enableTabBar
+      : defaultConfig.enableTabBar;
+  let enableLeftDrawer =
+    typeof raw?.enableLeftDrawer === "boolean"
+      ? raw.enableLeftDrawer
+      : defaultConfig.enableLeftDrawer;
+  let enableRightDrawer =
+    typeof raw?.enableRightDrawer === "boolean"
+      ? raw.enableRightDrawer
+      : defaultConfig.enableRightDrawer;
+
+  // 不変条件 1: 3 系統すべて OFF は禁止（下タブバーを安全側で ON に補正）
+  if (!enableTabBar && !enableLeftDrawer && !enableRightDrawer) {
+    enableTabBar = true;
+  }
+
+  const baseItems = buildDefaultMenuItemsForPages(customPages);
+  const baseById = new Map(baseItems.map((item) => [item.id, item]));
+  const seenIds = new Set<string>();
+  const normalizedItems: MenuLayoutItem[] = [];
+
+  if (Array.isArray(raw?.items) && raw.items.length > 0) {
+    for (const entry of raw.items) {
+      if (!entry || typeof entry.id !== "string" || seenIds.has(entry.id)) {
+        continue;
+      }
+      const base = baseById.get(entry.id);
+      if (!base) {
+        continue;
+      }
+      seenIds.add(entry.id);
+      normalizedItems.push({
+        id: base.id,
+        path: base.path,
+        label: base.isCustomPage
+          ? base.label
+          : typeof entry.label === "string" && entry.label.trim().length > 0
+            ? entry.label.trim()
+            : base.label,
+        icon: base.isCustomPage
+          ? base.icon
+          : typeof entry.icon === "string" && entry.icon.trim().length > 0
+            ? entry.icon.trim()
+            : base.icon,
+        showInTabBar:
+          typeof entry.showInTabBar === "boolean"
+            ? entry.showInTabBar
+            : base.showInTabBar,
+        showInLeftDrawer:
+          typeof entry.showInLeftDrawer === "boolean"
+            ? entry.showInLeftDrawer
+            : base.showInLeftDrawer,
+        showInRightDrawer:
+          typeof entry.showInRightDrawer === "boolean"
+            ? entry.showInRightDrawer
+            : base.showInRightDrawer,
+        sortOrder: normalizedItems.length,
+        isCustomPage: base.isCustomPage,
+      });
+    }
+  }
+
+  // 未登録の初期ホームは先頭、それ以外の不足項目・新規カスタムページは末尾へ補完
+  const missingHead: MenuLayoutItem[] = [];
+  const missingTail: MenuLayoutItem[] = [];
+  for (const base of baseItems) {
+    if (!seenIds.has(base.id)) {
+      if (base.id === buildCustomPageMenuItemId(DEFAULT_HOME_PAGE_ID)) {
+        missingHead.push({ ...base });
+      } else {
+        missingTail.push({ ...base });
+      }
+    }
+  }
+
+  const mergedItems = [...missingHead, ...normalizedItems, ...missingTail].map(
+    (item, sortOrder) => ({ ...item, sortOrder }),
+  );
+
+  // 不変条件 2: 有効なメニュー系統内に「設定（settings）」が最低 1 箇所 ON であること
+  const settingsIdx = mergedItems.findIndex((item) => item.id === "settings");
+  if (settingsIdx >= 0) {
+    const settingsItem = mergedItems[settingsIdx];
+    const hasVisibleSettings =
+      (enableTabBar && settingsItem.showInTabBar) ||
+      (enableLeftDrawer && settingsItem.showInLeftDrawer) ||
+      (enableRightDrawer && settingsItem.showInRightDrawer);
+
+    if (!hasVisibleSettings) {
+      mergedItems[settingsIdx] = {
+        ...settingsItem,
+        showInTabBar: enableTabBar ? true : settingsItem.showInTabBar,
+        showInLeftDrawer:
+          !enableTabBar && enableLeftDrawer
+            ? true
+            : settingsItem.showInLeftDrawer,
+        showInRightDrawer:
+          !enableTabBar && !enableLeftDrawer && enableRightDrawer
+            ? true
+            : settingsItem.showInRightDrawer,
+      };
+    }
+  }
+
+  return {
+    enableTabBar,
+    enableLeftDrawer,
+    enableRightDrawer,
+    items: mergedItems,
+    lockMenuEditingWithPin: Boolean(raw?.lockMenuEditingWithPin),
+  };
+}
+
+/** 既定のアプリ設定を生成する */
+export function createDefaultAppSettings(
+  now: string = new Date().toISOString(),
+  customPages: readonly CustomPage[] = createDefaultCustomPages(now),
+): AppSettings {
+  return {
+    id: DEFAULT_SETTINGS_ID,
+    themeColor: DEFAULT_THEME_COLOR,
+    themeMode: "auto",
+    reducedMotion: "auto",
+    customCss: "",
+    menuLayout: createDefaultMenuLayoutConfig(customPages),
+    updatedAt: now,
+  };
+}
+
+/**
+ * 任意の `AppSettings` 入力を検証・サニタイズし、締め出し防止を保証した最新形式へ正規化する
+ */
+export function sanitizeAppSettings(
   existing: Partial<AppSettings> | undefined,
+  customPages: readonly CustomPage[] = createDefaultCustomPages(),
   now: string = new Date().toISOString(),
 ): AppSettings {
-  const defaults = createDefaultAppSettings(now);
+  const defaults = createDefaultAppSettings(now, customPages);
   if (!existing) {
     return defaults;
   }
@@ -234,13 +372,6 @@ export function upgradeAppSettingsV1ToV2(
       ? existing.reducedMotion
       : defaults.reducedMotion;
 
-  const dashboardOrder =
-    Array.isArray(existing.dashboardOrder) && existing.dashboardOrder.length > 0
-      ? existing.dashboardOrder.filter(
-          (item): item is string => typeof item === "string",
-        )
-      : defaults.dashboardOrder;
-
   const customCss =
     typeof existing.customCss === "string"
       ? sanitizeCustomCss(existing.customCss).css
@@ -264,12 +395,14 @@ export function upgradeAppSettingsV1ToV2(
     themeColor,
     themeMode,
     reducedMotion,
-    dashboardOrder,
     customCss,
     pinHash: hasCompletePin ? pinHash : undefined,
     pinSalt: hasCompletePin ? pinSalt : undefined,
     pinIterations: hasCompletePin ? pinIterations : undefined,
-    menuLayout: normalizeMenuLayoutConfig(existing.menuLayout),
+    menuLayout: validateAndNormalizeMenuLayout(
+      existing.menuLayout,
+      customPages,
+    ),
     updatedAt:
       typeof existing.updatedAt === "string" && existing.updatedAt.length > 0
         ? existing.updatedAt
@@ -277,7 +410,7 @@ export function upgradeAppSettingsV1ToV2(
   };
 }
 
-/** MoneyKeeper 用 Dexie データベースクラス */
+/** MoneyKeeper 用 Dexie データベースクラス（クリーン単一スキーマ） */
 export class MoneyKeeperDatabase extends Dexie {
   accounts!: EntityTable<Account, "id">;
   categories!: EntityTable<Category, "id">;
@@ -285,7 +418,6 @@ export class MoneyKeeperDatabase extends Dexie {
   transactions!: EntityTable<Transaction, "id">;
   budgets!: EntityTable<Budget, "id">;
   appSettings!: EntityTable<AppSettings, "id">;
-  dashboardWidgets!: EntityTable<DashboardWidgetConfig, "id">;
   customPages!: EntityTable<CustomPage, "id">;
   importMappingRules!: EntityTable<ImportMappingRule, "id">;
 
@@ -294,79 +426,14 @@ export class MoneyKeeperDatabase extends Dexie {
     this.version(1).stores({
       accounts: "id, type, sortOrder, archived",
       categories: "id, kind, sortOrder, archived",
-      rawEvents: "id, source, occurredDate, externalId, importedAt",
+      rawEvents:
+        "id, source, occurredDate, externalId, [source+externalId], importedAt",
       transactions: "id, date, type, accountId, toAccountId, categoryId",
       budgets: "id, categoryId, yearMonth",
       appSettings: "id",
+      customPages: "id, slug, sortOrder",
+      importMappingRules: "id, [kind+sourceKey], kind, sourceKey",
     });
-
-    this.version(2)
-      .stores({
-        accounts: "id, type, sortOrder, archived",
-        categories: "id, kind, sortOrder, archived",
-        rawEvents: "id, source, occurredDate, externalId, importedAt",
-        transactions: "id, date, type, accountId, toAccountId, categoryId",
-        budgets: "id, categoryId, yearMonth",
-        appSettings: "id",
-        dashboardWidgets: "id, type, sortOrder, enabled",
-        customPages: "id, slug, sortOrder",
-      })
-      .upgrade(async (tx) => {
-        const now = new Date().toISOString();
-        const settingsTable = tx.table<Partial<AppSettings>, string>(
-          "appSettings",
-        );
-        const existingSettings = await settingsTable.get(DEFAULT_SETTINGS_ID);
-        const upgradedSettings = upgradeAppSettingsV1ToV2(
-          existingSettings,
-          now,
-        );
-        await settingsTable.put(upgradedSettings);
-
-        const widgetsTable = tx.table<DashboardWidgetConfig, string>(
-          "dashboardWidgets",
-        );
-        if ((await widgetsTable.count()) === 0) {
-          await widgetsTable.bulkPut(
-            createDefaultDashboardWidgets(upgradedSettings.dashboardOrder),
-          );
-        }
-      });
-
-    this.version(3)
-      .stores({
-        accounts: "id, type, sortOrder, archived",
-        categories: "id, kind, sortOrder, archived",
-        rawEvents:
-          "id, source, occurredDate, externalId, [source+externalId], importedAt",
-        transactions: "id, date, type, accountId, toAccountId, categoryId",
-        budgets: "id, categoryId, yearMonth",
-        appSettings: "id",
-        dashboardWidgets: "id, type, sortOrder, enabled",
-        customPages: "id, slug, sortOrder",
-        importMappingRules: "id, [kind+sourceKey], kind, sourceKey",
-      })
-      .upgrade(async (tx) => {
-        const rawTable = tx.table<RawEvent, string>("rawEvents");
-        await rawTable.toCollection().modify((raw) => {
-          if (raw.externalId === undefined) {
-            raw.externalId = null;
-          }
-          if (
-            raw.source === "csv" &&
-            raw.payload &&
-            raw.payload.connectorId === "moneyforward-csv"
-          ) {
-            raw.source = "moneyforward-csv";
-            if (
-              typeof raw.externalId === "string" &&
-              raw.externalId.startsWith("mf:")
-            ) {
-              raw.externalId = raw.externalId.slice(3);
-            }
-          }
-        });
-      });
   }
 }
 
@@ -530,26 +597,8 @@ export function createDefaultCategories(): Category[] {
   ];
 }
 
-/** 既定のアプリ設定を生成する */
-export function createDefaultAppSettings(
-  now: string = new Date().toISOString(),
-): AppSettings {
-  return {
-    id: DEFAULT_SETTINGS_ID,
-    themeColor: DEFAULT_THEME_COLOR,
-    themeMode: "auto",
-    reducedMotion: "auto",
-    dashboardOrder: [...DEFAULT_DASHBOARD_ORDER],
-    customCss: "",
-    menuLayout: createDefaultMenuLayoutConfig(),
-    updatedAt: now,
-  };
-}
-
 /**
- * 初回起動時のみ固定 ID で初期口座・基本カテゴリ・既定設定・初期ウィジェット・サンプルページをシードする
- *
- * 既存データがあるテーブルには手を付けないため、リロードしても ID は一切変化しない。
+ * 初回起動時のみ固定 ID で初期口座・基本カテゴリ・初期「ホーム」ページ・既定設定をシードする
  */
 export async function seedInitialData(
   database: MoneyKeeperDatabase = db,
@@ -561,7 +610,6 @@ export async function seedInitialData(
       database.accounts,
       database.categories,
       database.appSettings,
-      database.dashboardWidgets,
       database.customPages,
     ],
     async () => {
@@ -571,232 +619,35 @@ export async function seedInitialData(
       if ((await database.categories.count()) === 0) {
         await database.categories.bulkAdd(createDefaultCategories());
       }
+      let pages = await database.customPages.orderBy("sortOrder").toArray();
+      if (pages.length === 0) {
+        pages = createDefaultCustomPages(now);
+        await database.customPages.bulkAdd(pages);
+      }
       const existingSettings =
         await database.appSettings.get(DEFAULT_SETTINGS_ID);
-      const isBrandNewInstall = !existingSettings;
       if (!existingSettings) {
-        await database.appSettings.add(createDefaultAppSettings(now));
+        await database.appSettings.add(createDefaultAppSettings(now, pages));
       } else {
-        // v1 から持ち上がった設定の欠落フィールドを補完する
-        const normalized = upgradeAppSettingsV1ToV2(existingSettings, now);
-        await database.appSettings.put(normalized);
-      }
-      if ((await database.dashboardWidgets.count()) === 0) {
-        const order =
-          existingSettings?.dashboardOrder ?? DEFAULT_DASHBOARD_ORDER;
-        await database.dashboardWidgets.bulkAdd(
-          createDefaultDashboardWidgets(order),
+        await database.appSettings.put(
+          sanitizeAppSettings(existingSettings, pages, now),
         );
-      }
-      if (isBrandNewInstall && (await database.customPages.count()) === 0) {
-        await database.customPages.bulkAdd(createDefaultCustomPages(now));
       }
     },
   );
 }
 
-/** 旧 localStorage 取引レコードの安全な取り出し用型 */
-interface LegacyTransactionRecord {
-  id?: unknown;
-  date?: unknown;
-  amount?: unknown;
-  description?: unknown;
-  payee?: unknown;
-  accountId?: unknown;
-  type?: unknown;
-}
-
-/** 旧 dashboardOrder（数値 ID `"1".."4"`）から新カード ID への変換マップ */
-const LEGACY_DASHBOARD_ID_MAP: Record<string, string> = {
-  "1": "summary",
-  "2": "categories",
-  "3": "balances",
-  "4": "recent",
-};
-
-/**
- * 旧 `localStorage` (`transactions` / `dashboardOrder` / `userThemeColor`) から
- * Dexie へ 1 回限り安全に移行するヘルパー
- */
-export async function migrateLegacyLocalStorage(
-  database: MoneyKeeperDatabase = db,
-  storage?: Storage,
-): Promise<boolean> {
-  const resolvedStorage =
-    storage ??
-    (typeof globalThis.localStorage !== "undefined"
-      ? globalThis.localStorage
-      : undefined);
-  if (!resolvedStorage) {
-    return false;
-  }
-
-  try {
-    if (resolvedStorage.getItem(LEGACY_MIGRATION_FLAG_KEY) === "1") {
-      return false;
-    }
-
-    const now = new Date().toISOString();
-    let migratedAny = false;
-
-    // 1. 旧 transactions の移行
-    const rawTransactionsJson = resolvedStorage.getItem("transactions");
-    if (rawTransactionsJson) {
-      const parsed: unknown = JSON.parse(rawTransactionsJson);
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const existingAccounts = await database.accounts.toArray();
-        const validAccountIds = new Set(existingAccounts.map((a) => a.id));
-        const fallbackAccountId =
-          existingAccounts[0]?.id ?? DEFAULT_ACCOUNT_IDS.cash;
-
-        const rawEventsToInsert: RawEvent[] = [];
-        const transactionsToInsert: Transaction[] = [];
-
-        for (const entry of parsed) {
-          if (!entry || typeof entry !== "object") {
-            continue;
-          }
-          const rec = entry as LegacyTransactionRecord;
-          const numericAmount =
-            typeof rec.amount === "number" && Number.isFinite(rec.amount)
-              ? Math.abs(rec.amount)
-              : 0;
-          if (numericAmount <= 0) {
-            continue;
-          }
-
-          const date =
-            typeof rec.date === "string" && ISO_DATE_PATTERN.test(rec.date)
-              ? rec.date
-              : now.slice(0, 10);
-          const txType =
-            rec.type === "income" || rec.type === "expense"
-              ? rec.type
-              : "expense";
-          const txId =
-            typeof rec.id === "string" && rec.id.trim().length > 0
-              ? rec.id.trim()
-              : crypto.randomUUID();
-          const rawAccountId =
-            typeof rec.accountId === "string" ? rec.accountId : "";
-          const resolvedAccountId = validAccountIds.has(rawAccountId)
-            ? rawAccountId
-            : fallbackAccountId;
-          const description =
-            typeof rec.description === "string" ? rec.description.trim() : "";
-          const payee = typeof rec.payee === "string" ? rec.payee.trim() : "";
-
-          const rawEventId = `legacy-${txId}`;
-          rawEventsToInsert.push({
-            id: rawEventId,
-            source: "legacy_migration",
-            externalId: txId,
-            importedAt: now,
-            occurredDate: date,
-            amount: txType === "expense" ? -numericAmount : numericAmount,
-            description,
-            payee: payee || undefined,
-            accountId: resolvedAccountId,
-            payload: { ...rec },
-          });
-
-          transactionsToInsert.push({
-            id: txId,
-            date,
-            type: txType,
-            amount: numericAmount,
-            accountId: resolvedAccountId,
-            categoryId:
-              txType === "expense"
-                ? DEFAULT_CATEGORY_IDS.expenseOther
-                : DEFAULT_CATEGORY_IDS.incomeOther,
-            payee,
-            description,
-            rawEventIds: [rawEventId],
-            createdAt: now,
-            updatedAt: now,
-          });
-        }
-
-        if (transactionsToInsert.length > 0) {
-          await database.transaction(
-            "rw",
-            [database.rawEvents, database.transactions],
-            async () => {
-              await database.rawEvents.bulkPut(rawEventsToInsert);
-              await database.transactions.bulkPut(transactionsToInsert);
-            },
-          );
-          migratedAny = true;
-        }
-      }
-    }
-
-    // 2. 旧 dashboardOrder / userThemeColor の移行
-    const rawOrderJson = resolvedStorage.getItem("dashboardOrder");
-    const rawThemeColor = resolvedStorage.getItem("userThemeColor");
-    if (rawOrderJson || rawThemeColor) {
-      const currentSettings = upgradeAppSettingsV1ToV2(
-        await database.appSettings.get(DEFAULT_SETTINGS_ID),
-        now,
-      );
-
-      let nextDashboardOrder = currentSettings.dashboardOrder;
-      if (rawOrderJson) {
-        const parsedOrder: unknown = JSON.parse(rawOrderJson);
-        if (Array.isArray(parsedOrder)) {
-          const mappedOrder = parsedOrder
-            .filter((item): item is string => typeof item === "string")
-            .map((id) => LEGACY_DASHBOARD_ID_MAP[id] ?? id)
-            .filter((id) => DEFAULT_DASHBOARD_ORDER.includes(id));
-
-          const uniqueOrder = Array.from(new Set(mappedOrder));
-          const missingIds = DEFAULT_DASHBOARD_ORDER.filter(
-            (id) => !uniqueOrder.includes(id),
-          );
-          if (uniqueOrder.length > 0) {
-            nextDashboardOrder = [...uniqueOrder, ...missingIds];
-            migratedAny = true;
-          }
-        }
-      }
-
-      let nextThemeColor = currentSettings.themeColor;
-      if (rawThemeColor && HEX_COLOR_PATTERN.test(rawThemeColor.trim())) {
-        nextThemeColor = rawThemeColor.trim();
-        migratedAny = true;
-      }
-
-      await database.appSettings.put({
-        ...currentSettings,
-        dashboardOrder: nextDashboardOrder,
-        themeColor: nextThemeColor,
-        updatedAt: now,
-      });
-    }
-
-    resolvedStorage.setItem(LEGACY_MIGRATION_FLAG_KEY, "1");
-    return migratedAny;
-  } catch {
-    // 破損した localStorage やアクセス制限環境でもアプリ起動を阻害しない
-    return false;
-  }
-}
-
 let defaultDbInitPromise: Promise<void> | null = null;
 
 /**
- * データベースを初期化する（初期シード＋旧 localStorage からの 1 回限り移行）
+ * データベースを初期化する（初期シードを実行）
  */
 export async function initializeDatabase(
   database: MoneyKeeperDatabase = db,
 ): Promise<void> {
   if (database === db) {
     if (!defaultDbInitPromise) {
-      defaultDbInitPromise = (async () => {
-        await seedInitialData(database);
-        await migrateLegacyLocalStorage(database);
-      })().catch((err) => {
+      defaultDbInitPromise = seedInitialData(database).catch((err) => {
         defaultDbInitPromise = null;
         throw err;
       });
@@ -805,7 +656,6 @@ export async function initializeDatabase(
   }
 
   await seedInitialData(database);
-  await migrateLegacyLocalStorage(database);
 }
 
 /**

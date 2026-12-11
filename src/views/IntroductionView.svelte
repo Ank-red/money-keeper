@@ -1,10 +1,15 @@
 <script lang="ts">
   import Img01 from "../assets/Introduction/01.webp";
   import Img02 from "../assets/Introduction/02.webp";
+  import { DEFAULT_HOME_PAGE_SLUG } from "../core/types";
+  import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
 
   const getStart = () => {
-    routerState.navigate("dashboard");
+    const targetPath = ledgerState.initialized
+      ? ledgerState.getDefaultHomePagePath()
+      : `pages/${DEFAULT_HOME_PAGE_SLUG}`;
+    routerState.navigate(targetPath);
   };
 </script>
 

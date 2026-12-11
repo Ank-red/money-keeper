@@ -63,8 +63,7 @@ export type RawEventSource =
   | "octopus"
   | "felica"
   | "ocr"
-  | "mobiry"
-  | "legacy_migration";
+  | "mobiry";
 
 /**
  * 2 層データモデルの 1 層目：生ログイベント
@@ -211,39 +210,26 @@ export type ThemeModeSetting = "auto" | "light" | "dark";
 /** 動き軽減設定値 */
 export type ReducedMotionSetting = "auto" | "on" | "off";
 
-/** ダッシュボードウィジェットの種別 */
-export type DashboardWidgetType =
-  | "summary"
-  | "categories"
-  | "balances"
-  | "recent"
-  | "formula"
-  | "budget"
-  | "calendar";
+/** Markdown ウィジェットのグリッド幅（BeerCSS `.grid` の `s12 m6 l4` / `s12 m6 l6` / `s12` に対応） */
+export type MarkdownWidgetSpan = "third" | "half" | "full";
 
-/** ダッシュボードウィジェット設定（Dexie v2 永続化） */
-export interface DashboardWidgetConfig {
+/** カスタムページ内に配置する Markdown ウィジェット定義 */
+export interface MarkdownWidget {
   /** ウィジェット ID */
   id: string;
-  /** ウィジェット種別 */
-  type: DashboardWidgetType;
-  /** 表示見出し */
+  /** カード見出し（空文字の場合はカードヘッダーを省略） */
   title: string;
+  /** グリッド幅（1/3・1/2・全幅） */
+  span: MarkdownWidgetSpan;
+  /** Markdown 本文（`{{数式}}` および `{{ブロック:...}}` を含む） */
+  markdown: string;
   /** 表示順（昇順） */
   sortOrder: number;
   /** 表示有効フラグ */
   enabled: boolean;
-  /** `type === "formula"` 時の計算式 */
-  formula?: string;
-  /** `type === "formula"` 時の単位（例: `"円"`, `"%"`） */
-  unit?: string;
-  /** `type === "budget"` 時の対象予算 ID（未指定時は最初の有効予算） */
-  budgetId?: string;
-  /** 補助説明 */
-  description?: string;
 }
 
-/** カスタムページ定義（Dexie v2 永続化） */
+/** Markdown ウィジェット式カスタムページ定義 */
 export interface CustomPage {
   /** ページ ID */
   id: string;
@@ -253,8 +239,8 @@ export interface CustomPage {
   title: string;
   /** Material Symbols アイコン名 */
   icon: string;
-  /** Markdown 本文 */
-  markdown: string;
+  /** ページ内に配置する Markdown ウィジェット一覧 */
+  widgets: MarkdownWidget[];
   /** 表示順（昇順） */
   sortOrder: number;
   /** 作成日時（ISO 8601） */
@@ -265,17 +251,11 @@ export interface CustomPage {
 
 /** メニュー項目として登録可能な標準ルート ID */
 export type MenuRouteId =
-  | "dashboard"
-  | "timeline"
-  | "accounts"
-  | "import"
-  | "pages"
-  | "settings"
-  | "about";
+  "timeline" | "accounts" | "import" | "settings" | "about";
 
-/** アプリバー / タブバー / ドロワーに表示するメニュー項目設定 */
+/** 下タブバー・左ドロワー・右ドロワーの3系統に表示するメニュー項目設定 */
 export interface MenuLayoutItem {
-  /** 識別 ID（標準ルート ID 等） */
+  /** 識別 ID（標準ルート ID または `page:<customPageId>`） */
   id: string;
   /** 相対ルートパス */
   path: string;
@@ -283,18 +263,26 @@ export interface MenuLayoutItem {
   label: string;
   /** Material Symbols アイコン名 */
   icon: string;
-  /** 上部アプリバー表示 */
-  showInAppBar: boolean;
-  /** モバイル下部タブバー表示 */
+  /** 下タブバー表示（モバイル・PC共通） */
   showInTabBar: boolean;
-  /** ナビゲーションドロワー表示 */
-  showInDrawer: boolean;
+  /** 左ドロワー表示 */
+  showInLeftDrawer: boolean;
+  /** 右ドロワー表示 */
+  showInRightDrawer: boolean;
   /** 表示順（昇順） */
   sortOrder: number;
+  /** カスタムページ由来の項目か */
+  isCustomPage?: boolean;
 }
 
-/** メニューレイアウト全体設定 */
+/** メニューレイアウト全体設定（全画面共通3系統） */
 export interface MenuLayoutConfig {
+  /** 下タブバーを有効にするか */
+  enableTabBar: boolean;
+  /** 左ドロワーを有効にするか */
+  enableLeftDrawer: boolean;
+  /** 右ドロワーを有効にするか */
+  enableRightDrawer: boolean;
   /** メニュー項目一覧 */
   items: MenuLayoutItem[];
   /** メニュー設定編集を暗証番号（PIN）で保護するか */
@@ -311,17 +299,15 @@ export interface AppSettings {
   themeMode: ThemeModeSetting;
   /** 動き軽減設定 */
   reducedMotion: ReducedMotionSetting;
-  /** ダッシュボードカードの並び順（v1 互換維持） */
-  dashboardOrder: string[];
-  /** サニタイズ済みカスタム CSS（Dexie v2） */
+  /** サニタイズ済みカスタム CSS */
   customCss: string;
-  /** PIN ロック用 PBKDF2 ハッシュ（Base64・Dexie v2） */
+  /** PIN ロック用 PBKDF2 ハッシュ（Base64） */
   pinHash?: string;
-  /** PIN ロック用ソルト（Base64・16B・Dexie v2） */
+  /** PIN ロック用ソルト（Base64・16B） */
   pinSalt?: string;
-  /** PIN ロック用反復回数（Dexie v2） */
+  /** PIN ロック用反復回数 */
   pinIterations?: number;
-  /** メニューレイアウト設定（Dexie v2） */
+  /** メニューレイアウト設定（3系統） */
   menuLayout: MenuLayoutConfig;
   /** 更新日時（ISO 8601） */
   updatedAt: string;
@@ -443,34 +429,20 @@ export const DEFAULT_THEME_COLOR = "#804040";
 /** PIN ハッシュ導出時の既定 PBKDF2 反復回数 */
 export const DEFAULT_PIN_ITERATIONS = 210_000;
 
-/** 既定のダッシュボードカード並び順 */
-export const DEFAULT_DASHBOARD_ORDER: readonly string[] = [
-  "summary",
-  "categories",
-  "balances",
-  "recent",
-];
+/** 初期「ホーム」カスタムページの固定 ID とスラッグ */
+export const DEFAULT_HOME_PAGE_ID = "page-home" as const;
+export const DEFAULT_HOME_PAGE_SLUG = "home" as const;
 
-/** 既定のメニューレイアウト項目一覧 */
+/** 既定の標準メニューレイアウト項目一覧 */
 export const DEFAULT_MENU_LAYOUT_ITEMS: readonly MenuLayoutItem[] = [
-  {
-    id: "dashboard",
-    path: "dashboard",
-    label: "ダッシュボード",
-    icon: "dashboard",
-    showInAppBar: true,
-    showInTabBar: true,
-    showInDrawer: true,
-    sortOrder: 0,
-  },
   {
     id: "timeline",
     path: "timeline",
     label: "タイムライン",
     icon: "receipt_long",
-    showInAppBar: true,
     showInTabBar: true,
-    showInDrawer: true,
+    showInLeftDrawer: true,
+    showInRightDrawer: false,
     sortOrder: 1,
   },
   {
@@ -478,9 +450,9 @@ export const DEFAULT_MENU_LAYOUT_ITEMS: readonly MenuLayoutItem[] = [
     path: "accounts",
     label: "口座",
     icon: "account_balance_wallet",
-    showInAppBar: true,
-    showInTabBar: false,
-    showInDrawer: true,
+    showInTabBar: true,
+    showInLeftDrawer: true,
+    showInRightDrawer: false,
     sortOrder: 2,
   },
   {
@@ -488,39 +460,29 @@ export const DEFAULT_MENU_LAYOUT_ITEMS: readonly MenuLayoutItem[] = [
     path: "import",
     label: "取り込み",
     icon: "upload_file",
-    showInAppBar: false,
     showInTabBar: false,
-    showInDrawer: true,
+    showInLeftDrawer: true,
+    showInRightDrawer: false,
     sortOrder: 3,
-  },
-  {
-    id: "pages",
-    path: "pages",
-    label: "カスタムページ",
-    icon: "article",
-    showInAppBar: false,
-    showInTabBar: false,
-    showInDrawer: true,
-    sortOrder: 4,
   },
   {
     id: "settings",
     path: "settings",
     label: "設定",
     icon: "settings",
-    showInAppBar: false,
     showInTabBar: true,
-    showInDrawer: true,
-    sortOrder: 5,
+    showInLeftDrawer: true,
+    showInRightDrawer: false,
+    sortOrder: 4,
   },
   {
     id: "about",
     path: "about",
     label: "MoneyKeeperについて",
     icon: "info",
-    showInAppBar: false,
     showInTabBar: false,
-    showInDrawer: true,
-    sortOrder: 6,
+    showInLeftDrawer: true,
+    showInRightDrawer: false,
+    sortOrder: 5,
   },
 ];

@@ -135,7 +135,7 @@
   <h5>JSON バックアップと復元</h5>
   <hr class="medium" />
   <p class="small-text">
-    すべての台帳データ（口座・カテゴリ・生ログ・取引・予算・ウィジェット・カスタムページ・設定）を
+    すべての台帳データ（口座・カテゴリ・生ログ・取引・予算・カスタムページ・設定）を
     JSON で書き出し、事前検証付きのアトミック置換で復元できます（読込上限 16
     MB）。
   </p>
@@ -188,7 +188,7 @@
             .rawEvents.length} 件）を初期化しますか？
         </div>
         <div class="small-text">
-          口座・カテゴリ・予算・ウィジェット・設定・PIN
+          口座・カテゴリ・予算・カスタムページ・設定・PIN
           ロックはそのまま保持されます。
         </div>
         <nav class="right-align no-margin">
@@ -223,8 +223,8 @@
         <div class="small-text">
           口座 {pendingCounts.accounts} 件 / カテゴリ {pendingCounts.categories} 件
           / 生ログ {pendingCounts.rawEvents} 件 / 取引 {pendingCounts.transactions}
-          件 / 予算 {pendingCounts.budgets} 件 / ウィジェット {pendingCounts.dashboardWidgets}
-          件 / カスタムページ {pendingCounts.customPages} 件
+          件 / 予算 {pendingCounts.budgets} 件 / カスタムページ {pendingCounts.customPages}
+          件
         </div>
 
         {#if settingsState.hasPinConfigured}
