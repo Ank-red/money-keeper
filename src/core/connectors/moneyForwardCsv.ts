@@ -7,14 +7,14 @@
  */
 
 import {
-  inferAccountTypeFromInstitutionName,
+  inferAccountCategoryFromInstitutionName,
   isUncategorizedMajorCategoryDefault,
   isUnlinkedInstitutionDefault,
   pickCategoryColor,
 } from "../importMapping";
 import { decodeCsvBytes, parseCsvRows } from "../importers/csvImporter";
 import type { ImporterDiscardItem } from "../importers/types";
-import type { Account, AccountType, CategoryKind, RawEvent } from "../types";
+import type { Account, CategoryKind, RawEvent } from "../types";
 import type {
   ConnectorResult,
   DataConnector,
@@ -70,12 +70,12 @@ const DEFAULT_MF_COLUMNS: MfColumnIndices = {
   id: 9,
 };
 
-/** 金融機関名から口座種別を推定する */
-export function inferAccountTypeFromInstitution(name: string): {
-  type: AccountType;
+/** 金融機関名から初期口座カテゴリ ID とアイコンを推定する */
+export function inferAccountCategoryFromInstitution(name: string): {
+  categoryId: string;
   icon: string;
 } {
-  return inferAccountTypeFromInstitutionName(name);
+  return inferAccountCategoryFromInstitutionName(name);
 }
 
 /** 日付文字列を `YYYY-MM-DD` へ正規化する */
@@ -334,10 +334,10 @@ function parseSingleMoneyForwardCsv(
         if (matchedAccount) {
           resolvedAccountId = matchedAccount.id;
         } else if (!suggestedAccountMap.has(institution.toLowerCase())) {
-          const inferred = inferAccountTypeFromInstitution(institution);
+          const inferred = inferAccountCategoryFromInstitution(institution);
           suggestedAccountMap.set(institution.toLowerCase(), {
             name: institution,
-            type: inferred.type,
+            categoryId: inferred.categoryId,
             icon: inferred.icon,
           });
         }

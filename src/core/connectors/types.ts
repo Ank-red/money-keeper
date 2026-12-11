@@ -13,7 +13,6 @@ import {
 } from "../reconciler";
 import type {
   Account,
-  AccountType,
   Category,
   CategoryKind,
   RawEvent,
@@ -27,7 +26,7 @@ export type ConnectorKind = "csv" | "api" | "felica" | "ocr" | "email";
 /** 未登録口座の自動補完候補 */
 export interface SuggestedAccount {
   name: string;
-  type: AccountType;
+  categoryId: string;
   icon?: string;
 }
 
@@ -134,7 +133,7 @@ export function filterMissingSuggestedAccounts(
     seen.add(key);
     missing.push({
       name: trimmed,
-      type: item.type,
+      categoryId: item.categoryId,
       icon: item.icon,
     });
   }

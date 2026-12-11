@@ -4,7 +4,12 @@ import {
   renderSafeMarkdown,
   sanitizeMarkdownUrl,
 } from "../src/core/markdown";
-import type { Account, Category, Transaction } from "../src/core/types";
+import {
+  type Account,
+  type Category,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
+  type Transaction,
+} from "../src/core/types";
 
 describe("markdown: XSS 安全サニタイズ描画", () => {
   test("見出し・リスト・コードブロック・強調を正しく変換する", () => {
@@ -114,11 +119,24 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
     const account: Account = {
       id: "acc-1",
       name: "メイン銀行",
-      type: "bank",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+      linkBehavior: "none",
       initialBalance: 100_000,
       color: "#1e88e5",
       sortOrder: 0,
       archived: false,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    };
+    const passthroughAccount: Account = {
+      id: "acc-pass",
+      name: "デビット通過枠",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
+      initialBalance: 0,
+      sortOrder: 1,
+      archived: false,
+      linkedAccountId: "acc-1",
+      linkBehavior: "merge_detail",
       createdAt: "2026-12-01T00:00:00.000Z",
       updatedAt: "2026-12-01T00:00:00.000Z",
     };
@@ -170,7 +188,11 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
         {
           accountId: account.id,
           accountName: account.name,
-          accountType: account.type,
+          categoryId: account.categoryId,
+          categoryName: "銀行口座",
+          showBalance: true,
+          includeInTotalAssets: true,
+          includeInSpendable: true,
           archived: false,
           initialBalance: 100_000,
           currentBalance: 280_000,
@@ -179,8 +201,25 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
           transferInTotal: 0,
           transferOutTotal: 0,
         },
+        {
+          accountId: passthroughAccount.id,
+          accountName: passthroughAccount.name,
+          categoryId: passthroughAccount.categoryId,
+          categoryName: "通過枠・連携履歴",
+          showBalance: false,
+          includeInTotalAssets: false,
+          includeInSpendable: false,
+          archived: false,
+          initialBalance: 0,
+          currentBalance: 0,
+          incomeTotal: 0,
+          expenseTotal: 0,
+          transferInTotal: 0,
+          transferOutTotal: 0,
+        },
       ],
       totalAssets: 280_000,
+      spendableBalance: 280_000,
       recentTransactions: txs,
       budgetProgresses: [
         {
@@ -223,6 +262,7 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
     expect(html).toContain("食費");
     expect(html).toContain("mk-block-balances");
     expect(html).toContain("メイン銀行");
+    expect(html).not.toContain("デビット通過枠");
     expect(html).toContain("mk-block-budgets");
     expect(html).toContain("is-over");
     expect(html).toContain("mk-block-calendar");
@@ -243,7 +283,8 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
     const evilAccount: Account = {
       id: "acc-evil",
       name: '<script>alert("acc")</script>',
-      type: "bank",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+      linkBehavior: "none",
       initialBalance: 0,
       color: 'red;background:url("javascript:alert(1)")',
       sortOrder: 0,
@@ -285,7 +326,11 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
         {
           accountId: evilAccount.id,
           accountName: evilAccount.name,
-          accountType: evilAccount.type,
+          categoryId: evilAccount.categoryId,
+          categoryName: "銀行口座",
+          showBalance: true,
+          includeInTotalAssets: true,
+          includeInSpendable: true,
           archived: false,
           initialBalance: 0,
           currentBalance: -500,
@@ -296,6 +341,7 @@ describe("markdown: XSS 安全サニタイズ描画", () => {
         },
       ],
       totalAssets: -500,
+      spendableBalance: -500,
       recentTransactions: [
         {
           id: "tx-evil",

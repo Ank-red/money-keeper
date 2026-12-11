@@ -3,7 +3,10 @@ import {
   calculateAllAccountBalances,
   calculateMonthlySummary,
 } from "../src/core/balance";
-import { createDefaultCategories } from "../src/core/db";
+import {
+  createDefaultAccountCategories,
+  createDefaultCategories,
+} from "../src/core/db";
 import { csvImporter } from "../src/core/importers/csvImporter";
 import {
   collectActiveImportedRawEventKeys,
@@ -18,18 +21,21 @@ import {
 } from "../src/core/reconciler";
 import {
   type Account,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_CATEGORY_IDS,
   type RawEvent,
   type Transaction,
 } from "../src/core/types";
 
 const NOW = "2026-12-07T09:00:00.000Z";
+const accountCategories = createDefaultAccountCategories();
 
 const accounts: Account[] = [
   {
     id: "acc-bank",
     name: "メイン銀行",
-    type: "bank",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+    linkBehavior: "none",
     initialBalance: 200_000,
     sortOrder: 0,
     archived: false,
@@ -39,17 +45,20 @@ const accounts: Account[] = [
   {
     id: "acc-debit",
     name: "デビットカード",
-    type: "debit",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
     initialBalance: 0,
     sortOrder: 1,
     archived: false,
+    linkedAccountId: "acc-bank",
+    linkBehavior: "merge_detail",
     createdAt: NOW,
     updatedAt: NOW,
   },
   {
     id: "acc-icoca",
     name: "ICOCA",
-    type: "emoney",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
+    linkBehavior: "none",
     initialBalance: 1_000,
     sortOrder: 2,
     archived: false,
@@ -59,10 +68,23 @@ const accounts: Account[] = [
   {
     id: "acc-credit",
     name: "クレジットカード",
-    type: "credit",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
+    linkBehavior: "none",
     initialBalance: 0,
     sortOrder: 3,
     archived: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
+  {
+    id: "acc-amazon",
+    name: "Amazon.co.jp",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
+    initialBalance: 0,
+    sortOrder: 4,
+    archived: false,
+    linkedAccountId: "acc-debit",
+    linkBehavior: "merge_detail",
     createdAt: NOW,
     updatedAt: NOW,
   },
@@ -231,6 +253,7 @@ describe("reconciler: 口座間振替チェーン統合", () => {
 
     const preview = previewRawEventImport(rawEvents, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
 
@@ -452,7 +475,11 @@ describe("[MK-05] reconciler & csvImporter ロジックバグ 5 件の回帰検�
       },
     ];
 
-    const res = reconcileTransactions(txs, new Map(), { accounts, now: NOW });
+    const res = reconcileTransactions(txs, new Map(), {
+      accounts,
+      accountCategories,
+      now: NOW,
+    });
     expect(res.transferChainsMergedCount).toBe(0);
     expect(res.transactions.length).toBe(2);
     expect(res.transactions.every((t) => t.type !== "transfer")).toBe(true);
@@ -598,7 +625,11 @@ describe("[MK-05] reconciler & csvImporter ロジックバグ 5 件の回帰検�
       },
     ];
 
-    const res = reconcileTransactions(txs, new Map(), { accounts, now: NOW });
+    const res = reconcileTransactions(txs, new Map(), {
+      accounts,
+      accountCategories,
+      now: NOW,
+    });
     expect(res.transactions.length).toBe(1);
     expect(res.transferChainsMergedCount).toBe(1);
     const merged = res.transactions[0];
@@ -614,7 +645,7 @@ describe("[MK-05] reconciler & csvImporter ロジックバグ 5 件の回帰検�
     const csv = [
       "日付,金額,内容,カテゴリ",
       "2026-12-07,-1200,スーパー,食費",
-      "2026-12-07,-4800,電力会社,光熱",
+      "2026-12-07,-4800,電力会社,水道・光熱・通信",
       "2026-12-07,250000,勤務先,給与",
       "2026-12-07,3000,キャッシュバック,食費",
     ].join("\n");
@@ -756,7 +787,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
       makeMfEvent("p2-amazon-a", {
         date: "2026-12-11",
         amount: -2000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "USBケーブル",
         isTransfer: false,
         isCalculationTarget: true,
@@ -774,7 +805,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
       makeMfEvent("p2-shop-b", {
         date: "2026-12-11",
         amount: -2000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "ドラッグストア",
         isTransfer: false,
         isCalculationTarget: true,
@@ -784,6 +815,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
 
     const preview = previewRawEventImport(events, [], [], {
       accounts,
+      accountCategories,
       categories,
       now: NOW,
     });
@@ -838,6 +870,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
 
     const preview = previewRawEventImport(events, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
     expect(preview.transactionsToCreate).toHaveLength(1);
@@ -929,6 +962,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
     const balances = calculateAllAccountBalances(
       accounts,
       preview.transactionsToCreate,
+      accountCategories,
     );
     const icocaBal = balances.find((b) => b.accountId === "acc-icoca");
     expect(icocaBal?.currentBalance).toBe(5000);
@@ -996,34 +1030,34 @@ describe("Task E: 複合キー [source+externalId] 重複排除と異なるソ�
   });
 });
 
-describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前相殺", () => {
+describe("Task F: 通過枠（Amazon 等）割引・ポイント・ギフト券の 3 段階事前相殺", () => {
   test("Step 1: 実請求額アンカー逆算一致（複数商品 + 複数割引 + 3日後デビット請求）で商品へ正確に相殺＆請求統合する", () => {
     const events: RawEvent[] = [
       makeMfEvent("amz-item-1", {
         date: "2026-12-15",
         amount: -3000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "イヤホン",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-item-2", {
         date: "2026-12-15",
         amount: -1500,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "保護フィルム",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-disc-1", {
         date: "2026-12-15",
         amount: 300,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "ポイント利用",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-disc-2", {
         date: "2026-12-15",
         amount: 200,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "Amazonギフト券",
         accountNameHint: "Amazon.co.jp",
       }),
@@ -1039,6 +1073,7 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
 
     const preview = previewRawEventImport(events, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
 
@@ -1066,20 +1101,21 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
       makeMfEvent("amz-fp-item", {
         date: "2026-12-16",
         amount: -1200,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "単行本",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-fp-disc", {
         date: "2026-12-16",
         amount: 1200,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "ポイント利用",
         accountNameHint: "Amazon.co.jp",
       }),
     ];
     const fpPreview = previewRawEventImport(fullPointEvents, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
     expect(fpPreview.transactionsToCreate).toHaveLength(1);
@@ -1094,27 +1130,28 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
       makeMfEvent("amz-sub-1", {
         date: "2026-12-17",
         amount: -1980,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "洗剤（定期おトク便）",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-sub-2", {
         date: "2026-12-17",
         amount: -5000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "通常商品",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-sub-disc", {
         date: "2026-12-17",
         amount: 199,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "定期おトク便割引",
         accountNameHint: "Amazon.co.jp",
       }),
     ];
     const subPreview = previewRawEventImport(subEvents, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
     expect(subPreview.transactionsToCreate).toHaveLength(2);
@@ -1133,21 +1170,21 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
       makeMfEvent("amz-fb-1", {
         date: "2026-12-19",
         amount: -1000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "小物A",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-fb-2", {
         date: "2026-12-19",
         amount: -4000,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "大物B",
         accountNameHint: "Amazon.co.jp",
       }),
       makeMfEvent("amz-fb-disc", {
         date: "2026-12-19",
         amount: 333,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "キャンペーン割引",
         accountNameHint: "Amazon.co.jp",
       }),
@@ -1155,6 +1192,7 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
 
     const preview = previewRawEventImport(events, [], [], {
       accounts,
+      accountCategories,
       now: NOW,
     });
     expect(preview.transactionsToCreate).toHaveLength(2);
@@ -1180,9 +1218,10 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
   const walletAccount: Account = {
     id: "acc-wallet",
     name: "現金財布",
-    type: "cash",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+    linkBehavior: "none",
     initialBalance: 10_000,
-    sortOrder: 4,
+    sortOrder: 5,
     archived: false,
     createdAt: NOW,
     updatedAt: NOW,
@@ -1301,7 +1340,7 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
       makeMfCsvEvent("bal-amz-exp", "mf-bal-amz-exp", {
         date: "2026-12-12",
         amount: -2_500,
-        accountId: null,
+        accountId: "acc-amazon",
         payee: "USBハブ",
         isTransfer: false,
         accountNameHint: "Amazon.co.jp",
@@ -1326,6 +1365,7 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
 
     const preview = previewRawEventImport(events, [], [], {
       accounts: allAccounts,
+      accountCategories,
       now: NOW,
     });
 
@@ -1350,7 +1390,11 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
     expect(amzExp?.rawEventIds).toHaveLength(3);
 
     // 口座残高の厳密検証（銀行: 200,000 - 16,000 - 2,500 = 181,500 / 財布: 10,000 + 16,000 - 16,000 = 10,000 / ICOCA: 1,000 - 220 = 780 / デビット: 0）
-    const balances = calculateAllAccountBalances(allAccounts, txs);
+    const balances = calculateAllAccountBalances(
+      allAccounts,
+      txs,
+      accountCategories,
+    );
     const byId = new Map(balances.map((b) => [b.accountId, b.currentBalance]));
     expect(byId.get("acc-bank")).toBe(181_500);
     expect(byId.get("acc-wallet")).toBe(10_000);
@@ -1483,5 +1527,49 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
     expect(preview.acceptedRawEvents).toHaveLength(2_000);
     expect(preview.transactionsToCreate).toHaveLength(1_500);
     expect(elapsedMs).toBeLessThan(200);
+  });
+
+  test("宣言的連動ルール (linkBehavior: 'auto_transfer') によりキーワード無しでも連動先口座間が自動振替統合される", () => {
+    const linkedSavings: Account = {
+      id: "acc-savings-linked",
+      name: "積立専用口座",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.lockedSavings,
+      initialBalance: 50_000,
+      sortOrder: 6,
+      archived: false,
+      linkedAccountId: "acc-bank",
+      linkBehavior: "auto_transfer",
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const testAccounts: Account[] = [...allAccounts, linkedSavings];
+    const events: RawEvent[] = [
+      makeMfCsvEvent("auto-tr-out", "mf-auto-tr-out", {
+        date: "2026-12-20",
+        amount: -30_000,
+        accountId: "acc-bank",
+        payee: "定額積立",
+        isTransfer: false,
+      }),
+      makeMfCsvEvent("auto-tr-in", "mf-auto-tr-in", {
+        date: "2026-12-20",
+        amount: 30_000,
+        accountId: "acc-savings-linked",
+        payee: "毎月積立",
+        isTransfer: false,
+      }),
+    ];
+
+    const preview = previewRawEventImport(events, [], [], {
+      accounts: testAccounts,
+      accountCategories,
+      now: NOW,
+    });
+    expect(preview.transactionsToCreate).toHaveLength(1);
+    const merged = preview.transactionsToCreate[0];
+    expect(merged?.type).toBe("transfer");
+    expect(merged?.accountId).toBe("acc-bank");
+    expect(merged?.toAccountId).toBe("acc-savings-linked");
+    expect(merged?.amount).toBe(30_000);
   });
 });

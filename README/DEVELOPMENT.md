@@ -67,8 +67,8 @@ bun update
    - 手動入力・CSV・利用明細メール・将来アダプター（ICOCA / FeliCa・Mobiry Days・OAuth API）すべてが共通の `ImporterAdapter` 契約を通じて出力する一次データ。
    - `externalId` による重複排除キーと元ペイロード（`payload`）を非破壊で保持する。
 2. **2 層目: `Transaction`（統合済み取引）**
-   - 残高計算・月次集計・カテゴリ別支出・予算消化率・数式変数の正本。
-   - `rawEventIds` で 1 層目へ紐づき、`src/core/reconciler.ts` が重複明細（速報メール＋確定 CSV）や多段振替チェーン（例: 銀行口座 → デビットカード → IC カードチャージ）を自動統合する。
+   - 残高計算・月次集計・カテゴリ別支出・予算消化率・数式変数（`使える残高`・`総残高`・`残高_<正規化口座名>`・親子カテゴリ支出）の正本。
+   - `rawEventIds` で 1 層目へ紐づき、`src/core/reconciler.ts` が口座カテゴリ（`AccountCategory.showBalance`）および口座の宣言的連動ルール（`Account.linkedAccountId` / `Account.linkBehavior: "none" | "merge_detail" | "auto_transfer"`）に基づき、重複明細（速報メール＋確定 CSV）や多段振替チェーン・通過枠の名目マージを自動統合する。
    - ユーザーは `splitTransaction` / `mergeTransactions` によりいつでも手動分割・再統合でき、分割済み取引は `skipAutoReconcile` で意図しない再統合を防止する。
 
 ### 3-3. `ankred-e2ee-summary-v1` 共通契約（`ank.red` 共通パスキー連携）

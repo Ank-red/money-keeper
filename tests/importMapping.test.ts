@@ -10,12 +10,18 @@ import {
   buildAccountMappingRuleId,
   buildCategoryMappingDrafts,
   buildCategoryMappingRuleId,
-  inferAccountTypeFromInstitutionName,
+  buildCsvCategorySourceKey,
+  inferAccountCategoryFromInstitutionName,
   isUncategorizedMajorCategoryDefault,
   isUnlinkedInstitutionDefault,
+  parseCategoryNameSpec,
 } from "../src/core/importMapping";
 import { previewRawEventImport } from "../src/core/reconciler";
-import type { ImportMappingRule, RawEvent } from "../src/core/types";
+import {
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
+  type ImportMappingRule,
+  type RawEvent,
+} from "../src/core/types";
 
 const NOW = "2026-12-10T09:00:00.000Z";
 
@@ -24,10 +30,12 @@ function makeMfRaw(
   overrides: Partial<RawEvent> & {
     accountNameHint?: string;
     majorCategory?: string;
+    minorCategory?: string;
     isTransfer?: boolean;
   } = {},
 ): RawEvent {
-  const { accountNameHint, majorCategory, isTransfer, ...rest } = overrides;
+  const { accountNameHint, majorCategory, minorCategory, isTransfer, ...rest } =
+    overrides;
   return {
     id,
     source: "moneyforward-csv",
@@ -40,6 +48,7 @@ function makeMfRaw(
     payload: {
       accountNameHint,
       majorCategory,
+      minorCategory,
       categoryHint: majorCategory,
       isTransfer: isTransfer ?? false,
       isCalculationTarget: true,
@@ -49,27 +58,34 @@ function makeMfRaw(
 }
 
 describe("importMapping: 口座・カテゴリ推定とルール記憶", () => {
-  test("保有金融機関名から口座種別を適切に推定する", () => {
-    expect(inferAccountTypeFromInstitutionName("住信SBIデビット").type).toBe(
-      "debit",
+  test("保有金融機関名から初期口座カテゴリ ID を適切に推定する", () => {
+    expect(
+      inferAccountCategoryFromInstitutionName("住信SBIデビット").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough);
+    expect(inferAccountCategoryFromInstitutionName("Amazon").categoryId).toBe(
+      DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
     );
-    expect(inferAccountTypeFromInstitutionName("モバイルICOCA").type).toBe(
-      "emoney",
+    expect(
+      inferAccountCategoryFromInstitutionName("モバイルICOCA").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.emoney);
+    expect(inferAccountCategoryFromInstitutionName("ゆめか").categoryId).toBe(
+      DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
     );
-    expect(inferAccountTypeFromInstitutionName("ゆめか").type).toBe("emoney");
-    expect(inferAccountTypeFromInstitutionName("Kyash").type).toBe("emoney");
-    expect(inferAccountTypeFromInstitutionName("ドコモ iD").type).toBe(
-      "emoney",
+    expect(inferAccountCategoryFromInstitutionName("Kyash").categoryId).toBe(
+      DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
     );
-    expect(inferAccountTypeFromInstitutionName("三菱UFJ銀行").type).toBe(
-      "bank",
-    );
-    expect(inferAccountTypeFromInstitutionName("楽天カード").type).toBe(
-      "credit",
-    );
-    expect(inferAccountTypeFromInstitutionName("財布（現金）").type).toBe(
-      "cash",
-    );
+    expect(
+      inferAccountCategoryFromInstitutionName("ドコモ iD").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.emoney);
+    expect(
+      inferAccountCategoryFromInstitutionName("三菱UFJ銀行").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
+    expect(
+      inferAccountCategoryFromInstitutionName("楽天カード").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.credit);
+    expect(
+      inferAccountCategoryFromInstitutionName("財布（現金）").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
   });
 
   test("廃止口座や『なし』は既定で口座なし、未分類・現金・カードは既定で未分類になる", () => {
@@ -145,7 +161,9 @@ describe("importMapping: 口座・カテゴリ推定とルール記憶", () => {
 
     expect(newAcc?.isKnownRule).toBe(false);
     expect(newAcc?.action).toBe("create");
-    expect(newAcc?.accountType).toBe("bank");
+    expect(newAcc?.accountCategoryId).toBe(
+      DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+    );
 
     expect(matchedAcc?.action).toBe("merge");
     expect(matchedAcc?.targetId).toBe(cashAcc.id);
@@ -163,7 +181,40 @@ describe("importMapping: 口座・カテゴリ推定とルール記憶", () => {
     expect(knownCat?.action).toBe("merge");
     expect(knownCat?.targetId).toBe(foodCat.id);
     expect(uncatCat?.action).toBe("uncategorized");
-    expect(newCat?.action).toBe("create");
+    expect(newCat?.action).toBe("custom_name");
+    expect(newCat?.customCategoryName).toBe("ペット費");
+  });
+
+  test("大項目 > 中項目の組み合わせ単位で独立マッピングドラフトを生成し、親子文字列指定を分解できる", () => {
+    expect(buildCsvCategorySourceKey("収入", "給与")).toBe("収入 > 給与");
+    expect(buildCsvCategorySourceKey("収入", "未分類")).toBe("収入");
+    expect(parseCategoryNameSpec("食費 / 外食")).toEqual({
+      parentName: "食費",
+      name: "外食",
+    });
+
+    const events: RawEvent[] = [
+      makeMfRaw("inc-1", {
+        amount: 250_000,
+        majorCategory: "収入",
+        minorCategory: "給与",
+      }),
+      makeMfRaw("inc-2", {
+        amount: 15_000,
+        majorCategory: "収入",
+        minorCategory: "その他入金",
+      }),
+    ];
+    const drafts = buildCategoryMappingDrafts(
+      events,
+      createDefaultCategories(),
+      [],
+    );
+    expect(drafts).toHaveLength(2);
+    expect(drafts.map((d) => d.sourceKey).sort()).toEqual([
+      "収入 > その他入金",
+      "収入 > 給与",
+    ]);
   });
 
   test("口座なし（accountId: null）に割り当てた明細は現役口座残高を汚さず収支集計には残る", () => {

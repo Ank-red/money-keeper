@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { normalizeFormulaIdentifierKey } from "../core/balance";
   import { type MarkdownBlockData, renderSafeMarkdown } from "../core/markdown";
   import type {
     CustomPage,
@@ -9,12 +10,34 @@
   import { routerState } from "../states/routerState.svelte";
 
   const FORMULA_SNIPPETS: readonly string[] = [
+    "{{使える残高}}",
     "{{総残高}}",
     "{{今月の収入}}",
     "{{今月の支出}}",
     "{{今月の収支}}",
     "{{ROUND(今月の収入 * 0.2 - 食費)}}",
   ];
+
+  const accountFormulaSnippets = $derived(
+    ledgerState.visibleAccountBalances
+      .map((item) => {
+        const key = normalizeFormulaIdentifierKey(item.accountName);
+        if (!key) {
+          return null;
+        }
+        return {
+          accountId: item.accountId,
+          label: item.accountName,
+          snippet: `{{残高_${key}}}`,
+        };
+      })
+      .filter(
+        (
+          entry,
+        ): entry is { accountId: string; label: string; snippet: string } =>
+          entry !== null,
+      ),
+  );
 
   const BLOCK_SNIPPETS: readonly { label: string; snippet: string }[] = [
     { label: "今月の収支", snippet: "{{ブロック:今月の収支}}" },
@@ -71,6 +94,7 @@
     categoryExpenses: ledgerState.currentMonthCategoryExpenses,
     accountBalances: ledgerState.accountBalances,
     totalAssets: ledgerState.totalAssets,
+    spendableBalance: ledgerState.spendableBalance,
     recentTransactions: ledgerState.sortedTransactions,
     budgetProgresses: ledgerState.currentMonthBudgetProgresses,
     dailyCashflows: ledgerState.currentMonthDailyCashflows,
@@ -533,6 +557,23 @@
                   {/each}
                 </div>
 
+                {#if accountFormulaSnippets.length > 0}
+                  <div class="row wrap snippet-row">
+                    <span class="small-text">口座残高変数:</span>
+                    {#each accountFormulaSnippets as item (item.accountId)}
+                      <button
+                        type="button"
+                        class="chip small"
+                        title={`${item.label} の現在残高を挿入`}
+                        onclick={() =>
+                          insertSnippetToWidget(widget.id, item.snippet)}
+                      >
+                        {item.snippet}
+                      </button>
+                    {/each}
+                  </div>
+                {/if}
+
                 <div class="field textarea label border no-margin">
                   <textarea
                     id={`widget-md-${widget.id}`}
@@ -620,12 +661,16 @@
   .page-title-row {
     gap: 0.5rem;
     align-items: center;
+    flex: 1 1 10rem;
     min-inline-size: 0;
   }
 
   .header-controls {
+    display: flex;
+    flex-wrap: wrap;
     gap: 0.5rem;
     align-items: center;
+    max-inline-size: 100%;
   }
 
   .month-switcher {
@@ -657,6 +702,7 @@
     flex-direction: column;
     gap: 0.85rem;
     min-inline-size: 0;
+    padding: 1rem;
   }
 
   .widget-draft-list {
@@ -670,6 +716,7 @@
     flex-direction: column;
     gap: 0.75rem;
     min-inline-size: 0;
+    padding: 1rem;
   }
 
   .widget-draft-actions {
@@ -699,6 +746,7 @@
     gap: 0.6rem;
     block-size: 100%;
     min-inline-size: 0;
+    padding: 1rem;
   }
 
   .widget-card-title {

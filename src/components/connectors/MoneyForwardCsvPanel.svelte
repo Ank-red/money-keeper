@@ -30,7 +30,6 @@
   } from "../../core/reconciler";
   import type {
     AccountMappingAction,
-    AccountType,
     CategoryMappingAction,
   } from "../../core/types";
   import { ledgerState } from "../../states/ledgerState.svelte";
@@ -43,15 +42,6 @@
   let { defaultAccountId = "", onImported }: Props = $props();
 
   const FOLDER_HANDLE_KEY = "moneyforward-csv";
-
-  const ACCOUNT_TYPE_OPTIONS: readonly { value: AccountType; label: string }[] =
-    [
-      { value: "bank", label: "銀行口座" },
-      { value: "debit", label: "デビットカード" },
-      { value: "credit", label: "クレジットカード" },
-      { value: "emoney", label: "電子マネー / IC" },
-      { value: "cash", label: "現金" },
-    ];
 
   let folderSyncSupported = $state(false);
   let linkedDirectory = $state<SyncDirectoryHandle | null>(null);
@@ -96,7 +86,7 @@
     accountDrafts.filter((d) => d.action === "unlinked").length,
   );
   const createCategoryCount = $derived(
-    categoryDrafts.filter((d) => d.action === "create").length,
+    categoryDrafts.filter((d) => d.action === "custom_name").length,
   );
 
   const alreadyImportedCount = $derived(alreadyImportedEventIds.size);
@@ -225,16 +215,16 @@
     );
   };
 
-  const updateAccountDraftType = (index: number, accountType: AccountType) => {
-    const iconByType: Record<AccountType, string> = {
-      cash: "payments",
-      bank: "account_balance",
-      debit: "credit_card",
-      credit: "credit_card",
-      emoney: "contactless",
-    };
+  const updateAccountDraftCategory = (index: number, categoryId: string) => {
+    const cat = ledgerState.getAccountCategory(categoryId);
     accountDrafts = accountDrafts.map((d, i) =>
-      i === index ? { ...d, accountType, icon: iconByType[accountType] } : d,
+      i === index
+        ? {
+            ...d,
+            accountCategoryId: categoryId,
+            icon: cat?.icon || d.icon,
+          }
+        : d,
     );
   };
 
@@ -267,6 +257,12 @@
   const updateCategoryDraftTarget = (index: number, targetId: string) => {
     categoryDrafts = categoryDrafts.map((d, i) =>
       i === index ? { ...d, targetId: targetId || null } : d,
+    );
+  };
+
+  const updateCategoryDraftCustomName = (index: number, customName: string) => {
+    categoryDrafts = categoryDrafts.map((d, i) =>
+      i === index ? { ...d, customCategoryName: customName } : d,
     );
   };
 
@@ -501,8 +497,8 @@
 
   {#if folderSyncSupported}
     <div class="folder-sync-box">
-      <div class="row wrap">
-        <div class="max">
+      <div class="folder-sync-row">
+        <div class="folder-sync-desc">
           <div class="bold">ローカルフォルダ直接同期（Chromium 対応）</div>
           <div class="small-text">
             {#if linkedDirectory}
@@ -513,44 +509,46 @@
             {/if}
           </div>
         </div>
-        {#if linkedDirectory}
-          <button
-            type="button"
-            class="primary"
-            disabled={isBusy}
-            onclick={() => void handleSyncLinkedDirectory()}
-          >
-            <i aria-hidden="true">sync</i>
-            <span>フォルダを差分同期</span>
-          </button>
-          <button
-            type="button"
-            class="border"
-            disabled={isBusy}
-            onclick={() => void handleLinkDirectory()}
-          >
-            <i aria-hidden="true">drive_folder_upload</i>
-            <span>変更</span>
-          </button>
-          <button
-            type="button"
-            class="transparent small"
-            disabled={isBusy}
-            onclick={() => void handleUnlinkDirectory()}
-          >
-            解除
-          </button>
-        {:else}
-          <button
-            type="button"
-            class="border"
-            disabled={isBusy}
-            onclick={() => void handleLinkDirectory()}
-          >
-            <i aria-hidden="true">create_new_folder</i>
-            <span>CSV フォルダを連携</span>
-          </button>
-        {/if}
+        <div class="folder-sync-actions">
+          {#if linkedDirectory}
+            <button
+              type="button"
+              class="primary small"
+              disabled={isBusy}
+              onclick={() => void handleSyncLinkedDirectory()}
+            >
+              <i aria-hidden="true">sync</i>
+              <span>フォルダを差分同期</span>
+            </button>
+            <button
+              type="button"
+              class="border small"
+              disabled={isBusy}
+              onclick={() => void handleLinkDirectory()}
+            >
+              <i aria-hidden="true">drive_folder_upload</i>
+              <span>変更</span>
+            </button>
+            <button
+              type="button"
+              class="transparent small"
+              disabled={isBusy}
+              onclick={() => void handleUnlinkDirectory()}
+            >
+              解除
+            </button>
+          {:else}
+            <button
+              type="button"
+              class="border small"
+              disabled={isBusy}
+              onclick={() => void handleLinkDirectory()}
+            >
+              <i aria-hidden="true">create_new_folder</i>
+              <span>CSV フォルダを連携</span>
+            </button>
+          {/if}
+        </div>
       </div>
     </div>
   {/if}
@@ -681,16 +679,18 @@
                         {#if draft.action === "create"}
                           <div class="field border suffix small no-margin">
                             <select
-                              aria-label={`${draft.sourceKey} の口座種別`}
-                              value={draft.accountType}
+                              aria-label={`${draft.sourceKey} の口座カテゴリ`}
+                              value={draft.accountCategoryId}
                               onchange={(e) =>
-                                updateAccountDraftType(
+                                updateAccountDraftCategory(
                                   idx,
-                                  e.currentTarget.value as AccountType,
+                                  e.currentTarget.value,
                                 )}
                             >
-                              {#each ACCOUNT_TYPE_OPTIONS as opt (opt.value)}
-                                <option value={opt.value}>{opt.label}</option>
+                              {#each ledgerState.sortedAccountCategories as accCat (accCat.id)}
+                                <option value={accCat.id}>
+                                  {accCat.name}
+                                </option>
                               {/each}
                             </select>
                             <i aria-hidden="true">arrow_drop_down</i>
@@ -723,13 +723,14 @@
             {#if categoryDrafts.length > 0}
               <div class="mapping-group">
                 <div class="bold small-text">
-                  大項目の割り当て（{categoryDrafts.length} 件）
+                  大項目 ＞ 中項目の割り当て（{categoryDrafts.length} 件）
                 </div>
                 <div class="border mapping-list" role="list">
                   {#each categoryDrafts as draft, idx (`cat:${draft.categoryKind}:${draft.sourceKey}`)}
-                    {@const mergeCandidates = ledgerState.categories.filter(
-                      (c) => c.kind === draft.categoryKind && !c.archived,
-                    )}
+                    {@const mergeCandidates =
+                      ledgerState.getOrderedCategoriesByKind(
+                        draft.categoryKind,
+                      )}
                     <div class="mapping-row" role="listitem">
                       <div class="mapping-source">
                         <div class="bold">
@@ -758,14 +759,14 @@
                                 e.currentTarget.value as CategoryMappingAction,
                               )}
                           >
-                            <option value="create">
-                              新規カテゴリとして作成
+                            <option value="custom_name">
+                              文字列でカテゴリ名を指定（同名自動合流）
                             </option>
                             <option
                               value="merge"
                               disabled={mergeCandidates.length === 0}
                             >
-                              既存カテゴリへマージ
+                              既存カテゴリを選択
                             </option>
                             <option value="uncategorized">
                               未分類として取り込む
@@ -785,11 +786,29 @@
                                   e.currentTarget.value,
                                 )}
                             >
-                              {#each mergeCandidates as cat (cat.id)}
-                                <option value={cat.id}>{cat.name}</option>
+                              {#each mergeCandidates as item (item.category.id)}
+                                <option value={item.category.id}>
+                                  {item.depth === 1
+                                    ? `　└ ${item.label}`
+                                    : item.label}
+                                </option>
                               {/each}
                             </select>
                             <i aria-hidden="true">arrow_drop_down</i>
+                          </div>
+                        {:else if draft.action === "custom_name"}
+                          <div class="field border small no-margin">
+                            <input
+                              type="text"
+                              aria-label={`${draft.sourceKey} の指定カテゴリ名`}
+                              placeholder="例: 給与 または 食費 / 外食"
+                              value={draft.customCategoryName}
+                              oninput={(e) =>
+                                updateCategoryDraftCustomName(
+                                  idx,
+                                  e.currentTarget.value,
+                                )}
+                            />
                           </div>
                         {/if}
                       </div>
@@ -921,6 +940,26 @@
     padding: 0.75rem 1rem;
     border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+  }
+
+  .folder-sync-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .folder-sync-desc {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
+  }
+
+  .folder-sync-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
   }
 
   .option-row {

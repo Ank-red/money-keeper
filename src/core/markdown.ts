@@ -27,6 +27,7 @@ export interface MarkdownBlockData {
   categoryExpenses: readonly CategoryExpenseSummary[];
   accountBalances: readonly AccountBalanceSummary[];
   totalAssets: number;
+  spendableBalance?: number;
   recentTransactions: readonly Transaction[];
   budgetProgresses: readonly BudgetProgress[];
   dailyCashflows: readonly DailyCashflowSummary[];
@@ -110,24 +111,38 @@ function renderCategoriesBlock(data: MarkdownBlockData): string {
 
 /** 組み込みブロック：口座残高 */
 function renderBalancesBlock(data: MarkdownBlockData): string {
-  if (data.accountBalances.length === 0) {
+  const visibleBalances = data.accountBalances.filter(
+    (summary) => summary.showBalance,
+  );
+  if (visibleBalances.length === 0) {
     return `<div class="mk-block mk-block-empty">表示対象の口座がありません。</div>`;
   }
-  const rows = data.accountBalances.map((summary) => {
+  const rows = visibleBalances.map((summary) => {
     const accountColor = data.accountsById.get(summary.accountId)?.color;
     const color = sanitizeBlockColor(accountColor);
     const amountClass =
       summary.currentBalance < 0 ? "mk-val-expense" : "mk-val-normal";
+    const lockTag = !summary.includeInSpendable
+      ? ` <span class="mk-muted">(ロック)</span>`
+      : "";
     return [
       `  <div class="mk-list-row">`,
-      `    <span class="mk-list-label"><span class="mk-color-dot" style="background-color:${color}"></span>${escapeHtml(summary.accountName)}</span>`,
+      `    <span class="mk-list-label"><span class="mk-color-dot" style="background-color:${color}"></span>${escapeHtml(summary.accountName)}${lockTag}</span>`,
       `    <strong class="mk-list-amount ${amountClass}">${escapeHtml(formatYen(summary.currentBalance))}</strong>`,
       `  </div>`,
     ].join("\n");
   });
+  const spendableRow =
+    data.spendableBalance !== undefined &&
+    data.spendableBalance !== data.totalAssets
+      ? [
+          `  <div class="mk-list-row mk-list-total"><span>使える残高</span><strong class="mk-val-income">${escapeHtml(formatYen(data.spendableBalance))}</strong></div>`,
+        ]
+      : [];
   return [
     `<div class="mk-block mk-block-balances">`,
-    `  <div class="mk-list-row mk-list-total"><span>合計（有効口座）</span><strong>${escapeHtml(formatYen(data.totalAssets))}</strong></div>`,
+    ...spendableRow,
+    `  <div class="mk-list-row mk-list-total"><span>総資産</span><strong>${escapeHtml(formatYen(data.totalAssets))}</strong></div>`,
     ...rows,
     `</div>`,
   ].join("\n");

@@ -15,7 +15,13 @@ import {
   resolvePasskeyRpId,
 } from "../src/core/passkeySummaryBridge";
 import { bytesToBase64 } from "../src/core/pinLock";
-import type { Account, Budget, Category, Transaction } from "../src/core/types";
+import {
+  type Account,
+  type Budget,
+  type Category,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
+  type Transaction,
+} from "../src/core/types";
 
 const NOW = "2026-12-08T01:00:00.000Z";
 
@@ -23,8 +29,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-cash",
     name: "現金",
-    type: "cash",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 20_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 0,
     archived: false,
     createdAt: NOW,
@@ -33,8 +41,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-bank",
     name: "メイン銀行",
-    type: "bank",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 300_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 1,
     archived: false,
     createdAt: NOW,
@@ -43,8 +53,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-archived",
     name: "解約済み銀行",
-    type: "bank",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 999_999,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 2,
     archived: true,
     createdAt: NOW,
