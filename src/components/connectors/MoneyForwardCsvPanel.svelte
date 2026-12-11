@@ -13,12 +13,21 @@
     type SyncDirectoryHandle,
   } from "../../core/connectors/folderSync";
   import { moneyForwardCsvConnector } from "../../core/connectors/moneyForwardCsv";
-  import {
-    type ConnectorImportSummary,
-    type ConnectorResult,
-    filterMissingSuggestedAccounts,
-    filterMissingSuggestedCategories,
+  import type {
+    ConnectorImportSummary,
+    ConnectorResult,
   } from "../../core/connectors/types";
+  import {
+    type AccountMappingDraft,
+    buildAccountMappingDrafts,
+    buildCategoryMappingDrafts,
+    type CategoryMappingDraft,
+  } from "../../core/importMapping";
+  import type {
+    AccountMappingAction,
+    AccountType,
+    CategoryMappingAction,
+  } from "../../core/types";
   import { ledgerState } from "../../states/ledgerState.svelte";
 
   interface Props {
@@ -30,10 +39,18 @@
 
   const FOLDER_HANDLE_KEY = "moneyforward-csv";
 
+  const ACCOUNT_TYPE_OPTIONS: readonly { value: AccountType; label: string }[] =
+    [
+      { value: "bank", label: "銀行口座" },
+      { value: "debit", label: "デビットカード" },
+      { value: "credit", label: "クレジットカード" },
+      { value: "emoney", label: "電子マネー / IC" },
+      { value: "cash", label: "現金" },
+    ];
+
   let folderSyncSupported = $state(false);
   let linkedDirectory = $state<SyncDirectoryHandle | null>(null);
   let isDragging = $state(false);
-  let autoCreateMissing = $state(true);
   let skipNonCalculationRows = $state(false);
 
   let isBusy = $state(false);
@@ -41,6 +58,9 @@
   let errorMessage = $state<string | null>(null);
   let connectorResult = $state<ConnectorResult | null>(null);
   let selectedEventIds = $state<Set<string>>(new Set());
+  let accountDrafts = $state<AccountMappingDraft[]>([]);
+  let categoryDrafts = $state<CategoryMappingDraft[]>([]);
+  let showMappingEditor = $state(false);
 
   onMount(() => {
     folderSyncSupported = isFolderSyncSupported();
@@ -55,22 +75,20 @@
     }
   });
 
-  const missingAccounts = $derived(
-    connectorResult
-      ? filterMissingSuggestedAccounts(
-          connectorResult.suggestedAccounts,
-          ledgerState.accounts,
-        )
-      : [],
+  const unknownAccountCount = $derived(
+    accountDrafts.filter((d) => !d.isKnownRule).length,
   );
-
-  const missingCategories = $derived(
-    connectorResult
-      ? filterMissingSuggestedCategories(
-          connectorResult.suggestedCategories,
-          ledgerState.categories,
-        )
-      : [],
+  const unknownCategoryCount = $derived(
+    categoryDrafts.filter((d) => !d.isKnownRule).length,
+  );
+  const createAccountCount = $derived(
+    accountDrafts.filter((d) => d.action === "create").length,
+  );
+  const unlinkedAccountCount = $derived(
+    accountDrafts.filter((d) => d.action === "unlinked").length,
+  );
+  const createCategoryCount = $derived(
+    categoryDrafts.filter((d) => d.action === "create").length,
   );
 
   const selectedEvents = $derived(
@@ -101,7 +119,91 @@
     });
     connectorResult = result;
     selectedEventIds = new Set(result.events.map((ev) => ev.id));
-    statusMessage = `${entries.length} 件の CSV から ${result.events.length} 件の明細を抽出しました。内容を確認して取り込みを実行してください。`;
+
+    const nextAccountDrafts = buildAccountMappingDrafts(
+      result.events,
+      ledgerState.accounts,
+      ledgerState.importMappingRules,
+    );
+    const nextCategoryDrafts = buildCategoryMappingDrafts(
+      result.events,
+      ledgerState.categories,
+      ledgerState.importMappingRules,
+    );
+    accountDrafts = nextAccountDrafts;
+    categoryDrafts = nextCategoryDrafts;
+
+    const unknownCount =
+      nextAccountDrafts.filter((d) => !d.isKnownRule).length +
+      nextCategoryDrafts.filter((d) => !d.isKnownRule).length;
+    showMappingEditor = unknownCount > 0;
+
+    statusMessage =
+      unknownCount > 0
+        ? `${entries.length} 件の CSV から ${result.events.length} 件の明細を抽出しました。未知の口座・カテゴリ（${unknownCount} 件）の割り当てを確認して取り込みを実行してください。`
+        : `${entries.length} 件の CSV から ${result.events.length} 件の明細を抽出しました。保存済みマッピングルールを自動適用しています。`;
+  };
+
+  const updateAccountDraftAction = (
+    index: number,
+    action: AccountMappingAction,
+  ) => {
+    const current = accountDrafts[index];
+    if (!current) {
+      return;
+    }
+    const nextTargetId =
+      action === "merge"
+        ? (current.targetId ?? ledgerState.accounts[0]?.id ?? null)
+        : null;
+    accountDrafts = accountDrafts.map((d, i) =>
+      i === index ? { ...d, action, targetId: nextTargetId } : d,
+    );
+  };
+
+  const updateAccountDraftType = (index: number, accountType: AccountType) => {
+    const iconByType: Record<AccountType, string> = {
+      cash: "payments",
+      bank: "account_balance",
+      debit: "credit_card",
+      credit: "credit_card",
+      emoney: "contactless",
+    };
+    accountDrafts = accountDrafts.map((d, i) =>
+      i === index ? { ...d, accountType, icon: iconByType[accountType] } : d,
+    );
+  };
+
+  const updateAccountDraftTarget = (index: number, targetId: string) => {
+    accountDrafts = accountDrafts.map((d, i) =>
+      i === index ? { ...d, targetId: targetId || null } : d,
+    );
+  };
+
+  const updateCategoryDraftAction = (
+    index: number,
+    action: CategoryMappingAction,
+  ) => {
+    const current = categoryDrafts[index];
+    if (!current) {
+      return;
+    }
+    const candidates = ledgerState.categories.filter(
+      (c) => c.kind === current.categoryKind && !c.archived,
+    );
+    const nextTargetId =
+      action === "merge"
+        ? (current.targetId ?? candidates[0]?.id ?? null)
+        : null;
+    categoryDrafts = categoryDrafts.map((d, i) =>
+      i === index ? { ...d, action, targetId: nextTargetId } : d,
+    );
+  };
+
+  const updateCategoryDraftTarget = (index: number, targetId: string) => {
+    categoryDrafts = categoryDrafts.map((d, i) =>
+      i === index ? { ...d, targetId: targetId || null } : d,
+    );
   };
 
   const loadFiles = async (fileList: File[]) => {
@@ -240,11 +342,15 @@
     isBusy = true;
     errorMessage = null;
     try {
-      const summary = await ledgerState.commitConnectorResult(connectorResult, {
-        defaultAccountId: defaultAccountId || undefined,
-        autoCreateMissing,
-        selectedEventIds,
-      });
+      const summary = await ledgerState.commitMappedConnectorResult(
+        connectorResult,
+        {
+          accountDrafts,
+          categoryDrafts,
+          defaultAccountId: defaultAccountId || null,
+          selectedEventIds,
+        },
+      );
       const autoNotes: string[] = [];
       if (summary.createdAccountNames.length > 0) {
         autoNotes.push(`口座追加 ${summary.createdAccountNames.length} 件`);
@@ -257,6 +363,9 @@
       statusMessage = `取り込み完了: 新規取引 ${summary.createdTransactionCount} 件 / 既存統合 ${summary.updatedTransactionCount} 件 / 重複スキップ ${summary.duplicateSkippedCount} 件${autoNotes.length > 0 ? `（${autoNotes.join("・")}）` : ""}`;
       connectorResult = null;
       selectedEventIds = new Set();
+      accountDrafts = [];
+      categoryDrafts = [];
+      showMappingEditor = false;
       onImported?.(summary);
     } catch (err) {
       errorMessage =
@@ -272,8 +381,9 @@
   <p class="small-text">
     標準 10
     列（計算対象・日付・内容・金額・保有金融機関・大項目・中項目・メモ・振替・ID）を
-    UTF-8 / Shift_JIS 自動判別で読み込み、固有 ID
-    による冪等な重複排除と未登録口座・カテゴリの自動補完を行います。
+    UTF-8 / Shift_JIS
+    自動判別で読み込み、口座・カテゴリマッピング、振替・デビット連鎖の自動統合、および固有
+    ID による重複排除を行います。
   </p>
 
   {#if errorMessage}
@@ -374,10 +484,6 @@
 
   <div class="row wrap option-row">
     <label class="switch">
-      <input type="checkbox" bind:checked={autoCreateMissing} />
-      <span>未登録の口座・カテゴリを自動補完する</span>
-    </label>
-    <label class="switch">
       <input type="checkbox" bind:checked={skipNonCalculationRows} />
       <span>計算対象外の行（振替除く）をスキップ</span>
     </label>
@@ -407,19 +513,205 @@
         {/if}
       </div>
 
-      {#if autoCreateMissing && (missingAccounts.length > 0 || missingCategories.length > 0)}
-        <div class="auto-create-notice small-text">
-          {#if missingAccounts.length > 0}
-            <div>
-              <strong>自動追加される口座:</strong>
-              {missingAccounts.map((a) => a.name).join(" / ")}
+      {#if accountDrafts.length > 0 || categoryDrafts.length > 0}
+        <div class="mapping-card">
+          <div class="row wrap mapping-header">
+            <div class="max">
+              <div class="bold">
+                口座・カテゴリマッピング（設定は自動記憶されます）
+              </div>
+              <div class="small-text">
+                口座 {accountDrafts.length} 件（新規 {createAccountCount}・口座なし
+                {unlinkedAccountCount}） ／ カテゴリ {categoryDrafts.length} 件（新規
+                {createCategoryCount}）
+                {#if unknownAccountCount + unknownCategoryCount > 0}
+                  ・<strong
+                    >未登録 {unknownAccountCount + unknownCategoryCount} 件</strong
+                  >
+                {:else}
+                  ・すべて保存済みルールで解決済み
+                {/if}
+              </div>
             </div>
-          {/if}
-          {#if missingCategories.length > 0}
-            <div>
-              <strong>自動追加されるカテゴリ:</strong>
-              {missingCategories.map((c) => c.name).join(" / ")}
-            </div>
+            <button
+              type="button"
+              class="border small"
+              onclick={() => (showMappingEditor = !showMappingEditor)}
+            >
+              <i aria-hidden="true">
+                {showMappingEditor ? "expand_less" : "tune"}
+              </i>
+              <span>
+                {showMappingEditor ? "マッピングを閉じる" : "割り当てを見直す"}
+              </span>
+            </button>
+          </div>
+
+          {#if showMappingEditor}
+            {#if accountDrafts.length > 0}
+              <div class="mapping-group">
+                <div class="bold small-text">
+                  保有金融機関の割り当て（{accountDrafts.length} 件）
+                </div>
+                <ul class="list border mapping-list">
+                  {#each accountDrafts as draft, idx (`acc:${draft.sourceKey}`)}
+                    <li class="mapping-row">
+                      <div class="mapping-source">
+                        <div class="bold">{draft.sourceKey}</div>
+                        <div class="small-text">
+                          {draft.count} 件
+                          {#if !draft.isKnownRule}
+                            <span class="chip tiny primary">新規</span>
+                          {:else}
+                            <span class="chip tiny">記憶済み</span>
+                          {/if}
+                        </div>
+                      </div>
+                      <div class="mapping-controls">
+                        <div class="field border suffix small no-margin">
+                          <select
+                            aria-label={`${draft.sourceKey} の割り当て方法`}
+                            value={draft.action}
+                            onchange={(e) =>
+                              updateAccountDraftAction(
+                                idx,
+                                e.currentTarget.value as AccountMappingAction,
+                              )}
+                          >
+                            <option value="create">新規口座として作成</option>
+                            <option
+                              value="merge"
+                              disabled={ledgerState.accounts.length === 0}
+                            >
+                              既存口座へマージ
+                            </option>
+                            <option value="unlinked">
+                              口座に紐付けない（口座なし）
+                            </option>
+                          </select>
+                          <i aria-hidden="true">arrow_drop_down</i>
+                        </div>
+
+                        {#if draft.action === "create"}
+                          <div class="field border suffix small no-margin">
+                            <select
+                              aria-label={`${draft.sourceKey} の口座種別`}
+                              value={draft.accountType}
+                              onchange={(e) =>
+                                updateAccountDraftType(
+                                  idx,
+                                  e.currentTarget.value as AccountType,
+                                )}
+                            >
+                              {#each ACCOUNT_TYPE_OPTIONS as opt (opt.value)}
+                                <option value={opt.value}>{opt.label}</option>
+                              {/each}
+                            </select>
+                            <i aria-hidden="true">arrow_drop_down</i>
+                          </div>
+                        {:else if draft.action === "merge"}
+                          <div class="field border suffix small no-margin">
+                            <select
+                              aria-label={`${draft.sourceKey} のマージ先口座`}
+                              value={draft.targetId ?? ""}
+                              onchange={(e) =>
+                                updateAccountDraftTarget(
+                                  idx,
+                                  e.currentTarget.value,
+                                )}
+                            >
+                              {#each ledgerState.accounts as acc (acc.id)}
+                                <option value={acc.id}>{acc.name}</option>
+                              {/each}
+                            </select>
+                            <i aria-hidden="true">arrow_drop_down</i>
+                          </div>
+                        {/if}
+                      </div>
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
+
+            {#if categoryDrafts.length > 0}
+              <div class="mapping-group">
+                <div class="bold small-text">
+                  大項目の割り当て（{categoryDrafts.length} 件）
+                </div>
+                <ul class="list border mapping-list">
+                  {#each categoryDrafts as draft, idx (`cat:${draft.categoryKind}:${draft.sourceKey}`)}
+                    {@const mergeCandidates = ledgerState.categories.filter(
+                      (c) => c.kind === draft.categoryKind && !c.archived,
+                    )}
+                    <li class="mapping-row">
+                      <div class="mapping-source">
+                        <div class="bold">
+                          {draft.sourceKey}
+                          <span class="chip tiny">
+                            {draft.categoryKind === "expense" ? "支出" : "収入"}
+                          </span>
+                        </div>
+                        <div class="small-text">
+                          {draft.count} 件
+                          {#if !draft.isKnownRule}
+                            <span class="chip tiny primary">新規</span>
+                          {:else}
+                            <span class="chip tiny">記憶済み</span>
+                          {/if}
+                        </div>
+                      </div>
+                      <div class="mapping-controls">
+                        <div class="field border suffix small no-margin">
+                          <select
+                            aria-label={`${draft.sourceKey} の割り当て方法`}
+                            value={draft.action}
+                            onchange={(e) =>
+                              updateCategoryDraftAction(
+                                idx,
+                                e.currentTarget.value as CategoryMappingAction,
+                              )}
+                          >
+                            <option value="create">
+                              新規カテゴリとして作成
+                            </option>
+                            <option
+                              value="merge"
+                              disabled={mergeCandidates.length === 0}
+                            >
+                              既存カテゴリへマージ
+                            </option>
+                            <option value="uncategorized">
+                              未分類として取り込む
+                            </option>
+                          </select>
+                          <i aria-hidden="true">arrow_drop_down</i>
+                        </div>
+
+                        {#if draft.action === "merge"}
+                          <div class="field border suffix small no-margin">
+                            <select
+                              aria-label={`${draft.sourceKey} のマージ先カテゴリ`}
+                              value={draft.targetId ?? ""}
+                              onchange={(e) =>
+                                updateCategoryDraftTarget(
+                                  idx,
+                                  e.currentTarget.value,
+                                )}
+                            >
+                              {#each mergeCandidates as cat (cat.id)}
+                                <option value={cat.id}>{cat.name}</option>
+                              {/each}
+                            </select>
+                            <i aria-hidden="true">arrow_drop_down</i>
+                          </div>
+                        {/if}
+                      </div>
+                    </li>
+                  {/each}
+                </ul>
+              </div>
+            {/if}
           {/if}
         </div>
       {/if}
@@ -453,7 +745,9 @@
                     ? `${ev.payload.accountNameHint} / `
                     : ""}{typeof ev.payload.categoryHint === "string"
                     ? `[${ev.payload.categoryHint}] `
-                    : ""}{ev.description}
+                    : ""}{ev.description && ev.description !== ev.payee
+                    ? ev.description
+                    : ""}
                 </div>
               </div>
               <span
@@ -546,10 +840,66 @@
     gap: 0.4rem;
   }
 
-  .auto-create-notice {
-    padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
+  .mapping-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 0.75rem 0.9rem;
+    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+  }
+
+  .mapping-header {
+    gap: 0.5rem;
+    align-items: center;
+  }
+
+  .mapping-group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+
+  .mapping-list {
+    max-block-size: 18rem;
+    overflow-y: auto;
+    background-color: var(--surface);
+  }
+
+  .mapping-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  .mapping-source {
+    flex: 1 1 11rem;
+    min-inline-size: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .mapping-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+    flex: 1 1 16rem;
+    justify-content: flex-end;
+  }
+
+  .mapping-controls .field {
+    min-inline-size: 10rem;
+    flex: 1 1 10rem;
+  }
+
+  .chip.tiny {
+    block-size: 1.25rem;
+    padding: 0 0.4rem;
+    font-size: 0.7rem;
+    margin-inline-start: 0.25rem;
   }
 
   .preview-list {

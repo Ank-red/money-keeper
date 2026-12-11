@@ -18,6 +18,7 @@ import type {
   Category,
   CustomPage,
   DashboardWidgetConfig,
+  ImportMappingRule,
   RawEvent,
   Transaction,
 } from "../src/core/types";
@@ -135,6 +136,7 @@ function createMockDatabase(seed?: {
   appSettings?: AppSettings[];
   dashboardWidgets?: DashboardWidgetConfig[];
   customPages?: CustomPage[];
+  importMappingRules?: ImportMappingRule[];
 }): MoneyKeeperDatabase {
   const dbObj = {
     accounts: createInMemoryTable<Account>(
@@ -154,6 +156,9 @@ function createMockDatabase(seed?: {
     ),
     customPages: createInMemoryTable<CustomPage>(
       seed?.customPages ?? createDefaultCustomPages(NOW),
+    ),
+    importMappingRules: createInMemoryTable<ImportMappingRule>(
+      seed?.importMappingRules ?? [],
     ),
     async transaction<T>(
       _mode: string,

@@ -1,8 +1,15 @@
 <script lang="ts">
   import { calculateMonthlySummary } from "../core/balance";
-  import type { Transaction, TransactionType } from "../core/types";
+  import {
+    type Transaction,
+    type TransactionType,
+    UNLINKED_ACCOUNT_FILTER_VALUE,
+  } from "../core/types";
   import { ledgerState } from "../states/ledgerState.svelte";
   import { transactionModal } from "../states/transactionModal.svelte";
+
+  const INITIAL_RENDER_LIMIT = 80;
+  const RENDER_STEP = 80;
 
   let showAllMonths = $state(false);
   let hideTransfers = $state(false);
@@ -11,8 +18,14 @@
   let filterAccountId = $state("");
   let filterCategoryId = $state("");
 
+  /** インラインカテゴリ編集を展開している 1 行の取引 ID（常時 `<select>` マウントを回避） */
+  let editingCategoryTxId = $state<string | null>(null);
   let editingMemoTxId = $state<string | null>(null);
   let editingMemoText = $state("");
+
+  /** 段階的描画の表示件数上限 */
+  let visibleLimit = $state(INITIAL_RENDER_LIMIT);
+  let sentinelEl = $state<HTMLDivElement | null>(null);
 
   let expandedTxIds = $state<Set<string>>(new Set());
   let selectedTxIds = $state<Set<string>>(new Set());
@@ -21,7 +34,7 @@
   let isProcessing = $state(false);
 
   const RECONCILIATION_BADGE: Record<string, string> = {
-    transfer_chain: "振替統合",
+    transfer_chain: "振替・連鎖統合",
     duplicate: "重複名寄せ",
     manual: "手動統合",
   };
@@ -48,7 +61,11 @@
       if (filterType !== "all" && tx.type !== filterType) {
         return false;
       }
-      if (
+      if (filterAccountId === UNLINKED_ACCOUNT_FILTER_VALUE) {
+        if (tx.accountId !== null && tx.toAccountId !== null) {
+          return false;
+        }
+      } else if (
         filterAccountId &&
         tx.accountId !== filterAccountId &&
         tx.toAccountId !== filterAccountId
@@ -63,12 +80,17 @@
         const haystack = [
           tx.payee,
           tx.description,
+          tx.subCategory ?? "",
           ledgerState.getAccountName(tx.accountId),
-          tx.toAccountId ? ledgerState.getAccountName(tx.toAccountId) : "",
+          tx.toAccountId !== undefined
+            ? ledgerState.getAccountName(tx.toAccountId)
+            : "",
           tx.categoryId ? ledgerState.getCategoryName(tx.categoryId) : "",
           String(tx.amount),
+          ...(tx.reconciliationMeta?.viaAccounts ?? []),
           ...rawEvents.map(
-            (ev) => `${ev.payee ?? ""} ${ev.description} ${ev.source}`,
+            (ev) =>
+              `${ev.payee ?? ""} ${ev.description} ${ev.source} ${ev.externalId ?? ""}`,
           ),
         ]
           .join(" ")
@@ -79,6 +101,47 @@
       }
       return true;
     });
+  });
+
+  const visibleTransactions = $derived<Transaction[]>(
+    filteredTransactions.slice(0, visibleLimit),
+  );
+
+  const hasMoreTransactions = $derived(
+    filteredTransactions.length > visibleLimit,
+  );
+
+  // 絞り込み条件や対象月が変わったら描画件数を初期値へ戻す
+  $effect(() => {
+    void showAllMonths;
+    void hideTransfers;
+    void searchQuery;
+    void filterType;
+    void filterAccountId;
+    void filterCategoryId;
+    void ledgerState.selectedYearMonth;
+    visibleLimit = INITIAL_RENDER_LIMIT;
+  });
+
+  // 末尾センチネル要素の IntersectionObserver で段階的描画を進める
+  $effect(() => {
+    const el = sentinelEl;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          visibleLimit = Math.min(
+            filteredTransactions.length,
+            visibleLimit + RENDER_STEP,
+          );
+        }
+      },
+      { rootMargin: "240px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   });
 
   const toggleExpandRawEvents = (txId: string) => {
@@ -157,7 +220,7 @@
     statusMessage = null;
     try {
       const res = await ledgerState.reconcileExistingTransactions();
-      statusMessage = `自動名寄せ完了: 重複統合 ${res.duplicatesMergedCount} 件 / 振替チェーン統合 ${res.transferChainsMergedCount} 件`;
+      statusMessage = `自動名寄せ完了: 重複統合 ${res.duplicatesMergedCount} 件 / 振替・連鎖統合 ${res.transferChainsMergedCount} 件`;
     } catch (err) {
       statusMessage =
         err instanceof Error ? err.message : "自動名寄せに失敗しました。";
@@ -190,6 +253,7 @@
       await ledgerState.quickUpdateTransaction(tx.id, {
         categoryId: nextCategoryId || undefined,
       });
+      editingCategoryTxId = null;
       statusMessage = `「${tx.payee || tx.date}」のカテゴリを「${ledgerState.getCategoryName(nextCategoryId || undefined)}」に変更しました。`;
     } catch (err) {
       statusMessage =
@@ -216,6 +280,18 @@
     }
   };
 
+  /** メモが空欄または内容（payee）と同一文字列の場合は二重表記を防ぐ */
+  const getVisibleDescription = (tx: Transaction): string => {
+    const desc = tx.description.trim();
+    if (!desc) {
+      return "";
+    }
+    if (desc === tx.payee.trim()) {
+      return "";
+    }
+    return desc;
+  };
+
   const formatAmount = (tx: Transaction): string => {
     const prefix =
       tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄ ";
@@ -225,7 +301,10 @@
   const formatAccountLabel = (tx: Transaction): string => {
     const fromName = ledgerState.getAccountName(tx.accountId);
     if (tx.type === "transfer") {
-      return `${fromName} → ${ledgerState.getAccountName(tx.toAccountId)}`;
+      if (tx.toAccountId !== undefined) {
+        return `${fromName} → ${ledgerState.getAccountName(tx.toAccountId)}`;
+      }
+      return `${fromName}（片側振替）`;
     }
     return fromName;
   };
@@ -348,6 +427,9 @@
         <div class="field label suffix border no-margin">
           <select id="timeline-filter-account" bind:value={filterAccountId}>
             <option value="">すべての口座</option>
+            <option value={UNLINKED_ACCOUNT_FILTER_VALUE}>
+              口座なし（紐付けない）
+            </option>
             {#each ledgerState.sortedAccounts as account (account.id)}
               <option value={account.id}>{account.name}</option>
             {/each}
@@ -376,7 +458,7 @@
           <span>振替を隠す</span>
         </label>
         <span class="small-text">
-          表示中: {filteredTransactions.length} 件
+          表示中: {visibleTransactions.length} / {filteredTransactions.length} 件
         </span>
         <div class="max"></div>
         {#if hasActiveFilters}
@@ -444,11 +526,15 @@
     </article>
   {:else}
     <div class="timeline-list">
-      {#each filteredTransactions as tx (tx.id)}
-        {@const rawEvents = ledgerState.getRawEventsForTransaction(tx)}
+      {#each visibleTransactions as tx (tx.id)}
+        {@const rawEvents = expandedTxIds.has(tx.id)
+          ? ledgerState.getRawEventsForTransaction(tx)
+          : []}
         {@const isExpanded = expandedTxIds.has(tx.id)}
+        {@const rawCount = tx.rawEventIds.length}
         {@const isConsolidated =
-          tx.rawEventIds.length > 1 || tx.reconciliationKind !== undefined}
+          rawCount > 1 || tx.reconciliationKind !== undefined}
+        {@const visibleDesc = getVisibleDescription(tx)}
         <article class="no-margin border tx-card">
           <div class="row wrap tx-main-row">
             {#if selectionMode}
@@ -469,31 +555,55 @@
                 <span>・</span>
                 {#if tx.type === "transfer"}
                   <span class="bold">口座間振替</span>
-                {:else}
-                  <select
-                    class="quick-category-select"
-                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
-                    value={tx.categoryId ?? ""}
-                    onchange={(e) =>
-                      void handleQuickCategoryChange(
-                        tx,
-                        (e.currentTarget as HTMLSelectElement).value,
-                      )}
+                {:else if editingCategoryTxId === tx.id}
+                  <div
+                    class="field suffix border small quick-category-field no-margin"
                   >
-                    <option value="">未分類</option>
-                    {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
-                      <option value={cat.id}>{cat.name}</option>
-                    {/each}
-                  </select>
+                    <select
+                      class="quick-category-select"
+                      aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
+                      value={tx.categoryId ?? ""}
+                      onchange={(e) =>
+                        void handleQuickCategoryChange(
+                          tx,
+                          (e.currentTarget as HTMLSelectElement).value,
+                        )}
+                      onblur={() => (editingCategoryTxId = null)}
+                    >
+                      <option value="">未分類</option>
+                      {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
+                        <option value={cat.id}>{cat.name}</option>
+                      {/each}
+                    </select>
+                    <i aria-hidden="true">arrow_drop_down</i>
+                  </div>
+                {:else}
+                  <button
+                    type="button"
+                    class="transparent small category-pill-btn"
+                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更（現在: ${ledgerState.getCategoryName(tx.categoryId)}）`}
+                    onclick={() => (editingCategoryTxId = tx.id)}
+                  >
+                    <span class="bold"
+                      >{ledgerState.getCategoryName(tx.categoryId)}</span
+                    >
+                    <i class="tiny" aria-hidden="true">arrow_drop_down</i>
+                  </button>
+                {/if}
+                {#if tx.subCategory}
+                  <span class="chip small">{tx.subCategory}</span>
+                {/if}
+                {#if tx.excludeFromSummary}
+                  <span class="chip small">集計対象外</span>
                 {/if}
                 {#if tx.reconciliationKind}
                   <span class="chip small fill">
                     {RECONCILIATION_BADGE[tx.reconciliationKind] ?? "統合"}
                   </span>
                 {/if}
-                {#if rawEvents.length > 1}
+                {#if rawCount > 1}
                   <span class="chip small">
-                    生ログ {rawEvents.length} 件
+                    生ログ {rawCount} 件
                   </span>
                 {/if}
                 {#if tx.skipAutoReconcile}
@@ -503,6 +613,19 @@
 
               <div class="tx-detail-line">
                 <span>{formatAccountLabel(tx)}</span>
+                {#if tx.reconciliationMeta?.viaAccounts && tx.reconciliationMeta.viaAccounts.length > 0}
+                  <span class="via-meta">
+                    ［経由: {tx.reconciliationMeta.viaAccounts.join(" → ")}］
+                  </span>
+                {/if}
+                {#if tx.reconciliationMeta?.discountAmount && tx.reconciliationMeta.discountAmount > 0}
+                  <span class="discount-meta">
+                    （元額 ¥{(
+                      tx.reconciliationMeta.originalAmount ??
+                      tx.amount + tx.reconciliationMeta.discountAmount
+                    ).toLocaleString()} / 割引 -¥{tx.reconciliationMeta.discountAmount.toLocaleString()}）
+                  </span>
+                {/if}
                 {#if tx.payee}
                   <span> / {tx.payee}</span>
                 {/if}
@@ -537,8 +660,8 @@
                     </button>
                   </span>
                 {:else}
-                  {#if tx.description}
-                    <span>（{tx.description}）</span>
+                  {#if visibleDesc}
+                    <span>（{visibleDesc}）</span>
                   {/if}
                   <button
                     type="button"
@@ -547,7 +670,7 @@
                     onclick={() => startMemoEdit(tx)}
                   >
                     <i class="tiny" aria-hidden="true">sticky_note_2</i>
-                    <span>{tx.description ? "メモ編集" : "メモ追加"}</span>
+                    <span>{visibleDesc ? "メモ編集" : "メモ追加"}</span>
                   </button>
                 {/if}
               </div>
@@ -571,10 +694,10 @@
                 <i aria-hidden="true"
                   >{isExpanded ? "expand_less" : "expand_more"}</i
                 >
-                <span>生ログ ({rawEvents.length})</span>
+                <span>生ログ ({rawCount})</span>
               </button>
 
-              {#if isConsolidated && rawEvents.length > 1}
+              {#if isConsolidated && rawCount > 1}
                 <button
                   type="button"
                   class="transparent small"
@@ -613,17 +736,28 @@
                       <div class="max raw-event-meta">
                         <div class="bold small-text">
                           [{ev.source}] {ev.occurredDate}
-                          {#if ev.accountId}
+                          {#if ev.accountId !== undefined}
                             ・{ledgerState.getAccountName(ev.accountId)}
+                          {/if}
+                          {#if typeof ev.payload.accountNameHint === "string" && ev.payload.accountNameHint}
+                            （元口座: {ev.payload.accountNameHint}）
+                          {/if}
+                          {#if ev.payload.isTransfer === true || ev.payload.isTransferHint === true}
+                            <span class="chip tiny">振替=1</span>
+                          {/if}
+                          {#if ev.payload.isCalculationTarget === false}
+                            <span class="chip tiny">計算対象=0</span>
                           {/if}
                         </div>
                         <div class="small-text">
                           {ev.payee || "(相手先なし)"}
-                          {#if ev.description}
+                          {#if ev.description && ev.description !== ev.payee}
                             — {ev.description}
                           {/if}
                           {#if ev.externalId}
-                            <span class="ext-id">({ev.externalId})</span>
+                            <span class="ext-id">
+                              [外部ID: {ev.externalId}]
+                            </span>
                           {/if}
                         </div>
                       </div>
@@ -640,6 +774,26 @@
           {/if}
         </article>
       {/each}
+
+      {#if hasMoreTransactions}
+        <div bind:this={sentinelEl} class="load-more-sentinel center-align">
+          <button
+            type="button"
+            class="border"
+            onclick={() =>
+              (visibleLimit = Math.min(
+                filteredTransactions.length,
+                visibleLimit + RENDER_STEP,
+              ))}
+          >
+            <i aria-hidden="true">expand_more</i>
+            <span>
+              さらに表示（残り {filteredTransactions.length -
+                visibleTransactions.length} 件）
+            </span>
+          </button>
+        </div>
+      {/if}
     </div>
   {/if}
 </section>
@@ -705,6 +859,12 @@
     opacity: 0.88;
   }
 
+  .via-meta,
+  .discount-meta {
+    font-size: 0.82rem;
+    opacity: 0.85;
+  }
+
   .tx-amount {
     white-space: nowrap;
   }
@@ -734,6 +894,8 @@
 
   .ext-id {
     opacity: 0.65;
+    font-family: monospace;
+    font-size: 0.78rem;
   }
 
   .filter-footer {
@@ -741,15 +903,21 @@
     align-items: center;
   }
 
+  .category-pill-btn {
+    padding-inline: 0.45rem;
+    min-block-size: 1.75rem;
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.5rem;
+  }
+
+  .quick-category-field {
+    min-inline-size: 9rem;
+    max-inline-size: 14rem;
+  }
+
   .quick-category-select {
     font: inherit;
     font-weight: 700;
-    padding: 0.15rem 0.5rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--outline-variant);
-    background-color: var(--surface-container-low);
-    color: var(--on-surface);
-    max-inline-size: 13rem;
   }
 
   .inline-memo-editor {
@@ -774,5 +942,9 @@
     min-block-size: 1.5rem;
     font-size: 0.75rem;
     opacity: 0.78;
+  }
+
+  .load-more-sentinel {
+    padding-block: 0.75rem;
   }
 </style>

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { TransactionType } from "../core/types";
+  import {
+    type TransactionType,
+    UNLINKED_ACCOUNT_FILTER_VALUE,
+  } from "../core/types";
   import {
     TRANSACTION_DIALOG_ID,
     transactionModal,
@@ -159,6 +162,9 @@
         bind:value={transactionModal.accountId}
         required
       >
+        <option value={UNLINKED_ACCOUNT_FILTER_VALUE}>
+          口座なし（紐付けない）
+        </option>
         {#each transactionModal.availableAccounts as account (account.id)}
           <option value={account.id}>
             {account.name}{account.archived ? "（アーカイブ済）" : ""}
@@ -178,6 +184,9 @@
           bind:value={transactionModal.toAccountId}
           required
         >
+          <option value={UNLINKED_ACCOUNT_FILTER_VALUE}>
+            口座なし（片側振替）
+          </option>
           {#each transactionModal.availableToAccounts as account (account.id)}
             <option value={account.id}>
               {account.name}{account.archived ? "（アーカイブ済）" : ""}
