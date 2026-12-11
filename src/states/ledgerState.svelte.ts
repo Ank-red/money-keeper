@@ -33,6 +33,14 @@ import {
   upsertBudgetRecord,
 } from "../core/db";
 import {
+  type AccountMappingDraft,
+  applyMappingsToRawEvents,
+  buildAccountMappingRuleId,
+  buildCategoryMappingRuleId,
+  type CategoryMappingDraft,
+  normalizeMappingKey,
+} from "../core/importMapping";
+import {
   type ImportReconcilePreview,
   mergeTransactions,
   previewRawEventImport,
@@ -52,6 +60,7 @@ import type {
   CustomPage,
   DailyCashflowSummary,
   DashboardWidgetConfig,
+  ImportMappingRule,
   MonthlySummary,
   RawEvent,
   Transaction,
@@ -64,8 +73,8 @@ export interface ManualTransactionInput {
   date: string;
   type: TransactionType;
   amount: number;
-  accountId: string;
-  toAccountId?: string;
+  accountId: string | null;
+  toAccountId?: string | null;
   categoryId?: string;
   payee: string;
   description: string;
@@ -258,15 +267,33 @@ export class LedgerState {
 
   accounts = $state<Account[]>([]);
   categories = $state<Category[]>([]);
-  rawEvents = $state<RawEvent[]>([]);
-  transactions = $state<Transaction[]>([]);
+  /** 大量明細への深い Proxy 負荷を排除するため `$state.raw` を採用する */
+  rawEvents = $state.raw<RawEvent[]>([]);
+  /** 大量明細への深い Proxy 負荷を排除するため `$state.raw` を採用する */
+  transactions = $state.raw<Transaction[]>([]);
   budgets = $state<Budget[]>([]);
   dashboardWidgets = $state<DashboardWidgetConfig[]>([]);
   customPages = $state<CustomPage[]>([]);
+  importMappingRules = $state<ImportMappingRule[]>([]);
   selectedYearMonth = $state<string>(getCurrentYearMonth());
   initialized = $state<boolean>(false);
   isLoading = $state<boolean>(false);
   errorMessage = $state<string | null>(null);
+
+  /** 口座 ID -> `Account` の O(1) 参照マップ */
+  readonly accountsById = $derived<Map<string, Account>>(
+    new Map(this.accounts.map((acc) => [acc.id, acc])),
+  );
+
+  /** カテゴリ ID -> `Category` の O(1) 参照マップ */
+  readonly categoriesById = $derived<Map<string, Category>>(
+    new Map(this.categories.map((cat) => [cat.id, cat])),
+  );
+
+  /** 取引 ID -> `Transaction` の O(1) 参照マップ */
+  readonly transactionsById = $derived<Map<string, Transaction>>(
+    new Map(this.transactions.map((tx) => [tx.id, tx])),
+  );
 
   /** 表示順で並んだ全口座一覧 */
   readonly sortedAccounts = $derived<Account[]>(
@@ -446,6 +473,7 @@ export class LedgerState {
     const rawEvent: RawEvent = {
       id: rawEventId,
       source: "manual",
+      externalId: null,
       importedAt: now,
       occurredDate: input.date,
       amount: input.type === "expense" ? -normalizedAmount : normalizedAmount,
@@ -495,7 +523,7 @@ export class LedgerState {
     transactionId: string,
     input: ManualTransactionInput,
   ): Promise<Transaction> {
-    const existing = this.transactions.find((tx) => tx.id === transactionId);
+    const existing = this.transactionsById.get(transactionId);
     if (!existing) {
       throw new Error("更新対象の取引が見つかりません。");
     }
@@ -511,24 +539,28 @@ export class LedgerState {
       categoryId: input.type === "transfer" ? undefined : input.categoryId,
       payee: input.payee.trim(),
       description: input.description.trim(),
+      userEdited: true,
       updatedAt: now,
     };
 
     await this.database.transactions.put(safeDeepClone(updated));
-    this.transactions = this.transactions.map((tx) =>
-      tx.id === transactionId ? updated : tx,
-    );
+    const idx = this.transactions.findIndex((tx) => tx.id === transactionId);
+    if (idx >= 0) {
+      const next = this.transactions.slice();
+      next[idx] = updated;
+      this.transactions = next;
+    }
     return updated;
   }
 
   /**
-   * タイムライン等から既存取引のカテゴリ・メモだけを素早く更新する
+   * タイムライン等から既存取引のカテゴリ・メモだけを素早く単一差分更新する
    */
   async quickUpdateTransaction(
     transactionId: string,
     patch: { categoryId?: string; description?: string },
   ): Promise<Transaction> {
-    const existing = this.transactions.find((tx) => tx.id === transactionId);
+    const existing = this.transactionsById.get(transactionId);
     if (!existing) {
       throw new Error("更新対象の取引が見つかりません。");
     }
@@ -545,12 +577,16 @@ export class LedgerState {
         patch.description !== undefined
           ? patch.description.trim()
           : existing.description,
+      userEdited: true,
       updatedAt: now,
     };
     await this.database.transactions.put(safeDeepClone(updated));
-    this.transactions = this.transactions.map((tx) =>
-      tx.id === transactionId ? updated : tx,
-    );
+    const idx = this.transactions.findIndex((tx) => tx.id === transactionId);
+    if (idx >= 0) {
+      const next = this.transactions.slice();
+      next[idx] = updated;
+      this.transactions = next;
+    }
     return updated;
   }
 
@@ -720,32 +756,358 @@ export class LedgerState {
       },
     );
 
+    const upsertList = [
+      ...preview.transactionsToUpdate,
+      ...preview.transactionsToCreate,
+    ];
+    const cleanAcceptedRaws = safeDeepClone(preview.acceptedRawEvents);
+    const cleanUpserts = safeDeepClone(upsertList);
+
     await this.database.transaction(
       "rw",
       [this.database.rawEvents, this.database.transactions],
       async () => {
-        if (preview.acceptedRawEvents.length > 0) {
-          await this.database.rawEvents.bulkPut(
-            safeDeepClone(preview.acceptedRawEvents),
-          );
+        if (cleanAcceptedRaws.length > 0) {
+          await this.database.rawEvents.bulkPut(cleanAcceptedRaws);
         }
         if (preview.transactionIdsToRemove.length > 0) {
           await this.database.transactions.bulkDelete(
             preview.transactionIdsToRemove,
           );
         }
-        const upsertList = [
-          ...preview.transactionsToUpdate,
-          ...preview.transactionsToCreate,
-        ];
-        if (upsertList.length > 0) {
-          await this.database.transactions.bulkPut(safeDeepClone(upsertList));
+        if (cleanUpserts.length > 0) {
+          await this.database.transactions.bulkPut(cleanUpserts);
         }
       },
     );
 
-    await this.loadAllTables();
+    // 全テーブル再読込を避け、メモリ上の配列を 1 回だけ差し替えて高速反映する
+    if (cleanAcceptedRaws.length > 0) {
+      const nextRawMap = new Map<string, RawEvent>(
+        this.rawEvents.map((ev) => [ev.id, ev]),
+      );
+      for (const ev of cleanAcceptedRaws) {
+        nextRawMap.set(ev.id, ev);
+      }
+      this.rawEvents = Array.from(nextRawMap.values());
+    }
+
+    if (preview.transactionIdsToRemove.length > 0 || cleanUpserts.length > 0) {
+      const removeSet = new Set(preview.transactionIdsToRemove);
+      const updatedMap = new Map<string, Transaction>(
+        cleanUpserts.map((tx) => [tx.id, tx]),
+      );
+      const nextTransactions: Transaction[] = [];
+      for (const tx of this.transactions) {
+        if (removeSet.has(tx.id)) {
+          continue;
+        }
+        const replaced = updatedMap.get(tx.id);
+        if (replaced) {
+          nextTransactions.push(replaced);
+          updatedMap.delete(tx.id);
+        } else {
+          nextTransactions.push(tx);
+        }
+      }
+      for (const created of updatedMap.values()) {
+        nextTransactions.push(created);
+      }
+      this.transactions = nextTransactions;
+    }
+
     return preview;
+  }
+
+  /**
+   * 確定した口座・カテゴリマッピングドラフトを永続化し、コネクター結果を一括取り込みする
+   */
+  async commitMappedConnectorResult(
+    result: ConnectorResult,
+    options: {
+      accountDrafts: readonly AccountMappingDraft[];
+      categoryDrafts: readonly CategoryMappingDraft[];
+      defaultAccountId?: string | null;
+      selectedEventIds?: ReadonlySet<string>;
+    },
+  ): Promise<ConnectorImportSummary> {
+    const now = new Date().toISOString();
+    const createdAccountNames: string[] = [];
+    const createdCategoryNames: string[] = [];
+    const newAccountsToPersist: Account[] = [];
+    const newCategoriesToPersist: Category[] = [];
+    const rulesToPersist: ImportMappingRule[] = [];
+
+    const accountMap = new Map<string, string | null>();
+    const categoryMap = new Map<string, string | null>();
+
+    let nextAccSortOrder =
+      this.accounts.reduce((max, a) => Math.max(max, a.sortOrder), -1) + 1;
+    const existingAccByNormName = new Map(
+      this.accounts.map((a) => [normalizeMappingKey(a.name), a]),
+    );
+
+    for (const draft of options.accountDrafts) {
+      const normKey = normalizeMappingKey(draft.sourceKey);
+      const ruleId = buildAccountMappingRuleId(draft.sourceKey);
+
+      if (draft.action === "unlinked") {
+        accountMap.set(normKey, null);
+        rulesToPersist.push({
+          id: ruleId,
+          kind: "account",
+          sourceKey: draft.sourceKey,
+          action: "unlinked",
+          targetId: null,
+          accountType: draft.accountType,
+          icon: draft.icon,
+          updatedAt: now,
+        });
+      } else if (draft.action === "merge" && draft.targetId) {
+        accountMap.set(normKey, draft.targetId);
+        rulesToPersist.push({
+          id: ruleId,
+          kind: "account",
+          sourceKey: draft.sourceKey,
+          action: "merge",
+          targetId: draft.targetId,
+          accountType: draft.accountType,
+          icon: draft.icon,
+          updatedAt: now,
+        });
+      } else {
+        const already = existingAccByNormName.get(normKey);
+        if (already) {
+          accountMap.set(normKey, already.id);
+          rulesToPersist.push({
+            id: ruleId,
+            kind: "account",
+            sourceKey: draft.sourceKey,
+            action: "merge",
+            targetId: already.id,
+            accountType: already.type,
+            icon: already.icon,
+            updatedAt: now,
+          });
+        } else {
+          const created: Account = {
+            id: crypto.randomUUID(),
+            name: draft.sourceKey.trim(),
+            type: draft.accountType,
+            initialBalance: 0,
+            icon: draft.icon || "account_balance_wallet",
+            sortOrder: nextAccSortOrder++,
+            archived: false,
+            createdAt: now,
+            updatedAt: now,
+          };
+          newAccountsToPersist.push(created);
+          existingAccByNormName.set(normKey, created);
+          createdAccountNames.push(created.name);
+          accountMap.set(normKey, created.id);
+          rulesToPersist.push({
+            id: ruleId,
+            kind: "account",
+            sourceKey: draft.sourceKey,
+            action: "merge",
+            targetId: created.id,
+            accountType: created.type,
+            icon: created.icon,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+
+    let nextExpSortOrder =
+      this.categories
+        .filter((c) => c.kind === "expense")
+        .reduce((max, c) => Math.max(max, c.sortOrder), 0) + 1;
+    let nextIncSortOrder =
+      this.categories
+        .filter((c) => c.kind === "income")
+        .reduce((max, c) => Math.max(max, c.sortOrder), 100) + 1;
+    const existingCatByNormKey = new Map(
+      this.categories.map((c) => [
+        `${c.kind}:${normalizeMappingKey(c.name)}`,
+        c,
+      ]),
+    );
+
+    for (const draft of options.categoryDrafts) {
+      const normKey = `${draft.categoryKind}:${normalizeMappingKey(draft.sourceKey)}`;
+      const ruleId = buildCategoryMappingRuleId(
+        draft.sourceKey,
+        draft.categoryKind,
+      );
+
+      if (draft.action === "uncategorized") {
+        categoryMap.set(normKey, null);
+        rulesToPersist.push({
+          id: ruleId,
+          kind: "category",
+          sourceKey: draft.sourceKey,
+          categoryKind: draft.categoryKind,
+          action: "uncategorized",
+          targetId: null,
+          color: draft.color,
+          icon: draft.icon,
+          updatedAt: now,
+        });
+      } else if (draft.action === "merge" && draft.targetId) {
+        categoryMap.set(normKey, draft.targetId);
+        rulesToPersist.push({
+          id: ruleId,
+          kind: "category",
+          sourceKey: draft.sourceKey,
+          categoryKind: draft.categoryKind,
+          action: "merge",
+          targetId: draft.targetId,
+          color: draft.color,
+          icon: draft.icon,
+          updatedAt: now,
+        });
+      } else {
+        const already = existingCatByNormKey.get(normKey);
+        if (already) {
+          categoryMap.set(normKey, already.id);
+          rulesToPersist.push({
+            id: ruleId,
+            kind: "category",
+            sourceKey: draft.sourceKey,
+            categoryKind: draft.categoryKind,
+            action: "merge",
+            targetId: already.id,
+            color: already.color,
+            icon: already.icon,
+            updatedAt: now,
+          });
+        } else {
+          const created: Category = {
+            id: crypto.randomUUID(),
+            name: draft.sourceKey.trim(),
+            kind: draft.categoryKind,
+            color: draft.color || "#90a4ae",
+            icon: draft.icon || "category",
+            sortOrder:
+              draft.categoryKind === "income"
+                ? nextIncSortOrder++
+                : nextExpSortOrder++,
+            archived: false,
+          };
+          newCategoriesToPersist.push(created);
+          existingCatByNormKey.set(normKey, created);
+          createdCategoryNames.push(created.name);
+          categoryMap.set(normKey, created.id);
+          rulesToPersist.push({
+            id: ruleId,
+            kind: "category",
+            sourceKey: draft.sourceKey,
+            categoryKind: draft.categoryKind,
+            action: "merge",
+            targetId: created.id,
+            color: created.color,
+            icon: created.icon,
+            updatedAt: now,
+          });
+        }
+      }
+    }
+
+    if (
+      newAccountsToPersist.length > 0 ||
+      newCategoriesToPersist.length > 0 ||
+      rulesToPersist.length > 0
+    ) {
+      await this.database.transaction(
+        "rw",
+        [
+          this.database.accounts,
+          this.database.categories,
+          this.database.importMappingRules,
+        ],
+        async () => {
+          if (newAccountsToPersist.length > 0) {
+            await this.database.accounts.bulkPut(
+              safeDeepClone(newAccountsToPersist),
+            );
+          }
+          if (newCategoriesToPersist.length > 0) {
+            await this.database.categories.bulkPut(
+              safeDeepClone(newCategoriesToPersist),
+            );
+          }
+          if (rulesToPersist.length > 0) {
+            await this.database.importMappingRules.bulkPut(
+              safeDeepClone(rulesToPersist),
+            );
+          }
+        },
+      );
+
+      if (newAccountsToPersist.length > 0) {
+        this.accounts = [...this.accounts, ...newAccountsToPersist];
+      }
+      if (newCategoriesToPersist.length > 0) {
+        this.categories = [...this.categories, ...newCategoriesToPersist];
+      }
+      if (rulesToPersist.length > 0) {
+        const ruleMap = new Map(this.importMappingRules.map((r) => [r.id, r]));
+        for (const r of rulesToPersist) {
+          ruleMap.set(r.id, r);
+        }
+        this.importMappingRules = Array.from(ruleMap.values());
+      }
+    }
+
+    const selectedEvents = options.selectedEventIds
+      ? result.events.filter((ev) => options.selectedEventIds?.has(ev.id))
+      : result.events;
+
+    const mappedEvents = applyMappingsToRawEvents(
+      selectedEvents,
+      accountMap,
+      categoryMap,
+      options.defaultAccountId,
+    );
+
+    const preview = await this.commitImportedRawEvents(mappedEvents, {
+      defaultAccountId: options.defaultAccountId,
+    });
+
+    return {
+      connectorId: result.connectorId,
+      extractedCount: mappedEvents.length,
+      acceptedRawCount: preview.acceptedRawEvents.length,
+      createdTransactionCount: preview.transactionsToCreate.length,
+      updatedTransactionCount: preview.transactionsToUpdate.length,
+      duplicateSkippedCount: preview.skippedAlreadyImportedCount,
+      discardedCount: result.discarded.length,
+      createdAccountNames,
+      createdCategoryNames,
+      warnings: [...result.warnings],
+    };
+  }
+
+  /** 保存済みインポートマッピングルールを更新する */
+  async saveImportMappingRule(rule: ImportMappingRule): Promise<void> {
+    const clean = safeDeepClone({
+      ...rule,
+      updatedAt: new Date().toISOString(),
+    });
+    await this.database.importMappingRules.put(clean);
+    const exists = this.importMappingRules.some((r) => r.id === clean.id);
+    this.importMappingRules = exists
+      ? this.importMappingRules.map((r) => (r.id === clean.id ? clean : r))
+      : [...this.importMappingRules, clean];
+  }
+
+  /** 保存済みインポートマッピングルールを削除する */
+  async deleteImportMappingRule(ruleId: string): Promise<void> {
+    await this.database.importMappingRules.delete(ruleId);
+    this.importMappingRules = this.importMappingRules.filter(
+      (r) => r.id !== ruleId,
+    );
   }
 
   /**
@@ -1289,33 +1651,31 @@ export class LedgerState {
     return counts;
   }
 
-  /** 口座 ID から表示名を取得する */
-  getAccountName(accountId?: string): string {
+  /** 口座 ID から表示名を取得する（O(1) Map ルックアップ） */
+  getAccountName(accountId?: string | null): string {
+    if (accountId === null) {
+      return "口座なし";
+    }
     if (!accountId) {
       return "未設定";
     }
-    return (
-      this.accounts.find((account) => account.id === accountId)?.name ?? "不明"
-    );
+    return this.accountsById.get(accountId)?.name ?? "不明";
   }
 
-  /** カテゴリ ID から表示名を取得する */
+  /** カテゴリ ID から表示名を取得する（O(1) Map ルックアップ） */
   getCategoryName(categoryId?: string): string {
     if (!categoryId) {
       return "未分類";
     }
-    return (
-      this.categories.find((category) => category.id === categoryId)?.name ??
-      "未分類"
-    );
+    return this.categoriesById.get(categoryId)?.name ?? "未分類";
   }
 
-  /** カテゴリ ID からオブジェクトを取得する */
+  /** カテゴリ ID からオブジェクトを取得する（O(1) Map ルックアップ） */
   getCategory(categoryId?: string): Category | undefined {
     if (!categoryId) {
       return undefined;
     }
-    return this.categories.find((category) => category.id === categoryId);
+    return this.categoriesById.get(categoryId);
   }
 
   private async loadAllTables(): Promise<void> {
@@ -1327,6 +1687,7 @@ export class LedgerState {
       budgets,
       dashboardWidgets,
       customPages,
+      importMappingRules,
     ] = await Promise.all([
       this.database.accounts.orderBy("sortOrder").toArray(),
       this.database.categories.orderBy("sortOrder").toArray(),
@@ -1335,6 +1696,7 @@ export class LedgerState {
       this.database.budgets.toArray(),
       this.database.dashboardWidgets.orderBy("sortOrder").toArray(),
       this.database.customPages.orderBy("sortOrder").toArray(),
+      this.database.importMappingRules.toArray(),
     ]);
     this.accounts = accounts;
     this.categories = categories;
@@ -1343,6 +1705,7 @@ export class LedgerState {
     this.budgets = budgets;
     this.dashboardWidgets = dashboardWidgets;
     this.customPages = customPages;
+    this.importMappingRules = importMappingRules;
   }
 }
 

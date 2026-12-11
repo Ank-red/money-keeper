@@ -26,14 +26,16 @@ import type {
   CustomPage,
   DashboardWidgetConfig,
   DashboardWidgetType,
+  ImportMappingRule,
   RawEvent,
   RawEventSource,
   Transaction,
+  TransactionReconciliationMeta,
   TransactionType,
 } from "./types";
 
 /** バックアップ形式の現在スキーマバージョン */
-export const BACKUP_SCHEMA_VERSION = 2;
+export const BACKUP_SCHEMA_VERSION = 3;
 
 /** インポート・バックアップファイルの最大許可サイズ（16 MB） */
 export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
@@ -69,6 +71,7 @@ export interface MoneyKeeperBackupData {
   appSettings: AppSettings[];
   dashboardWidgets: DashboardWidgetConfig[];
   customPages: CustomPage[];
+  importMappingRules?: ImportMappingRule[];
 }
 
 /** スキーマバージョン付き JSON バックアップ構造 */
@@ -101,10 +104,13 @@ const VALID_ACCOUNT_TYPES = new Set<AccountType>([
 const VALID_CATEGORY_KINDS = new Set<CategoryKind>(["expense", "income"]);
 const VALID_RAW_SOURCES = new Set<RawEventSource>([
   "manual",
+  "moneyforward-csv",
   "csv",
   "email",
   "api",
+  "octopus",
   "felica",
+  "ocr",
   "mobiry",
   "legacy_migration",
 ]);
@@ -288,7 +294,9 @@ function validateRawEvents(rawList: unknown): RawEvent[] {
       id,
       source: entry.source as RawEventSource,
       externalId:
-        typeof entry.externalId === "string" ? entry.externalId : undefined,
+        typeof entry.externalId === "string" && entry.externalId.length > 0
+          ? entry.externalId
+          : null,
       importedAt:
         typeof entry.importedAt === "string"
           ? entry.importedAt
@@ -299,7 +307,11 @@ function validateRawEvents(rawList: unknown): RawEvent[] {
         typeof entry.description === "string" ? entry.description : "",
       payee: typeof entry.payee === "string" ? entry.payee : undefined,
       accountId:
-        typeof entry.accountId === "string" ? entry.accountId : undefined,
+        entry.accountId === null
+          ? null
+          : typeof entry.accountId === "string"
+            ? entry.accountId
+            : undefined,
       payload: safePayload,
     };
   });
@@ -327,10 +339,13 @@ function validateTransactions(rawList: unknown): Transaction[] {
     const amount = Math.abs(
       assertSafeMoneyAmount(entry.amount, `transactions[${idx}].amount`),
     );
-    const accountId = assertNonEmptyString(
-      entry.accountId,
-      `transactions[${idx}].accountId`,
-    );
+    const accountId =
+      entry.accountId === null
+        ? null
+        : assertNonEmptyString(
+            entry.accountId,
+            `transactions[${idx}].accountId`,
+          );
     const rawEventIds = Array.isArray(entry.rawEventIds)
       ? entry.rawEventIds.filter(
           (item): item is string => typeof item === "string",
@@ -343,6 +358,11 @@ function validateTransactions(rawList: unknown): Transaction[] {
       entry.reconciliationKind === "manual"
         ? entry.reconciliationKind
         : undefined;
+    const reconciliationMeta = isPlainRecord(entry.reconciliationMeta)
+      ? (stripDangerousKeysDeep(
+          entry.reconciliationMeta,
+        ) as TransactionReconciliationMeta)
+      : undefined;
 
     return {
       id,
@@ -351,14 +371,27 @@ function validateTransactions(rawList: unknown): Transaction[] {
       amount,
       accountId,
       toAccountId:
-        typeof entry.toAccountId === "string" ? entry.toAccountId : undefined,
+        entry.toAccountId === null
+          ? null
+          : typeof entry.toAccountId === "string"
+            ? entry.toAccountId
+            : undefined,
       categoryId:
         typeof entry.categoryId === "string" ? entry.categoryId : undefined,
+      subCategory:
+        typeof entry.subCategory === "string" ? entry.subCategory : undefined,
       payee: typeof entry.payee === "string" ? entry.payee : "",
       description:
         typeof entry.description === "string" ? entry.description : "",
       rawEventIds,
       reconciliationKind,
+      reconciliationMeta,
+      excludeFromSummary:
+        typeof entry.excludeFromSummary === "boolean"
+          ? entry.excludeFromSummary
+          : undefined,
+      userEdited:
+        typeof entry.userEdited === "boolean" ? entry.userEdited : undefined,
       skipAutoReconcile:
         typeof entry.skipAutoReconcile === "boolean"
           ? entry.skipAutoReconcile
@@ -521,6 +554,69 @@ function validateCustomPages(rawList: unknown, now: string): CustomPage[] {
   });
 }
 
+function validateImportMappingRules(
+  rawList: unknown,
+  now: string,
+): ImportMappingRule[] {
+  if (rawList === undefined) {
+    return [];
+  }
+  if (!Array.isArray(rawList)) {
+    throw new Error("importMappingRules テーブルが配列ではありません。");
+  }
+  return rawList.map((entry, idx) => {
+    if (!isPlainRecord(entry)) {
+      throw new Error(`importMappingRules[${idx}] の形式が不正です。`);
+    }
+    const id = assertNonEmptyString(entry.id, `importMappingRules[${idx}].id`);
+    const sourceKey = assertNonEmptyString(
+      entry.sourceKey,
+      `importMappingRules[${idx}].sourceKey`,
+    );
+    const kind =
+      entry.kind === "account" || entry.kind === "category" ? entry.kind : null;
+    if (!kind) {
+      throw new Error(`importMappingRules[${idx}].kind が不正です。`);
+    }
+    const action =
+      entry.action === "create" ||
+      entry.action === "merge" ||
+      entry.action === "unlinked" ||
+      entry.action === "uncategorized"
+        ? entry.action
+        : null;
+    if (!action) {
+      throw new Error(`importMappingRules[${idx}].action が不正です。`);
+    }
+    const categoryKind =
+      entry.categoryKind === "expense" || entry.categoryKind === "income"
+        ? entry.categoryKind
+        : undefined;
+    const accountType =
+      typeof entry.accountType === "string" &&
+      VALID_ACCOUNT_TYPES.has(entry.accountType as AccountType)
+        ? (entry.accountType as AccountType)
+        : undefined;
+    return {
+      id,
+      kind,
+      sourceKey,
+      categoryKind,
+      action,
+      targetId:
+        entry.targetId === null
+          ? null
+          : typeof entry.targetId === "string"
+            ? entry.targetId
+            : undefined,
+      accountType,
+      icon: typeof entry.icon === "string" ? entry.icon : undefined,
+      color: typeof entry.color === "string" ? entry.color : undefined,
+      updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
+    };
+  });
+}
+
 /**
  * 全テーブルデータからスキーマバージョン付きバックアップペイロードを生成する（純粋関数）
  */
@@ -541,6 +637,7 @@ export function createBackupPayload(
       appSettings: structuredClone(data.appSettings),
       dashboardWidgets: structuredClone(data.dashboardWidgets),
       customPages: structuredClone(data.customPages),
+      importMappingRules: structuredClone(data.importMappingRules ?? []),
     },
   };
 }
@@ -613,6 +710,10 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
     appSettings[0]?.dashboardOrder ?? [],
   );
   const customPages = validateCustomPages(data.customPages, now);
+  const importMappingRules = validateImportMappingRules(
+    data.importMappingRules,
+    now,
+  );
 
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
@@ -630,6 +731,7 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
       appSettings,
       dashboardWidgets,
       customPages,
+      importMappingRules,
     },
   };
 }
@@ -667,6 +769,7 @@ export async function exportDatabaseBackup(
       database.appSettings,
       database.dashboardWidgets,
       database.customPages,
+      database.importMappingRules,
     ],
     async (): Promise<MoneyKeeperBackupData> => {
       const [
@@ -678,6 +781,7 @@ export async function exportDatabaseBackup(
         appSettings,
         dashboardWidgets,
         customPages,
+        importMappingRules,
       ] = await Promise.all([
         database.accounts.toArray(),
         database.categories.toArray(),
@@ -687,6 +791,7 @@ export async function exportDatabaseBackup(
         database.appSettings.toArray(),
         database.dashboardWidgets.toArray(),
         database.customPages.toArray(),
+        database.importMappingRules.toArray(),
       ]);
 
       return {
@@ -698,6 +803,7 @@ export async function exportDatabaseBackup(
         appSettings,
         dashboardWidgets,
         customPages,
+        importMappingRules,
       };
     },
   );
@@ -725,6 +831,7 @@ export async function importDatabaseBackup(
       database.appSettings,
       database.dashboardWidgets,
       database.customPages,
+      database.importMappingRules,
     ],
     async () => {
       await Promise.all([
@@ -736,6 +843,7 @@ export async function importDatabaseBackup(
         database.appSettings.clear(),
         database.dashboardWidgets.clear(),
         database.customPages.clear(),
+        database.importMappingRules.clear(),
       ]);
 
       const { data } = validated;
@@ -762,6 +870,9 @@ export async function importDatabaseBackup(
       }
       if (data.customPages.length > 0) {
         await database.customPages.bulkPut(data.customPages);
+      }
+      if (data.importMappingRules && data.importMappingRules.length > 0) {
+        await database.importMappingRules.bulkPut(data.importMappingRules);
       }
     },
   );

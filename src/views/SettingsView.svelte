@@ -2,6 +2,7 @@
   import ColorPicker from "svelte-awesome-color-picker";
   import BackupSection from "../components/settings/BackupSection.svelte";
   import CategoriesAndBudgetsSection from "../components/settings/CategoriesAndBudgetsSection.svelte";
+  import ImportMappingSection from "../components/settings/ImportMappingSection.svelte";
   import MenuLayoutSection from "../components/settings/MenuLayoutSection.svelte";
   import PasskeyBridgeSection from "../components/settings/PasskeyBridgeSection.svelte";
   import PinLockSection from "../components/settings/PinLockSection.svelte";
@@ -232,6 +233,7 @@
 
   <MenuLayoutSection />
   <CategoriesAndBudgetsSection />
+  <ImportMappingSection />
   <BackupSection />
   <PasskeyBridgeSection />
   <PinLockSection />

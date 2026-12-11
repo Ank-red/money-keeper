@@ -5,11 +5,12 @@
  * 新規登録・既存編集・削除確認、インラインバリデーションを一元管理する。
  */
 
-import type {
-  Account,
-  Category,
-  Transaction,
-  TransactionType,
+import {
+  type Account,
+  type Category,
+  type Transaction,
+  type TransactionType,
+  UNLINKED_ACCOUNT_FILTER_VALUE,
 } from "../core/types";
 import { ledgerState } from "./ledgerState.svelte";
 
@@ -50,24 +51,28 @@ export class TransactionModalState {
   /** 主口座の選択肢（編集中に参照しているアーカイブ済み口座も含める） */
   readonly availableAccounts = $derived.by<Account[]>(() => {
     const active = ledgerState.activeAccounts;
-    if (!this.accountId || active.some((a) => a.id === this.accountId)) {
+    if (
+      !this.accountId ||
+      this.accountId === UNLINKED_ACCOUNT_FILTER_VALUE ||
+      active.some((a) => a.id === this.accountId)
+    ) {
       return active;
     }
-    const referenced = ledgerState.accounts.find(
-      (a) => a.id === this.accountId,
-    );
+    const referenced = ledgerState.accountsById.get(this.accountId);
     return referenced ? [...active, referenced] : active;
   });
 
   /** 振替先口座の選択肢（編集中に参照しているアーカイブ済み口座も含める） */
   readonly availableToAccounts = $derived.by<Account[]>(() => {
     const active = ledgerState.activeAccounts;
-    if (!this.toAccountId || active.some((a) => a.id === this.toAccountId)) {
+    if (
+      !this.toAccountId ||
+      this.toAccountId === UNLINKED_ACCOUNT_FILTER_VALUE ||
+      active.some((a) => a.id === this.toAccountId)
+    ) {
       return active;
     }
-    const referenced = ledgerState.accounts.find(
-      (a) => a.id === this.toAccountId,
-    );
+    const referenced = ledgerState.accountsById.get(this.toAccountId);
     return referenced ? [...active, referenced] : active;
   });
 
@@ -137,8 +142,12 @@ export class TransactionModalState {
     this.type = tx.type;
     this.date = tx.date;
     this.amountInput = String(Math.abs(tx.amount));
-    this.accountId = tx.accountId;
-    this.toAccountId = tx.toAccountId ?? "";
+    this.accountId =
+      tx.accountId === null ? UNLINKED_ACCOUNT_FILTER_VALUE : tx.accountId;
+    this.toAccountId =
+      tx.toAccountId === null
+        ? UNLINKED_ACCOUNT_FILTER_VALUE
+        : (tx.toAccountId ?? "");
     this.categoryId = tx.categoryId ?? "";
     this.payee = tx.payee;
     this.description = tx.description;
@@ -183,6 +192,14 @@ export class TransactionModalState {
       return false;
     }
 
+    const resolvedAccountId: string | null =
+      this.accountId === UNLINKED_ACCOUNT_FILTER_VALUE ? null : this.accountId;
+    const resolvedToAccountId: string | null | undefined = this.isTransfer
+      ? this.toAccountId === UNLINKED_ACCOUNT_FILTER_VALUE
+        ? null
+        : this.toAccountId || undefined
+      : undefined;
+
     if (!this.accountId) {
       this.validationError = this.isTransfer
         ? "振替元の口座を選択してください。"
@@ -195,7 +212,11 @@ export class TransactionModalState {
         this.validationError = "振替先の口座を選択してください。";
         return false;
       }
-      if (this.toAccountId === this.accountId) {
+      if (
+        resolvedAccountId !== null &&
+        resolvedToAccountId !== null &&
+        resolvedToAccountId === resolvedAccountId
+      ) {
         this.validationError =
           "振替元と振替先には異なる口座を選択してください。";
         return false;
@@ -208,8 +229,8 @@ export class TransactionModalState {
         date: this.date,
         type: this.type,
         amount: Math.round(parsedAmount),
-        accountId: this.accountId,
-        toAccountId: this.isTransfer ? this.toAccountId : undefined,
+        accountId: resolvedAccountId,
+        toAccountId: resolvedToAccountId,
         categoryId: this.isTransfer ? undefined : this.categoryId || undefined,
         payee: this.payee,
         description: this.description,
@@ -278,9 +299,12 @@ export class TransactionModalState {
   private syncSelectionsForMode(preserveExistingValues: boolean): void {
     const activeAccounts = ledgerState.activeAccounts;
     const allAccounts = ledgerState.accounts;
-    const hasAccount = preserveExistingValues
-      ? allAccounts.some((account) => account.id === this.accountId)
-      : activeAccounts.some((account) => account.id === this.accountId);
+    const isUnlinkedAccount = this.accountId === UNLINKED_ACCOUNT_FILTER_VALUE;
+    const hasAccount =
+      isUnlinkedAccount ||
+      (preserveExistingValues
+        ? allAccounts.some((account) => account.id === this.accountId)
+        : activeAccounts.some((account) => account.id === this.accountId));
 
     if (!hasAccount && activeAccounts.length > 0) {
       this.accountId = activeAccounts[0].id;
@@ -288,12 +312,15 @@ export class TransactionModalState {
 
     if (this.type === "transfer") {
       this.categoryId = "";
-      const hasToAccount = preserveExistingValues
-        ? allAccounts.some((account) => account.id === this.toAccountId)
-        : activeAccounts.some((account) => account.id === this.toAccountId);
+      const isUnlinkedTo = this.toAccountId === UNLINKED_ACCOUNT_FILTER_VALUE;
+      const hasToAccount =
+        isUnlinkedTo ||
+        (preserveExistingValues
+          ? allAccounts.some((account) => account.id === this.toAccountId)
+          : activeAccounts.some((account) => account.id === this.toAccountId));
       if (
         !this.toAccountId ||
-        this.toAccountId === this.accountId ||
+        (!isUnlinkedTo && this.toAccountId === this.accountId) ||
         !hasToAccount
       ) {
         const alternative = activeAccounts.find(

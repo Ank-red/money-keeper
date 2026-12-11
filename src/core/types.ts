@@ -55,7 +55,16 @@ export interface Category {
 
 /** 生ログの取り込みソース種別 */
 export type RawEventSource =
-  "manual" | "csv" | "email" | "api" | "felica" | "mobiry" | "legacy_migration";
+  | "manual"
+  | "moneyforward-csv"
+  | "csv"
+  | "email"
+  | "api"
+  | "octopus"
+  | "felica"
+  | "ocr"
+  | "mobiry"
+  | "legacy_migration";
 
 /**
  * 2 層データモデルの 1 層目：生ログイベント
@@ -67,8 +76,8 @@ export interface RawEvent {
   id: string;
   /** 取り込みソース種別 */
   source: RawEventSource;
-  /** 外部ソース固有の重複排除キー（任意） */
-  externalId?: string;
+  /** 外部ソース固有の重複排除キー（手入力等は `null`） */
+  externalId: string | null;
   /** 端末への取り込み日時（ISO 8601） */
   importedAt: string;
   /** 発生日（`YYYY-MM-DD`） */
@@ -79,8 +88,8 @@ export interface RawEvent {
   description: string;
   /** 元データ上の相手先・加盟店名（任意） */
   payee?: string;
-  /** 紐づく口座 ID（特定済みの場合） */
-  accountId?: string;
+  /** 紐づく口座 ID（特定済みの場合、`null` は明示的な「口座なし」枠） */
+  accountId?: string | null;
   /** 取り込み元の生ペイロード（JSON シリアライズ可能） */
   payload: Record<string, unknown>;
 }
@@ -90,6 +99,25 @@ export type TransactionType = "expense" | "income" | "transfer";
 
 /** 名寄せ統合の由来種別 */
 export type ReconciliationKind = "transfer_chain" | "duplicate" | "manual";
+
+/** 名寄せ統合の補助メタ情報 */
+export interface TransactionReconciliationMeta {
+  /** 資金移動の経由口座名一覧（例: `["メイン銀行", "デビットカード"]`） */
+  viaAccounts?: string[];
+  /** Amazon 割引・ポイント相殺前の商品合計額 */
+  originalAmount?: number;
+  /** Amazon 割引・ポイント等による相殺合計額 */
+  discountAmount?: number;
+  /** 統合エンジンが適用した統合パターン */
+  pattern?:
+    | "transfer_pair"
+    | "debit_chain"
+    | "transfer_multi_hop"
+    | "single_transfer"
+    | "amazon_discount"
+    | "duplicate"
+    | "manual";
+}
 
 /**
  * 2 層データモデルの 2 層目：統合済み取引
@@ -105,12 +133,14 @@ export interface Transaction {
   type: TransactionType;
   /** 取引金額（0 以上の正数・円） */
   amount: number;
-  /** 主口座 ID（支出元 / 収入先 / 振替元） */
-  accountId: string;
+  /** 主口座 ID（支出元 / 収入先 / 振替元、`null` は「口座なし」枠） */
+  accountId: string | null;
   /** 振替先口座 ID（`type === "transfer"` の場合に使用） */
-  toAccountId?: string;
+  toAccountId?: string | null;
   /** カテゴリ ID（任意・振替では通常未設定） */
   categoryId?: string;
+  /** 中項目・サブ分類（大項目と異なる場合のみ保持） */
+  subCategory?: string;
   /** 支出先 / 入金元 */
   payee: string;
   /** メモ・説明 */
@@ -119,10 +149,46 @@ export interface Transaction {
   rawEventIds: string[];
   /** 名寄せエンジンによる統合種別（任意） */
   reconciliationKind?: ReconciliationKind;
+  /** 名寄せ統合の補助メタ情報（経由口座・割引相殺額等） */
+  reconciliationMeta?: TransactionReconciliationMeta;
+  /** 収支・予算集計から除外するフラグ（CSV の `計算対象=0` 等） */
+  excludeFromSummary?: boolean;
+  /** ユーザーが手動編集済みか（再インポート時の上書き保護用） */
+  userEdited?: boolean;
   /** 手動解除後に自動名寄せ対象から除外するフラグ（任意） */
   skipAutoReconcile?: boolean;
   /** 作成日時（ISO 8601） */
   createdAt: string;
+  /** 更新日時（ISO 8601） */
+  updatedAt: string;
+}
+
+/** CSV 口座マッピングの割り当て方式 */
+export type AccountMappingAction = "create" | "merge" | "unlinked";
+
+/** CSV カテゴリマッピングの割り当て方式 */
+export type CategoryMappingAction = "create" | "merge" | "uncategorized";
+
+/** CSV インポート時の口座・カテゴリマッピング永続化ルール */
+export interface ImportMappingRule {
+  /** ルール一意識別子 */
+  id: string;
+  /** マッピング種別（口座 / カテゴリ） */
+  kind: "account" | "category";
+  /** CSV 側の元名称（保有金融機関名 / 大項目名） */
+  sourceKey: string;
+  /** カテゴリマッピング時の収支区分 */
+  categoryKind?: CategoryKind;
+  /** 割り当てアクション */
+  action: AccountMappingAction | CategoryMappingAction;
+  /** `merge` 時の対象 ID（または `create` で作成された ID） */
+  targetId?: string | null;
+  /** `create` 時の口座種別 */
+  accountType?: AccountType;
+  /** `create` 時のアイコン */
+  icon?: string;
+  /** `create` 時の表示色 */
+  color?: string;
   /** 更新日時（ISO 8601） */
   updatedAt: string;
 }
@@ -364,6 +430,9 @@ export const DEFAULT_CATEGORY_IDS = {
 
 /** 未分類カテゴリ用の固定 ID */
 export const UNCATEGORIZED_CATEGORY_ID = "uncategorized";
+
+/** タイムラインフィルタ等で「口座なし（accountId === null）」を識別するための値 */
+export const UNLINKED_ACCOUNT_FILTER_VALUE = "__unlinked__";
 
 /** アプリ設定の固定シングルトン ID */
 export const DEFAULT_SETTINGS_ID = "default" as const;
