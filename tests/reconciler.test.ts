@@ -6,6 +6,7 @@ import {
 import { createDefaultCategories } from "../src/core/db";
 import { csvImporter } from "../src/core/importers/csvImporter";
 import {
+  filterViaAccountsForDisplay,
   findOrphanRawEvents,
   mergeTransactions,
   previewRawEventImport,
@@ -799,7 +800,9 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
     expect(usbTx?.rawEventIds).toHaveLength(3);
     expect(usbTx?.reconciliationKind).toBe("transfer_chain");
     expect(usbTx?.reconciliationMeta?.pattern).toBe("debit_chain");
-    expect(usbTx?.reconciliationMeta?.viaAccounts).toContain("メイン銀行");
+    // 主口座（メイン銀行）は経由口座から重複除外され、実質的な経由口座のみ残る
+    expect(usbTx?.reconciliationMeta?.viaAccounts).not.toContain("メイン銀行");
+    expect(usbTx?.reconciliationMeta?.viaAccounts).toContain("デビットカード");
 
     expect(drugTx).toBeDefined();
     expect(drugTx?.type).toBe("expense");
@@ -1157,5 +1160,16 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
     const small = preview.transactionsToCreate.find((t) => t.payee === "小物A");
     expect(big?.amount).toBe(3667);
     expect(small?.amount).toBe(1000);
+  });
+
+  test("filterViaAccountsForDisplay は主口座と同名・重複・口座なしを除外して簡潔に返す", () => {
+    expect(
+      filterViaAccountsForDisplay("もみじ銀行", [
+        "もみじ銀行",
+        "もみじ銀行JCBデビット",
+        "もみじ銀行JCBデビット",
+        "口座なし",
+      ]),
+    ).toEqual(["もみじ銀行JCBデビット"]);
   });
 });

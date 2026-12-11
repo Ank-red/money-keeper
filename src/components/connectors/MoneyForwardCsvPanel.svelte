@@ -553,9 +553,9 @@
                 <div class="bold small-text">
                   保有金融機関の割り当て（{accountDrafts.length} 件）
                 </div>
-                <ul class="list border mapping-list">
+                <div class="border mapping-list" role="list">
                   {#each accountDrafts as draft, idx (`acc:${draft.sourceKey}`)}
-                    <li class="mapping-row">
+                    <div class="mapping-row" role="listitem">
                       <div class="mapping-source">
                         <div class="bold">{draft.sourceKey}</div>
                         <div class="small-text">
@@ -628,9 +628,9 @@
                           </div>
                         {/if}
                       </div>
-                    </li>
+                    </div>
                   {/each}
-                </ul>
+                </div>
               </div>
             {/if}
 
@@ -639,12 +639,12 @@
                 <div class="bold small-text">
                   大項目の割り当て（{categoryDrafts.length} 件）
                 </div>
-                <ul class="list border mapping-list">
+                <div class="border mapping-list" role="list">
                   {#each categoryDrafts as draft, idx (`cat:${draft.categoryKind}:${draft.sourceKey}`)}
                     {@const mergeCandidates = ledgerState.categories.filter(
                       (c) => c.kind === draft.categoryKind && !c.archived,
                     )}
-                    <li class="mapping-row">
+                    <div class="mapping-row" role="listitem">
                       <div class="mapping-source">
                         <div class="bold">
                           {draft.sourceKey}
@@ -707,9 +707,9 @@
                           </div>
                         {/if}
                       </div>
-                    </li>
+                    </div>
                   {/each}
-                </ul>
+                </div>
               </div>
             {/if}
           {/if}
@@ -861,8 +861,9 @@
   }
 
   .mapping-list {
-    max-block-size: 18rem;
+    max-block-size: 22rem;
     overflow-y: auto;
+    border-radius: 0.75rem;
     background-color: var(--surface);
   }
 
@@ -871,8 +872,15 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    gap: 0.6rem;
+    padding: 0.65rem 0.75rem;
+    block-size: auto;
+    min-block-size: 0;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .mapping-row:last-child {
+    border-bottom: none;
   }
 
   .mapping-source {
@@ -885,14 +893,38 @@
   .mapping-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem;
+    gap: 0.5rem;
     flex: 1 1 16rem;
     justify-content: flex-end;
+    min-inline-size: 0;
   }
 
   .mapping-controls .field {
-    min-inline-size: 10rem;
+    min-inline-size: 0;
     flex: 1 1 10rem;
+  }
+
+  @media (max-width: 600px) {
+    .mapping-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .mapping-source {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
+
+    .mapping-controls {
+      flex: 0 0 auto;
+      flex-direction: column;
+      inline-size: 100%;
+    }
+
+    .mapping-controls .field {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
   }
 
   .chip.tiny {

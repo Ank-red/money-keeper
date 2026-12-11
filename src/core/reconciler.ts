@@ -765,6 +765,36 @@ export function resolveCategoryIdFromHint(
 }
 
 /**
+ * タイムライン表示用の経由口座一覧から主口座名と重複する要素を除外して整形する
+ */
+export function filterViaAccountsForDisplay(
+  primaryAccountName: string,
+  viaAccounts: readonly string[] | undefined,
+): string[] {
+  if (!viaAccounts || viaAccounts.length === 0) {
+    return [];
+  }
+  const normalizedPrimary = primaryAccountName.trim();
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const raw of viaAccounts) {
+    const name = raw.trim();
+    if (!name || name === "口座なし") {
+      continue;
+    }
+    if (normalizedPrimary && name === normalizedPrimary) {
+      continue;
+    }
+    if (seen.has(name)) {
+      continue;
+    }
+    seen.add(name);
+    result.push(name);
+  }
+  return result;
+}
+
+/**
  * どの取引からも参照されていない孤立 `RawEvent` 一覧を抽出する
  */
 export function findOrphanRawEvents(
@@ -1695,19 +1725,24 @@ export function reconcileTransactions(
           otherW?.accountId ??
           exp.accountId;
 
-        const viaNames: string[] = [];
+        const primaryAccountName =
+          resolvedAccountId !== null && resolvedAccountId !== undefined
+            ? (accountsById.get(resolvedAccountId)?.name ?? "")
+            : "";
+
+        const rawViaNames: string[] = [];
         if (bankW) {
-          viaNames.push(
+          rawViaNames.push(
             getTxAccountDisplayName(bankW, accountsById, rawEventsById),
           );
         }
         if (debitW) {
-          viaNames.push(
+          rawViaNames.push(
             getTxAccountDisplayName(debitW, accountsById, rawEventsById),
           );
         }
         if (otherW) {
-          viaNames.push(
+          rawViaNames.push(
             getTxAccountDisplayName(otherW, accountsById, rawEventsById),
           );
         }
@@ -1717,13 +1752,13 @@ export function reconcileTransactions(
           accountsById,
           rawEventsById,
         );
-        if (
-          expAccName &&
-          expAccName !== "口座なし" &&
-          !viaNames.includes(expAccName)
-        ) {
-          viaNames.push(expAccName);
+        if (expAccName && expAccName !== "口座なし") {
+          rawViaNames.push(expAccName);
         }
+        const viaNames = filterViaAccountsForDisplay(
+          primaryAccountName,
+          rawViaNames,
+        );
 
         working[i] = {
           ...exp,
