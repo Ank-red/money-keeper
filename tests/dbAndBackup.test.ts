@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+  BACKUP_SCHEMA_VERSION,
   createBackupPayload,
   MAX_IMPORT_FILE_BYTES,
   MAX_SAFE_MONEY_AMOUNT,
@@ -10,77 +11,121 @@ import {
 } from "../src/core/backup";
 import { sanitizeCustomCss } from "../src/core/cssSanitizer";
 import {
+  countActiveSettingsPlacements,
+  countEnabledMenuSystems,
   createDefaultAccounts,
   createDefaultAppSettings,
   createDefaultCategories,
   createDefaultCustomPages,
-  createDefaultDashboardWidgets,
   findMatchingBudget,
-  normalizeMenuLayoutConfig,
-  upgradeAppSettingsV1ToV2,
+  validateAndNormalizeMenuLayout,
 } from "../src/core/db";
-import { DEFAULT_PIN_ITERATIONS, DEFAULT_THEME_COLOR } from "../src/core/types";
+import {
+  DEFAULT_HOME_PAGE_ID,
+  DEFAULT_PIN_ITERATIONS,
+  DEFAULT_THEME_COLOR,
+} from "../src/core/types";
 
 const NOW = "2026-12-07T10:00:00.000Z";
 
-describe("db: Dexie v1 -> v2 マイグレーション互換", () => {
-  test("v1 の AppSettings レコードを既存値無破壊で v2 へアップグレードする", () => {
-    const v1Settings = {
-      id: "default" as const,
-      themeColor: "#1e50a2",
-      themeMode: "dark" as const,
-      reducedMotion: "on" as const,
-      dashboardOrder: ["recent", "balances", "summary", "categories"],
-      updatedAt: "2026-04-01T00:00:00.000Z",
-    };
+describe("db: 3系統メニュー不変条件・締め出し防止・カスタムページ同期", () => {
+  test("全系統 OFF や有効系統内の設定導線 0 件を自動補正して締め出しを防止する", () => {
+    const pages = createDefaultCustomPages(NOW);
 
-    const migrated = upgradeAppSettingsV1ToV2(v1Settings, NOW);
+    // 1. 全系統 OFF は下タブバー自動 ON ＋設定導線自動 ON へ補正
+    const allOff = validateAndNormalizeMenuLayout(
+      {
+        enableTabBar: false,
+        enableLeftDrawer: false,
+        enableRightDrawer: false,
+        lockMenuEditingWithPin: false,
+        items: [
+          {
+            id: "settings",
+            path: "settings",
+            label: "設定",
+            icon: "settings",
+            showInTabBar: false,
+            showInLeftDrawer: false,
+            showInRightDrawer: false,
+            sortOrder: 0,
+          },
+        ],
+      },
+      pages,
+    );
+    expect(countEnabledMenuSystems(allOff)).toBeGreaterThanOrEqual(1);
+    expect(allOff.enableTabBar).toBe(true);
+    expect(countActiveSettingsPlacements(allOff)).toBeGreaterThanOrEqual(1);
 
-    expect(migrated.themeColor).toBe("#1e50a2");
-    expect(migrated.themeMode).toBe("dark");
-    expect(migrated.reducedMotion).toBe("on");
-    expect(migrated.dashboardOrder).toEqual([
-      "recent",
-      "balances",
-      "summary",
-      "categories",
-    ]);
-    expect(migrated.customCss).toBe("");
-    expect(migrated.menuLayout.items.length).toBeGreaterThanOrEqual(7);
-    expect(migrated.menuLayout.lockMenuEditingWithPin).toBe(false);
-    expect(migrated.updatedAt).toBe("2026-04-01T00:00:00.000Z");
-
-    const widgets = createDefaultDashboardWidgets(migrated.dashboardOrder);
-    expect(widgets.map((w) => w.id)).toEqual([
-      "recent",
-      "balances",
-      "summary",
-      "categories",
-    ]);
+    // 2. 右ドロワーのみ ON で settings が全系統 OFF の場合、右ドロワーに settings を自動 ON 補正
+    const rightOnlyNoSettings = validateAndNormalizeMenuLayout(
+      {
+        enableTabBar: false,
+        enableLeftDrawer: false,
+        enableRightDrawer: true,
+        lockMenuEditingWithPin: false,
+        items: [
+          {
+            id: "settings",
+            path: "settings",
+            label: "設定",
+            icon: "settings",
+            showInTabBar: true,
+            showInLeftDrawer: true,
+            showInRightDrawer: false,
+            sortOrder: 0,
+          },
+        ],
+      },
+      pages,
+    );
+    expect(rightOnlyNoSettings.enableRightDrawer).toBe(true);
+    expect(countActiveSettingsPlacements(rightOnlyNoSettings)).toBe(1);
+    const settingsItem = rightOnlyNoSettings.items.find(
+      (i) => i.id === "settings",
+    );
+    expect(settingsItem?.showInRightDrawer).toBe(true);
   });
 
-  test("欠落したメニュー項目がある場合でも既存順序を維持して補完する", () => {
-    const normalized = normalizeMenuLayoutConfig({
-      lockMenuEditingWithPin: true,
-      items: [
-        {
-          id: "settings",
-          path: "settings",
-          label: "環境設定",
-          icon: "tune",
-          showInAppBar: true,
-          showInTabBar: false,
-          showInDrawer: true,
-          sortOrder: 0,
-        },
-      ],
-    });
+  test("カスタムページの追加・変更・削除に応じてメニュー項目が自動同期される", () => {
+    const basePages = createDefaultCustomPages(NOW);
+    const initial = validateAndNormalizeMenuLayout(undefined, basePages);
+    expect(
+      initial.items.some(
+        (item) =>
+          item.id === `page:${DEFAULT_HOME_PAGE_ID}` &&
+          item.path === "pages/home" &&
+          item.showInTabBar,
+      ),
+    ).toBe(true);
 
-    expect(normalized.lockMenuEditingWithPin).toBe(true);
-    expect(normalized.items[0]?.id).toBe("settings");
-    expect(normalized.items[0]?.label).toBe("環境設定");
-    expect(normalized.items.some((item) => item.id === "timeline")).toBe(true);
-    expect(normalized.items.some((item) => item.id === "accounts")).toBe(true);
+    // 新規カスタムページを追加
+    const addedPages = [
+      ...basePages,
+      {
+        id: "page-saving",
+        slug: "saving-plan",
+        title: "貯金計画",
+        icon: "savings",
+        widgets: [],
+        sortOrder: 1,
+        createdAt: NOW,
+        updatedAt: NOW,
+      },
+    ];
+    const syncedAdd = validateAndNormalizeMenuLayout(initial, addedPages);
+    const savingItem = syncedAdd.items.find((i) => i.id === "page:page-saving");
+    expect(savingItem).toBeDefined();
+    expect(savingItem?.path).toBe("pages/saving-plan");
+    expect(savingItem?.label).toBe("貯金計画");
+    expect(savingItem?.showInLeftDrawer).toBe(true);
+
+    // 削除されたカスタムページはメニューからも自動除去される
+    const syncedRemove = validateAndNormalizeMenuLayout(syncedAdd, basePages);
+    expect(syncedRemove.items.some((i) => i.id === "page:page-saving")).toBe(
+      false,
+    );
   });
 });
 
@@ -181,11 +226,12 @@ describe("cssSanitizer: カスタム CSS の安全性検証", () => {
   });
 });
 
-describe("backup: JSON エクスポート・バリデーション・v1 互換", () => {
+describe("backup: JSON エクスポート・バリデーション（単一最新スキーマ v4）", () => {
   test("全テーブルをシリアライズして再パースできる", () => {
     const accounts = createDefaultAccounts(NOW);
     const categories = createDefaultCategories();
-    const settings = createDefaultAppSettings(NOW);
+    const customPages = createDefaultCustomPages(NOW);
+    const settings = createDefaultAppSettings(NOW, customPages);
     settings.pinHash = "dGVzdGhhc2g=";
     settings.pinSalt = "dGVzdHNhbHQ=";
     settings.pinIterations = DEFAULT_PIN_ITERATIONS;
@@ -226,8 +272,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
         ],
         budgets: [{ id: "b-1", limitAmount: 50_000 }],
         appSettings: [settings],
-        dashboardWidgets: createDefaultDashboardWidgets(),
-        customPages: createDefaultCustomPages(NOW),
+        customPages,
       },
       NOW,
     );
@@ -235,10 +280,13 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     const parsed = parseAndValidateBackup(json);
     const counts = summarizeBackupCounts(parsed);
 
-    expect(parsed.schemaVersion).toBe(3);
+    expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     expect(counts.accounts).toBe(4);
     expect(counts.transactions).toBe(1);
     expect(counts.customPages).toBe(1);
+    expect(parsed.data.customPages[0]?.widgets.length).toBeGreaterThanOrEqual(
+      5,
+    );
     expect(parsed.data.appSettings[0]?.pinIterations).toBe(
       DEFAULT_PIN_ITERATIONS,
     );
@@ -247,9 +295,9 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     );
   });
 
-  test("バックアップ復元時に悪意ある customCss を自動サニタイズし、v1 形式も受け入れる", () => {
-    const v1Payload = {
-      schemaVersion: 1,
+  test("バックアップ復元時に悪意ある customCss を自動サニタイズし、旧スキーマ番号は厳格拒否する", () => {
+    const validPayload = {
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       exportedAt: NOW,
       data: {
@@ -257,24 +305,34 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
         categories: createDefaultCategories(),
         rawEvents: [],
         transactions: [],
+        budgets: [],
+        customPages: createDefaultCustomPages(NOW),
         appSettings: [
           {
-            id: "default",
+            ...createDefaultAppSettings(NOW),
             themeColor: DEFAULT_THEME_COLOR,
-            themeMode: "auto",
-            reducedMotion: "auto",
-            dashboardOrder: ["summary", "recent"],
             customCss: '@import "https://evil.test"; body { opacity: 0.9; }',
           },
         ],
       },
     };
 
-    const parsed = parseAndValidateBackup(JSON.stringify(v1Payload));
-    expect(parsed.schemaVersion).toBe(3);
+    const parsed = parseAndValidateBackup(JSON.stringify(validPayload));
+    expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
     expect(parsed.data.appSettings[0]?.customCss).not.toContain("@import");
     expect(parsed.data.appSettings[0]?.customCss).toContain("opacity: 0.9");
-    expect(parsed.data.dashboardWidgets.length).toBe(4);
+
+    // 旧スキーマバージョン（v1 / v3）は拒否される
+    expect(() =>
+      parseAndValidateBackup(
+        JSON.stringify({ ...validPayload, schemaVersion: 1 }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parseAndValidateBackup(
+        JSON.stringify({ ...validPayload, schemaVersion: 3 }),
+      ),
+    ).toThrow();
   });
 
   test("破損 JSON・未知スキーマ・不正レコード・プロトタイプ汚染を拒否する", () => {
@@ -288,7 +346,6 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
       transactions: [],
       budgets: [],
       appSettings: [],
-      dashboardWidgets: [],
       customPages: [],
     });
     const badVersionJson = JSON.stringify({
@@ -298,7 +355,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     expect(() => parseAndValidateBackup(badVersionJson)).toThrow();
 
     const badTxJson = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       data: {
         accounts: [],
@@ -309,15 +366,14 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     });
     expect(() => parseAndValidateBackup(badTxJson)).toThrow();
 
-    const protoPollutedJson =
-      '{"schemaVersion":2,"appName":"MoneyKeeper","data":{"__proto__":{"polluted":true},"accounts":[],"categories":[],"rawEvents":[],"transactions":[]}}';
+    const protoPollutedJson = `{"schemaVersion":${BACKUP_SCHEMA_VERSION},"appName":"MoneyKeeper","data":{"__proto__":{"polluted":true},"accounts":[],"categories":[],"rawEvents":[],"transactions":[]}}`;
     expect(() => parseAndValidateBackup(protoPollutedJson)).toThrow();
   });
 
   test("[MK-03][MK-06][MK-08] 空 accounts・範囲外 pinIterations・巨大金額・ファイル上限超過を厳格拒否する", () => {
     // 1. accounts が空配列（0 件）のバックアップを拒否
     const emptyAccountsJson = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       data: {
         accounts: [],
@@ -337,7 +393,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     };
     for (const badIter of [1, 99_999, 600_001, 1_000_000_000, 210_000.5]) {
       const badIterJson = JSON.stringify({
-        schemaVersion: 2,
+        schemaVersion: BACKUP_SCHEMA_VERSION,
         appName: "MoneyKeeper",
         data: {
           ...baseData,
@@ -357,7 +413,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     // 3. 金額・残高・予算上限の許容上限超過（1 兆円超）を拒否
     const hugeAmount = MAX_SAFE_MONEY_AMOUNT + 1;
     const hugeAccountJson = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       data: {
         ...baseData,
@@ -372,7 +428,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     expect(() => parseAndValidateBackup(hugeAccountJson)).toThrow();
 
     const hugeTxJson = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       data: {
         ...baseData,
@@ -395,7 +451,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     expect(() => parseAndValidateBackup(hugeTxJson)).toThrow();
 
     const hugeBudgetJson = JSON.stringify({
-      schemaVersion: 2,
+      schemaVersion: BACKUP_SCHEMA_VERSION,
       appName: "MoneyKeeper",
       data: {
         ...baseData,

@@ -1,4 +1,9 @@
 <script lang="ts">
+  import {
+    countActiveSettingsPlacements,
+    countEnabledMenuSystems,
+  } from "../../core/db";
+  import type { MenuLayoutItem } from "../../core/types";
   import { settingsState } from "../../states/settingsState.svelte";
 
   let unlockPin = $state("");
@@ -10,6 +15,45 @@
       (a, b) => a.sortOrder - b.sortOrder,
     ),
   );
+
+  const enabledSystemCount = $derived(
+    countEnabledMenuSystems(settingsState.menuLayout),
+  );
+
+  const activeSettingsCount = $derived(
+    countActiveSettingsPlacements(settingsState.menuLayout),
+  );
+
+  const isLastEnabledSystem = (
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+  ): boolean => {
+    if (enabledSystemCount > 1) {
+      return false;
+    }
+    if (system === "tabBar") {
+      return settingsState.menuLayout.enableTabBar;
+    }
+    if (system === "leftDrawer") {
+      return settingsState.menuLayout.enableLeftDrawer;
+    }
+    return settingsState.menuLayout.enableRightDrawer;
+  };
+
+  const isLastSettingsPlacement = (
+    item: MenuLayoutItem,
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+  ): boolean => {
+    if (item.id !== "settings" || activeSettingsCount > 1) {
+      return false;
+    }
+    if (system === "tabBar") {
+      return settingsState.menuLayout.enableTabBar && item.showInTabBar;
+    }
+    if (system === "leftDrawer") {
+      return settingsState.menuLayout.enableLeftDrawer && item.showInLeftDrawer;
+    }
+    return settingsState.menuLayout.enableRightDrawer && item.showInRightDrawer;
+  };
 
   const handleUnlockMenuEdit = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -37,11 +81,53 @@
         err instanceof Error ? err.message : "設定の変更に失敗しました。";
     }
   };
+
+  const handleSystemToggle = async (
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+    event: Event,
+  ) => {
+    menuError = null;
+    const target = event.currentTarget as HTMLInputElement;
+    try {
+      await settingsState.setMenuSystemEnabled(system, target.checked);
+    } catch (err) {
+      target.checked =
+        system === "tabBar"
+          ? settingsState.menuLayout.enableTabBar
+          : system === "leftDrawer"
+            ? settingsState.menuLayout.enableLeftDrawer
+            : settingsState.menuLayout.enableRightDrawer;
+      menuError =
+        err instanceof Error
+          ? err.message
+          : "ナビゲーション系統の変更に失敗しました。";
+    }
+  };
+
+  const handleItemSystemToggle = async (
+    item: MenuLayoutItem,
+    field: "showInTabBar" | "showInLeftDrawer" | "showInRightDrawer",
+    event: Event,
+  ) => {
+    menuError = null;
+    const target = event.currentTarget as HTMLInputElement;
+    try {
+      await settingsState.updateMenuItem(item.id, {
+        [field]: target.checked,
+      });
+    } catch (err) {
+      target.checked = item[field];
+      menuError =
+        err instanceof Error
+          ? err.message
+          : "メニュー項目の変更に失敗しました。";
+    }
+  };
 </script>
 
 <article class="no-margin settings-section">
   <div class="row wrap">
-    <h5 class="max no-margin">メニューレイアウト</h5>
+    <h5 class="max no-margin">メニューレイアウト（3系統）</h5>
     {#if settingsState.hasPinConfigured}
       <label class="switch">
         <input
@@ -56,11 +142,11 @@
   <hr class="medium" />
 
   {#if menuError}
-    <p class="error-text" role="alert">{menuError}</p>
+    <p class="error-text no-margin" role="alert">{menuError}</p>
   {/if}
 
   {#if settingsState.isMenuEditingLocked}
-    <article class="fill">
+    <article class="fill no-margin">
       <p class="bold">
         メニューレイアウトの変更は暗証番号（PIN）でロックされています。
       </p>
@@ -91,9 +177,9 @@
   {:else}
     {#if settingsState.hasPinConfigured && settingsState.menuLayout.lockMenuEditingWithPin}
       <div class="row">
-        <span class="small-text max"
-          >メニュー編集の保護が一時解除されています。</span
-        >
+        <span class="small-text max">
+          メニュー編集の保護が一時解除されています。
+        </span>
         <button
           type="button"
           class="border small"
@@ -105,11 +191,53 @@
       </div>
     {/if}
 
-    <ul class="list border">
+    <article class="fill no-margin system-panel">
+      <div class="bold">有効にするナビゲーション系統</div>
+      <div class="small-text">
+        PC・モバイル共通で「下タブバー」「左ドロワー」「右ドロワー」を自由に組み合わせられます（最低
+        1 系統は常に有効になります）。
+      </div>
+      <div class="row wrap system-switches">
+        <label class="switch">
+          <input
+            type="checkbox"
+            checked={settingsState.menuLayout.enableTabBar}
+            disabled={isLastEnabledSystem("tabBar")}
+            onchange={(e) => void handleSystemToggle("tabBar", e)}
+          />
+          <span>下タブバー</span>
+        </label>
+        <label class="switch">
+          <input
+            type="checkbox"
+            checked={settingsState.menuLayout.enableLeftDrawer}
+            disabled={isLastEnabledSystem("leftDrawer")}
+            onchange={(e) => void handleSystemToggle("leftDrawer", e)}
+          />
+          <span>左ドロワー</span>
+        </label>
+        <label class="switch">
+          <input
+            type="checkbox"
+            checked={settingsState.menuLayout.enableRightDrawer}
+            disabled={isLastEnabledSystem("rightDrawer")}
+            onchange={(e) => void handleSystemToggle("rightDrawer", e)}
+          />
+          <span>右ドロワー</span>
+        </label>
+      </div>
+      {#if enabledSystemCount <= 1}
+        <div class="small-text primary-text">
+          ※ ナビゲーション締め出し防止のため、最後の 1 系統はオフにできません。
+        </div>
+      {/if}
+    </article>
+
+    <div class="menu-item-list" role="list">
       {#each sortedItems as item, idx (item.id)}
-        <li class="menu-item-row">
-          <div class="max menu-item-meta">
-            <div class="row no-margin">
+        <div class="menu-item-row" role="listitem">
+          <div class="menu-item-meta">
+            <div class="row wrap no-margin menu-item-head">
               <i class="small" aria-hidden="true">{item.icon}</i>
               <input
                 type="text"
@@ -121,68 +249,81 @@
                     label: (e.currentTarget as HTMLInputElement).value,
                   })}
               />
+              {#if item.id.startsWith("page:")}
+                <span class="chip small no-margin">カスタムページ</span>
+              {/if}
             </div>
             <div class="row wrap no-margin menu-toggles">
               <label class="checkbox">
                 <input
                   type="checkbox"
-                  checked={item.showInAppBar}
-                  onchange={(e) =>
-                    void settingsState.updateMenuItem(item.id, {
-                      showInAppBar: (e.currentTarget as HTMLInputElement)
-                        .checked,
-                    })}
-                />
-                <span>アプリバー</span>
-              </label>
-              <label class="checkbox">
-                <input
-                  type="checkbox"
                   checked={item.showInTabBar}
+                  disabled={isLastSettingsPlacement(item, "tabBar")}
                   onchange={(e) =>
-                    void settingsState.updateMenuItem(item.id, {
-                      showInTabBar: (e.currentTarget as HTMLInputElement)
-                        .checked,
-                    })}
+                    void handleItemSystemToggle(item, "showInTabBar", e)}
                 />
-                <span>タブバー</span>
+                <span class:dimmed={!settingsState.menuLayout.enableTabBar}>
+                  下タブバー
+                </span>
               </label>
               <label class="checkbox">
                 <input
                   type="checkbox"
-                  checked={item.showInDrawer}
+                  checked={item.showInLeftDrawer}
+                  disabled={isLastSettingsPlacement(item, "leftDrawer")}
                   onchange={(e) =>
-                    void settingsState.updateMenuItem(item.id, {
-                      showInDrawer: (e.currentTarget as HTMLInputElement)
-                        .checked,
-                    })}
+                    void handleItemSystemToggle(item, "showInLeftDrawer", e)}
                 />
-                <span>ドロワー</span>
+                <span class:dimmed={!settingsState.menuLayout.enableLeftDrawer}>
+                  左ドロワー
+                </span>
+              </label>
+              <label class="checkbox">
+                <input
+                  type="checkbox"
+                  checked={item.showInRightDrawer}
+                  disabled={isLastSettingsPlacement(item, "rightDrawer")}
+                  onchange={(e) =>
+                    void handleItemSystemToggle(item, "showInRightDrawer", e)}
+                />
+                <span
+                  class:dimmed={!settingsState.menuLayout.enableRightDrawer}
+                >
+                  右ドロワー
+                </span>
               </label>
             </div>
+            {#if item.id === "settings" && activeSettingsCount <= 1}
+              <div class="small-text primary-text">
+                ※ 設定画面への導線を 1
+                箇所以上残すため、最後の有効チェックは解除できません。
+              </div>
+            {/if}
           </div>
 
-          <button
-            type="button"
-            class="circle transparent small"
-            aria-label="上へ移動"
-            disabled={idx === 0}
-            onclick={() => void settingsState.moveMenuItem(item.id, "up")}
-          >
-            <i aria-hidden="true">arrow_upward</i>
-          </button>
-          <button
-            type="button"
-            class="circle transparent small"
-            aria-label="下へ移動"
-            disabled={idx === sortedItems.length - 1}
-            onclick={() => void settingsState.moveMenuItem(item.id, "down")}
-          >
-            <i aria-hidden="true">arrow_downward</i>
-          </button>
-        </li>
+          <div class="row no-margin menu-order-buttons">
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label="上へ移動"
+              disabled={idx === 0}
+              onclick={() => void settingsState.moveMenuItem(item.id, "up")}
+            >
+              <i aria-hidden="true">arrow_upward</i>
+            </button>
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label="下へ移動"
+              disabled={idx === sortedItems.length - 1}
+              onclick={() => void settingsState.moveMenuItem(item.id, "down")}
+            >
+              <i aria-hidden="true">arrow_downward</i>
+            </button>
+          </div>
+        </div>
       {/each}
-    </ul>
+    </div>
 
     <nav class="right-align">
       <button
@@ -209,16 +350,49 @@
     margin-block-start: 0.75rem;
   }
 
-  .menu-item-row {
+  .system-panel {
+    display: flex;
+    flex-direction: column;
     gap: 0.5rem;
+  }
+
+  .system-switches {
+    gap: 1rem;
+  }
+
+  .menu-item-list {
+    display: flex;
+    flex-direction: column;
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.75rem;
+    overflow: hidden;
+  }
+
+  .menu-item-row {
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
+    padding: 0.75rem 0.9rem;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .menu-item-row:last-child {
+    border-bottom: none;
   }
 
   .menu-item-meta {
     display: flex;
     flex-direction: column;
     gap: 0.45rem;
+    flex: 1 1 15rem;
     min-inline-size: 0;
+  }
+
+  .menu-item-head {
+    gap: 0.5rem;
+    align-items: center;
   }
 
   .menu-label-input {
@@ -233,5 +407,14 @@
   .menu-toggles {
     gap: 0.85rem;
     font-size: 0.85rem;
+  }
+
+  .menu-order-buttons {
+    gap: 0.2rem;
+    flex-shrink: 0;
+  }
+
+  .dimmed {
+    opacity: 0.5;
   }
 </style>

@@ -21,13 +21,13 @@
   - E2EE 財務サマリー契約（`ankred-e2ee-summary-v1`）: `ank.red` 共通パスキー（WebAuthn PRF）＋ AES-256-GCM 端末内暗号化モジュール
 - `src/states/*.svelte.ts`（Svelte 5 Runes 状態層）
   - `routerState.svelte.ts`: `import.meta.env.BASE_URL` 互換 SPA ルーター状態
-  - `ledgerState.svelte.ts`: 口座・カテゴリ・取引・生ログ・予算・ウィジェット・カスタムページのリアクティブ状態と永続化
-  - `settingsState.svelte.ts`: テーマ・動き軽減・カスタム CSS・メニューレイアウト・PIN ロック状態の管理
+  - `ledgerState.svelte.ts`: 口座・カテゴリ・取引・生ログ・予算・カスタムページのリアクティブ状態と永続化
+  - `settingsState.svelte.ts`: テーマ・動き軽減・カスタム CSS・3 系統メニューレイアウト（下タブバー・左ドロワー・右ドロワー）・PIN ロック状態の管理
   - `transactionModal.svelte.ts`: グローバル取引登録・編集ダイアログ状態
 - `src/components/`（汎用 UI パーツ）
-  - `Header.svelte`, `ThemeModeChange.svelte`, `DialogTransaction.svelte`, `PinLockOverlay.svelte`, `widgets/DashboardCard.svelte`, `settings/*`
+  - `Header.svelte`, `ThemeModeChange.svelte`, `DialogTransaction.svelte`, `PinLockOverlay.svelte`, `settings/*`, `connectors/*`
 - `src/views/`（画面単位ビューコンポーネント）
-  - `IntroductionView.svelte`, `DashboardView.svelte`, `TimelineView.svelte`, `AccountsView.svelte`, `ImportView.svelte`, `CustomPageView.svelte`, `SettingsView.svelte`, `AboutView.svelte`, `NotFoundView.svelte`
+  - `IntroductionView.svelte`, `CustomPageView.svelte`, `TimelineView.svelte`, `AccountsView.svelte`, `ImportView.svelte`, `SettingsView.svelte`, `AboutView.svelte`, `NotFoundView.svelte`
 
 ---
 

@@ -11,11 +11,12 @@ import {
 } from "../core/cssSanitizer";
 import {
   createDefaultAppSettings,
+  createDefaultCustomPages,
   createDefaultMenuLayoutConfig,
   db,
   initializeDatabase,
-  normalizeMenuLayoutConfig,
-  upgradeAppSettingsV1ToV2,
+  sanitizeAppSettings,
+  validateAndNormalizeMenuLayout,
 } from "../core/db";
 import {
   CACHE_KEY_PIN_LOCKOUT,
@@ -31,7 +32,7 @@ import {
 } from "../core/pinLock";
 import {
   type AppSettings,
-  DEFAULT_DASHBOARD_ORDER,
+  type CustomPage,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
   type MenuLayoutConfig,
@@ -61,6 +62,7 @@ export interface SettingsPersistenceAdapter {
   initializeDatabase(): Promise<void>;
   getAppSettings(): Promise<AppSettings | undefined>;
   putAppSettings(settings: AppSettings): Promise<void>;
+  getCustomPages?(): Promise<CustomPage[]>;
 }
 
 /** SettingsState 生成時のオプショナル依存注入 */
@@ -76,6 +78,7 @@ const DEFAULT_PERSISTENCE: SettingsPersistenceAdapter = {
   putAppSettings: async (settings) => {
     await db.appSettings.put(settings);
   },
+  getCustomPages: () => db.customPages.orderBy("sortOrder").toArray(),
 };
 
 /** アプリ全体の設定プリセットカラー定義 */
@@ -182,7 +185,6 @@ export class SettingsState {
   themeColor = $state<string>(DEFAULT_THEME_COLOR);
   themeMode = $state<ThemeModeSetting>("auto");
   reducedMotion = $state<ReducedMotionSetting>("auto");
-  dashboardOrder = $state<string[]>([...DEFAULT_DASHBOARD_ORDER]);
   customCss = $state<string>("");
   menuLayout = $state<MenuLayoutConfig>(createDefaultMenuLayoutConfig());
   pinHash = $state<string | undefined>(undefined);
@@ -199,6 +201,7 @@ export class SettingsState {
   initialized = $state<boolean>(false);
 
   private listenersBound = false;
+  private syncedCustomPages: CustomPage[] = createDefaultCustomPages();
   private readonly storageOverride: SettingsStorageLike | null | undefined;
   private readonly persistence: SettingsPersistenceAdapter;
   private readonly nowProvider: () => number;
@@ -229,24 +232,24 @@ export class SettingsState {
       !this.isMenuEditUnlocked,
   );
 
-  /** アプリバーに表示する有効メニュー項目（表示順） */
-  readonly appBarMenuItems = $derived<MenuLayoutItem[]>(
-    [...this.menuLayout.items]
-      .filter((item) => item.showInAppBar)
-      .sort((a, b) => a.sortOrder - b.sortOrder),
-  );
-
-  /** 下部タブバーに表示する有効メニュー項目（表示順） */
+  /** 下タブバーに表示する有効メニュー項目（表示順） */
   readonly tabBarMenuItems = $derived<MenuLayoutItem[]>(
     [...this.menuLayout.items]
       .filter((item) => item.showInTabBar)
       .sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
-  /** ナビゲーションドロワーに表示する有効メニュー項目（表示順） */
-  readonly drawerMenuItems = $derived<MenuLayoutItem[]>(
+  /** 左ドロワーに表示する有効メニュー項目（表示順） */
+  readonly leftDrawerMenuItems = $derived<MenuLayoutItem[]>(
     [...this.menuLayout.items]
-      .filter((item) => item.showInDrawer)
+      .filter((item) => item.showInLeftDrawer)
+      .sort((a, b) => a.sortOrder - b.sortOrder),
+  );
+
+  /** 右ドロワーに表示する有効メニュー項目（表示順） */
+  readonly rightDrawerMenuItems = $derived<MenuLayoutItem[]>(
+    [...this.menuLayout.items]
+      .filter((item) => item.showInRightDrawer)
       .sort((a, b) => a.sortOrder - b.sortOrder),
   );
 
@@ -289,6 +292,7 @@ export class SettingsState {
   applySettings(
     rawSettings: Partial<AppSettings> | undefined,
     applyInitialLock: boolean,
+    customPages?: readonly CustomPage[],
   ): void {
     if (
       rawSettings?.pinIterations !== undefined &&
@@ -299,21 +303,27 @@ export class SettingsState {
       );
     }
 
+    if (customPages) {
+      this.syncedCustomPages = customPages.map((p) => ({
+        ...p,
+        widgets: p.widgets.map((w) => ({ ...w })),
+      }));
+    }
+
     const stored = rawSettings
-      ? upgradeAppSettingsV1ToV2(rawSettings)
-      : createDefaultAppSettings();
+      ? sanitizeAppSettings(rawSettings, this.syncedCustomPages)
+      : createDefaultAppSettings(undefined, this.syncedCustomPages);
 
     this.themeColor = HEX_COLOR_PATTERN.test(stored.themeColor)
       ? stored.themeColor
       : DEFAULT_THEME_COLOR;
     this.themeMode = stored.themeMode;
     this.reducedMotion = stored.reducedMotion;
-    this.dashboardOrder =
-      stored.dashboardOrder.length > 0
-        ? [...stored.dashboardOrder]
-        : [...DEFAULT_DASHBOARD_ORDER];
     this.customCss = sanitizeCustomCss(stored.customCss).css;
-    this.menuLayout = normalizeMenuLayoutConfig(stored.menuLayout);
+    this.menuLayout = validateAndNormalizeMenuLayout(
+      stored.menuLayout,
+      this.syncedCustomPages,
+    );
     this.pinHash = stored.pinHash;
     this.pinSalt = stored.pinSalt;
     this.pinIterations = stored.pinIterations;
@@ -352,7 +362,12 @@ export class SettingsState {
   }
 
   private async loadFromDatabase(applyInitialLock: boolean): Promise<void> {
-    const storedRaw = await this.persistence.getAppSettings();
+    const [storedRaw, pages] = await Promise.all([
+      this.persistence.getAppSettings(),
+      this.persistence.getCustomPages
+        ? this.persistence.getCustomPages()
+        : Promise.resolve(undefined),
+    ]);
     const safeRaw =
       storedRaw &&
       storedRaw.pinIterations !== undefined &&
@@ -364,7 +379,7 @@ export class SettingsState {
             pinIterations: undefined,
           }
         : storedRaw;
-    this.applySettings(safeRaw, applyInitialLock);
+    this.applySettings(safeRaw, applyInitialLock, pages);
     await this.applyThemeToDom();
   }
 
@@ -403,12 +418,6 @@ export class SettingsState {
     await this.persist();
   }
 
-  /** ダッシュボードカードの並び順を更新し永続化する */
-  async setDashboardOrder(orderedIds: readonly string[]): Promise<void> {
-    this.dashboardOrder = [...orderedIds];
-    await this.persist();
-  }
-
   /**
    * カスタム CSS をサニタイズした上で適用・永続化する
    */
@@ -420,26 +429,86 @@ export class SettingsState {
     return sanitized;
   }
 
+  /**
+   * カスタムページ一覧の変更をメニューレイアウトへ自動同期する
+   */
+  async syncMenuWithCustomPages(
+    customPages: readonly CustomPage[],
+    persistIfChanged: boolean = true,
+  ): Promise<void> {
+    const snapshotPages = customPages.map((p) => ({
+      ...$state.snapshot(p),
+      widgets: p.widgets.map((w) => ({ ...$state.snapshot(w) })),
+    }));
+    this.syncedCustomPages = snapshotPages;
+    const prevJson = JSON.stringify($state.snapshot(this.menuLayout));
+    const nextLayout = validateAndNormalizeMenuLayout(
+      $state.snapshot(this.menuLayout),
+      snapshotPages,
+    );
+    this.menuLayout = nextLayout;
+    if (persistIfChanged && prevJson !== JSON.stringify(nextLayout)) {
+      await this.persist();
+    }
+  }
+
+  /** 下タブバー・左ドロワー・右ドロワーの有効/無効を切り替える（最低1系統ON・設定締め出し防止） */
+  async setMenuSystemEnabled(
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+    enabled: boolean,
+  ): Promise<void> {
+    if (this.isMenuEditingLocked) {
+      throw new Error("メニュー設定は暗証番号で保護されています。");
+    }
+    const current = $state.snapshot(this.menuLayout);
+    const candidate: MenuLayoutConfig = {
+      ...current,
+      enableTabBar: system === "tabBar" ? enabled : current.enableTabBar,
+      enableLeftDrawer:
+        system === "leftDrawer" ? enabled : current.enableLeftDrawer,
+      enableRightDrawer:
+        system === "rightDrawer" ? enabled : current.enableRightDrawer,
+    };
+    if (
+      !candidate.enableTabBar &&
+      !candidate.enableLeftDrawer &&
+      !candidate.enableRightDrawer
+    ) {
+      throw new Error(
+        "下タブバー・左ドロワー・右ドロワーのうち、最低 1 系統は有効にしておく必要があります。",
+      );
+    }
+    this.menuLayout = validateAndNormalizeMenuLayout(
+      candidate,
+      this.syncedCustomPages,
+    );
+    await this.persist();
+  }
+
   /** メニューレイアウト項目の表示設定を更新する */
   async updateMenuItem(
     itemId: string,
     patch: Partial<
       Pick<
         MenuLayoutItem,
-        "label" | "showInAppBar" | "showInTabBar" | "showInDrawer"
+        "label" | "showInTabBar" | "showInLeftDrawer" | "showInRightDrawer"
       >
     >,
   ): Promise<void> {
     if (this.isMenuEditingLocked) {
       throw new Error("メニュー設定は暗証番号で保護されています。");
     }
-    const nextItems = this.menuLayout.items.map((item) =>
+    const current = $state.snapshot(this.menuLayout);
+    const nextItems = current.items.map((item) =>
       item.id === itemId ? { ...item, ...patch } : item,
     );
-    this.menuLayout = normalizeMenuLayoutConfig({
-      ...this.menuLayout,
-      items: nextItems,
-    });
+    this.menuLayout = validateAndNormalizeMenuLayout(
+      {
+        ...current,
+        items: nextItems,
+      },
+      this.syncedCustomPages,
+    );
     await this.persist();
   }
 
@@ -448,9 +517,8 @@ export class SettingsState {
     if (this.isMenuEditingLocked) {
       throw new Error("メニュー設定は暗証番号で保護されています。");
     }
-    const items = [...this.menuLayout.items].sort(
-      (a, b) => a.sortOrder - b.sortOrder,
-    );
+    const current = $state.snapshot(this.menuLayout);
+    const items = [...current.items].sort((a, b) => a.sortOrder - b.sortOrder);
     const idx = items.findIndex((item) => item.id === itemId);
     if (idx < 0) {
       return;
@@ -461,10 +529,13 @@ export class SettingsState {
     }
     const [moved] = items.splice(idx, 1);
     items.splice(targetIdx, 0, moved);
-    this.menuLayout = normalizeMenuLayoutConfig({
-      ...this.menuLayout,
-      items: items.map((item, sortOrder) => ({ ...item, sortOrder })),
-    });
+    this.menuLayout = validateAndNormalizeMenuLayout(
+      {
+        ...current,
+        items: items.map((item, sortOrder) => ({ ...item, sortOrder })),
+      },
+      this.syncedCustomPages,
+    );
     await this.persist();
   }
 
@@ -473,7 +544,7 @@ export class SettingsState {
     if (this.isMenuEditingLocked) {
       throw new Error("メニュー設定は暗証番号で保護されています。");
     }
-    this.menuLayout = createDefaultMenuLayoutConfig();
+    this.menuLayout = createDefaultMenuLayoutConfig(this.syncedCustomPages);
     await this.persist();
   }
 
@@ -788,12 +859,16 @@ export class SettingsState {
       themeColor: this.themeColor,
       themeMode: this.themeMode,
       reducedMotion: this.reducedMotion,
-      dashboardOrder: [...$state.snapshot(this.dashboardOrder)],
       customCss: this.customCss,
       pinHash: this.pinHash,
       pinSalt: this.pinSalt,
       pinIterations: this.pinIterations,
-      menuLayout: structuredClone($state.snapshot(this.menuLayout)),
+      menuLayout: structuredClone(
+        validateAndNormalizeMenuLayout(
+          $state.snapshot(this.menuLayout),
+          this.syncedCustomPages,
+        ),
+      ),
       updatedAt: new Date().toISOString(),
     };
     await this.persistence.putAppSettings(payload);

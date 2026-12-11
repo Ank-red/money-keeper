@@ -7,9 +7,9 @@
 
 import {
   createDefaultAppSettings,
-  createDefaultDashboardWidgets,
+  createDefaultCustomPages,
   type MoneyKeeperDatabase,
-  upgradeAppSettingsV1ToV2,
+  sanitizeAppSettings,
 } from "./db";
 import {
   isValidPinIterations,
@@ -24,9 +24,9 @@ import type {
   Category,
   CategoryKind,
   CustomPage,
-  DashboardWidgetConfig,
-  DashboardWidgetType,
   ImportMappingRule,
+  MarkdownWidget,
+  MarkdownWidgetSpan,
   RawEvent,
   RawEventSource,
   Transaction,
@@ -34,8 +34,8 @@ import type {
   TransactionType,
 } from "./types";
 
-/** バックアップ形式の現在スキーマバージョン */
-export const BACKUP_SCHEMA_VERSION = 3;
+/** バックアップ形式の現在スキーマバージョン（単一最新スキーマ） */
+export const BACKUP_SCHEMA_VERSION = 4;
 
 /** インポート・バックアップファイルの最大許可サイズ（16 MB） */
 export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
@@ -69,7 +69,6 @@ export interface MoneyKeeperBackupData {
   transactions: Transaction[];
   budgets: Budget[];
   appSettings: AppSettings[];
-  dashboardWidgets: DashboardWidgetConfig[];
   customPages: CustomPage[];
   importMappingRules?: ImportMappingRule[];
 }
@@ -90,7 +89,6 @@ export interface BackupSummaryCounts {
   transactions: number;
   budgets: number;
   appSettings: number;
-  dashboardWidgets: number;
   customPages: number;
 }
 
@@ -112,21 +110,16 @@ const VALID_RAW_SOURCES = new Set<RawEventSource>([
   "felica",
   "ocr",
   "mobiry",
-  "legacy_migration",
 ]);
 const VALID_TRANSACTION_TYPES = new Set<TransactionType>([
   "expense",
   "income",
   "transfer",
 ]);
-const VALID_WIDGET_TYPES = new Set<DashboardWidgetType>([
-  "summary",
-  "categories",
-  "balances",
-  "recent",
-  "formula",
-  "budget",
-  "calendar",
+const VALID_WIDGET_SPANS = new Set<MarkdownWidgetSpan>([
+  "third",
+  "half",
+  "full",
 ]);
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -435,15 +428,19 @@ function validateBudgets(rawList: unknown): Budget[] {
   });
 }
 
-function validateAppSettings(rawList: unknown, now: string): AppSettings[] {
+function validateAppSettings(
+  rawList: unknown,
+  customPages: readonly CustomPage[],
+  now: string,
+): AppSettings[] {
   if (rawList === undefined) {
-    return [createDefaultAppSettings(now)];
+    return [createDefaultAppSettings(now, customPages)];
   }
   if (!Array.isArray(rawList)) {
     throw new Error("appSettings テーブルが配列ではありません。");
   }
   if (rawList.length === 0) {
-    return [createDefaultAppSettings(now)];
+    return [createDefaultAppSettings(now, customPages)];
   }
   return rawList.map((entry, idx) => {
     if (!isPlainRecord(entry)) {
@@ -474,56 +471,49 @@ function validateAppSettings(rawList: unknown, now: string): AppSettings[] {
         );
       }
     }
-    return upgradeAppSettingsV1ToV2(entry as Partial<AppSettings>, now);
+    return sanitizeAppSettings(entry as Partial<AppSettings>, customPages, now);
   });
 }
 
-function validateDashboardWidgets(
+function validateMarkdownWidgets(
   rawList: unknown,
-  fallbackOrder: readonly string[],
-): DashboardWidgetConfig[] {
-  if (rawList === undefined) {
-    return createDefaultDashboardWidgets(fallbackOrder);
-  }
+  pageIdx: number,
+): MarkdownWidget[] {
   if (!Array.isArray(rawList)) {
-    throw new Error("dashboardWidgets テーブルが配列ではありません。");
+    throw new Error(`customPages[${pageIdx}].widgets が配列ではありません。`);
   }
-  return rawList.map((entry, idx) => {
+  return rawList.map((entry, wIdx) => {
     if (!isPlainRecord(entry)) {
-      throw new Error(`dashboardWidgets[${idx}] の形式が不正です。`);
+      throw new Error(
+        `customPages[${pageIdx}].widgets[${wIdx}] の形式が不正です。`,
+      );
     }
-    const id = assertNonEmptyString(entry.id, `dashboardWidgets[${idx}].id`);
-    if (
-      typeof entry.type !== "string" ||
-      !VALID_WIDGET_TYPES.has(entry.type as DashboardWidgetType)
-    ) {
-      throw new Error(`dashboardWidgets[${idx}].type が不正です。`);
-    }
-    const title = assertNonEmptyString(
-      entry.title,
-      `dashboardWidgets[${idx}].title`,
+    const id = assertNonEmptyString(
+      entry.id,
+      `customPages[${pageIdx}].widgets[${wIdx}].id`,
     );
+    const span: MarkdownWidgetSpan =
+      typeof entry.span === "string" &&
+      VALID_WIDGET_SPANS.has(entry.span as MarkdownWidgetSpan)
+        ? (entry.span as MarkdownWidgetSpan)
+        : "half";
     return {
       id,
-      type: entry.type as DashboardWidgetType,
-      title,
+      title: typeof entry.title === "string" ? entry.title : "",
+      span,
+      markdown: typeof entry.markdown === "string" ? entry.markdown : "",
       sortOrder:
         typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
           ? entry.sortOrder
-          : idx,
+          : wIdx,
       enabled: typeof entry.enabled === "boolean" ? entry.enabled : true,
-      formula: typeof entry.formula === "string" ? entry.formula : undefined,
-      unit: typeof entry.unit === "string" ? entry.unit : undefined,
-      budgetId: typeof entry.budgetId === "string" ? entry.budgetId : undefined,
-      description:
-        typeof entry.description === "string" ? entry.description : undefined,
     };
   });
 }
 
 function validateCustomPages(rawList: unknown, now: string): CustomPage[] {
   if (rawList === undefined) {
-    return [];
+    return createDefaultCustomPages(now);
   }
   if (!Array.isArray(rawList)) {
     throw new Error("customPages テーブルが配列ではありません。");
@@ -538,12 +528,13 @@ function validateCustomPages(rawList: unknown, now: string): CustomPage[] {
       entry.title,
       `customPages[${idx}].title`,
     );
+    const widgets = validateMarkdownWidgets(entry.widgets, idx);
     return {
       id,
       slug,
       title,
       icon: typeof entry.icon === "string" ? entry.icon : "article",
-      markdown: typeof entry.markdown === "string" ? entry.markdown : "",
+      widgets,
       sortOrder:
         typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
           ? entry.sortOrder
@@ -635,7 +626,6 @@ export function createBackupPayload(
       transactions: structuredClone(data.transactions),
       budgets: structuredClone(data.budgets),
       appSettings: structuredClone(data.appSettings),
-      dashboardWidgets: structuredClone(data.dashboardWidgets),
       customPages: structuredClone(data.customPages),
       importMappingRules: structuredClone(data.importMappingRules ?? []),
     },
@@ -682,14 +672,9 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
   }
 
   const schemaVersion = parsed.schemaVersion;
-  if (
-    typeof schemaVersion !== "number" ||
-    !Number.isInteger(schemaVersion) ||
-    schemaVersion < 1 ||
-    schemaVersion > BACKUP_SCHEMA_VERSION
-  ) {
+  if (schemaVersion !== BACKUP_SCHEMA_VERSION) {
     throw new Error(
-      `未対応のバックアップスキーマバージョンです（version=${String(schemaVersion)}）。`,
+      `未対応のバックアップスキーマバージョンです（version=${String(schemaVersion)}、必要=${BACKUP_SCHEMA_VERSION}）。`,
     );
   }
 
@@ -704,12 +689,8 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
   const rawEvents = validateRawEvents(data.rawEvents);
   const transactions = validateTransactions(data.transactions);
   const budgets = validateBudgets(data.budgets);
-  const appSettings = validateAppSettings(data.appSettings, now);
-  const dashboardWidgets = validateDashboardWidgets(
-    data.dashboardWidgets,
-    appSettings[0]?.dashboardOrder ?? [],
-  );
   const customPages = validateCustomPages(data.customPages, now);
+  const appSettings = validateAppSettings(data.appSettings, customPages, now);
   const importMappingRules = validateImportMappingRules(
     data.importMappingRules,
     now,
@@ -729,7 +710,6 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
       transactions,
       budgets,
       appSettings,
-      dashboardWidgets,
       customPages,
       importMappingRules,
     },
@@ -747,7 +727,6 @@ export function summarizeBackupCounts(
     transactions: backup.data.transactions.length,
     budgets: backup.data.budgets.length,
     appSettings: backup.data.appSettings.length,
-    dashboardWidgets: backup.data.dashboardWidgets.length,
     customPages: backup.data.customPages.length,
   };
 }
@@ -767,7 +746,6 @@ export async function exportDatabaseBackup(
       database.transactions,
       database.budgets,
       database.appSettings,
-      database.dashboardWidgets,
       database.customPages,
       database.importMappingRules,
     ],
@@ -779,7 +757,6 @@ export async function exportDatabaseBackup(
         transactions,
         budgets,
         appSettings,
-        dashboardWidgets,
         customPages,
         importMappingRules,
       ] = await Promise.all([
@@ -789,7 +766,6 @@ export async function exportDatabaseBackup(
         database.transactions.toArray(),
         database.budgets.toArray(),
         database.appSettings.toArray(),
-        database.dashboardWidgets.toArray(),
         database.customPages.toArray(),
         database.importMappingRules.toArray(),
       ]);
@@ -801,7 +777,6 @@ export async function exportDatabaseBackup(
         transactions,
         budgets,
         appSettings,
-        dashboardWidgets,
         customPages,
         importMappingRules,
       };
@@ -829,7 +804,6 @@ export async function importDatabaseBackup(
       database.transactions,
       database.budgets,
       database.appSettings,
-      database.dashboardWidgets,
       database.customPages,
       database.importMappingRules,
     ],
@@ -841,7 +815,6 @@ export async function importDatabaseBackup(
         database.transactions.clear(),
         database.budgets.clear(),
         database.appSettings.clear(),
-        database.dashboardWidgets.clear(),
         database.customPages.clear(),
         database.importMappingRules.clear(),
       ]);
@@ -864,9 +837,6 @@ export async function importDatabaseBackup(
       }
       if (data.appSettings.length > 0) {
         await database.appSettings.bulkPut(data.appSettings);
-      }
-      if (data.dashboardWidgets.length > 0) {
-        await database.dashboardWidgets.bulkPut(data.dashboardWidgets);
       }
       if (data.customPages.length > 0) {
         await database.customPages.bulkPut(data.customPages);

@@ -1,5 +1,14 @@
 <script lang="ts">
+  import { DEFAULT_HOME_PAGE_SLUG } from "../core/types";
+  import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
+
+  const goHome = () => {
+    const targetPath = ledgerState.initialized
+      ? ledgerState.getDefaultHomePagePath()
+      : `pages/${DEFAULT_HOME_PAGE_SLUG}`;
+    routerState.navigate(targetPath);
+  };
 </script>
 
 <section id="page-not-found">
@@ -7,13 +16,9 @@
     <h2 class="no-margin">🌸404 Not Found🌸</h2>
     <p class="no-margin">(´・ω・｀)内容が無いようだ</p>
     <nav class="center-align no-margin">
-      <button
-        type="button"
-        class="ripple primary"
-        onclick={() => routerState.navigate("dashboard")}
-      >
-        <i aria-hidden="true">dashboard</i>
-        <span>ダッシュボードへ戻る</span>
+      <button type="button" class="ripple primary" onclick={goHome}>
+        <i aria-hidden="true">home</i>
+        <span>ホームへ戻る</span>
       </button>
     </nav>
   </article>

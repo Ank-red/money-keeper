@@ -50,23 +50,24 @@ import {
   reconcileTransactions,
   splitTransaction,
 } from "../core/reconciler";
-import type {
-  Account,
-  AccountBalanceSummary,
-  AccountType,
-  Budget,
-  BudgetProgress,
-  Category,
-  CategoryExpenseSummary,
-  CategoryKind,
-  CustomPage,
-  DailyCashflowSummary,
-  DashboardWidgetConfig,
-  ImportMappingRule,
-  MonthlySummary,
-  RawEvent,
-  Transaction,
-  TransactionType,
+import {
+  type Account,
+  type AccountBalanceSummary,
+  type AccountType,
+  type Budget,
+  type BudgetProgress,
+  type Category,
+  type CategoryExpenseSummary,
+  type CategoryKind,
+  type CustomPage,
+  DEFAULT_HOME_PAGE_SLUG,
+  type DailyCashflowSummary,
+  type ImportMappingRule,
+  type MarkdownWidget,
+  type MonthlySummary,
+  type RawEvent,
+  type Transaction,
+  type TransactionType,
 } from "../core/types";
 import { type SettingsState, settingsState } from "./settingsState.svelte";
 
@@ -111,25 +112,13 @@ export interface SaveBudgetInput {
   limitAmount: number;
 }
 
-/** ウィジェット作成・編集の入力パラメータ */
-export interface SaveWidgetInput {
-  id?: string;
-  type: DashboardWidgetConfig["type"];
-  title: string;
-  enabled: boolean;
-  formula?: string;
-  unit?: string;
-  budgetId?: string;
-  description?: string;
-}
-
 /** カスタムページ作成・編集の入力パラメータ */
 export interface SaveCustomPageInput {
   id?: string;
   slug: string;
   title: string;
   icon: string;
-  markdown: string;
+  widgets: MarkdownWidget[];
 }
 
 /** 現在のローカル年月（`YYYY-MM`）を取得する */
@@ -274,7 +263,6 @@ export class LedgerState {
   /** 大量明細への深い Proxy 負荷を排除するため `$state.raw` を採用する */
   transactions = $state.raw<Transaction[]>([]);
   budgets = $state<Budget[]>([]);
-  dashboardWidgets = $state<DashboardWidgetConfig[]>([]);
   customPages = $state<CustomPage[]>([]);
   importMappingRules = $state<ImportMappingRule[]>([]);
   selectedYearMonth = $state<string>(getCurrentYearMonth());
@@ -389,20 +377,25 @@ export class LedgerState {
     [...this.transactions].sort(compareTransactionsDesc),
   );
 
-  /** 表示順で並んだ全ウィジェット設定一覧 */
-  readonly sortedWidgets = $derived<DashboardWidgetConfig[]>(
-    [...this.dashboardWidgets].sort((a, b) => a.sortOrder - b.sortOrder),
-  );
-
-  /** 表示有効なウィジェット一覧 */
-  readonly enabledWidgets = $derived<DashboardWidgetConfig[]>(
-    this.sortedWidgets.filter((widget) => widget.enabled),
-  );
-
   /** 表示順で並んだカスタムページ一覧 */
   readonly sortedCustomPages = $derived<CustomPage[]>(
     [...this.customPages].sort((a, b) => a.sortOrder - b.sortOrder),
   );
+
+  /** 初期画面となる既定のカスタムページパス（既定は `pages/home`）を返す */
+  getDefaultHomePagePath(): string {
+    const homePage = this.sortedCustomPages.find(
+      (page) => page.slug === DEFAULT_HOME_PAGE_SLUG,
+    );
+    if (homePage) {
+      return `pages/${homePage.slug}`;
+    }
+    const firstPage = this.sortedCustomPages[0];
+    if (firstPage) {
+      return `pages/${firstPage.slug}`;
+    }
+    return "pages";
+  }
 
   /**
    * データベースを初期化し、全マスター・取引データを読み込む
@@ -1471,91 +1464,6 @@ export class LedgerState {
   }
 
   // ===========================================================================
-  // ダッシュボードウィジェット管理 CRUD
-  // ===========================================================================
-
-  /** ウィジェットを追加または更新し Dexie へ永続化する */
-  async saveDashboardWidget(
-    input: SaveWidgetInput,
-  ): Promise<DashboardWidgetConfig> {
-    const trimmedTitle = input.title.trim();
-    if (!trimmedTitle) {
-      throw new Error("ウィジェットタイトルを入力してください。");
-    }
-    const existing = input.id
-      ? this.dashboardWidgets.find((w) => w.id === input.id)
-      : undefined;
-
-    const record: DashboardWidgetConfig = existing
-      ? {
-          ...safeDeepClone(existing),
-          type: input.type,
-          title: trimmedTitle,
-          enabled: input.enabled,
-          formula: input.formula?.trim() || undefined,
-          unit: input.unit?.trim() || undefined,
-          budgetId: input.budgetId || undefined,
-          description: input.description?.trim() || undefined,
-        }
-      : {
-          id: crypto.randomUUID(),
-          type: input.type,
-          title: trimmedTitle,
-          sortOrder:
-            this.dashboardWidgets.reduce(
-              (max, w) => Math.max(max, w.sortOrder),
-              -1,
-            ) + 1,
-          enabled: input.enabled,
-          formula: input.formula?.trim() || undefined,
-          unit: input.unit?.trim() || undefined,
-          budgetId: input.budgetId || undefined,
-          description: input.description?.trim() || undefined,
-        };
-
-    await this.database.dashboardWidgets.put(safeDeepClone(record));
-    if (existing) {
-      this.dashboardWidgets = this.dashboardWidgets.map((w) =>
-        w.id === record.id ? record : w,
-      );
-    } else {
-      this.dashboardWidgets = [...this.dashboardWidgets, record];
-    }
-    return record;
-  }
-
-  /** ウィジェットを削除する */
-  async deleteDashboardWidget(widgetId: string): Promise<void> {
-    await this.database.dashboardWidgets.delete(widgetId);
-    this.dashboardWidgets = this.dashboardWidgets.filter(
-      (w) => w.id !== widgetId,
-    );
-  }
-
-  /** ウィジェットの並び順を更新して永続化する */
-  async reorderDashboardWidgets(orderedIds: readonly string[]): Promise<void> {
-    const byId = new Map(
-      this.dashboardWidgets.map((w) => [w.id, safeDeepClone(w)]),
-    );
-    const reordered: DashboardWidgetConfig[] = [];
-
-    for (const id of orderedIds) {
-      const widget = byId.get(id);
-      if (widget) {
-        reordered.push({ ...widget, sortOrder: reordered.length });
-        byId.delete(id);
-      }
-    }
-    for (const remaining of byId.values()) {
-      reordered.push({ ...remaining, sortOrder: reordered.length });
-    }
-
-    await this.database.dashboardWidgets.bulkPut(safeDeepClone(reordered));
-    this.dashboardWidgets = reordered;
-    await this.settings.setDashboardOrder(reordered.map((w) => w.id));
-  }
-
-  // ===========================================================================
   // カスタムページ管理 CRUD
   // ===========================================================================
 
@@ -1579,6 +1487,22 @@ export class LedgerState {
       throw new Error(`スラッグ '${cleanSlug}' は既に使用されています。`);
     }
 
+    const normalizedWidgets: MarkdownWidget[] = safeDeepClone(
+      input.widgets,
+    ).map((widget, index) => ({
+      id: widget.id?.trim() || crypto.randomUUID(),
+      title: widget.title.trim(),
+      span:
+        widget.span === "third" ||
+        widget.span === "half" ||
+        widget.span === "full"
+          ? widget.span
+          : "full",
+      markdown: widget.markdown,
+      sortOrder: index,
+      enabled: widget.enabled !== false,
+    }));
+
     const now = new Date().toISOString();
     const existing = input.id
       ? this.customPages.find((p) => p.id === input.id)
@@ -1590,7 +1514,7 @@ export class LedgerState {
           slug: cleanSlug,
           title,
           icon: input.icon.trim() || "article",
-          markdown: input.markdown,
+          widgets: normalizedWidgets,
           updatedAt: now,
         }
       : {
@@ -1598,7 +1522,7 @@ export class LedgerState {
           slug: cleanSlug,
           title,
           icon: input.icon.trim() || "article",
-          markdown: input.markdown,
+          widgets: normalizedWidgets,
           sortOrder:
             this.customPages.reduce(
               (max, p) => Math.max(max, p.sortOrder),
@@ -1616,6 +1540,7 @@ export class LedgerState {
     } else {
       this.customPages = [...this.customPages, record];
     }
+    await this.settings.syncMenuWithCustomPages(this.sortedCustomPages, true);
     return record;
   }
 
@@ -1623,6 +1548,7 @@ export class LedgerState {
   async deleteCustomPage(pageId: string): Promise<void> {
     await this.database.customPages.delete(pageId);
     this.customPages = this.customPages.filter((p) => p.id !== pageId);
+    await this.settings.syncMenuWithCustomPages(this.sortedCustomPages, true);
   }
 
   // ===========================================================================
@@ -1697,7 +1623,6 @@ export class LedgerState {
       rawEvents,
       transactions,
       budgets,
-      dashboardWidgets,
       customPages,
       importMappingRules,
     ] = await Promise.all([
@@ -1706,7 +1631,6 @@ export class LedgerState {
       this.database.rawEvents.toArray(),
       this.database.transactions.toArray(),
       this.database.budgets.toArray(),
-      this.database.dashboardWidgets.orderBy("sortOrder").toArray(),
       this.database.customPages.orderBy("sortOrder").toArray(),
       this.database.importMappingRules.toArray(),
     ]);
@@ -1715,9 +1639,9 @@ export class LedgerState {
     this.rawEvents = rawEvents;
     this.transactions = transactions;
     this.budgets = budgets;
-    this.dashboardWidgets = dashboardWidgets;
     this.customPages = customPages;
     this.importMappingRules = importMappingRules;
+    await this.settings.syncMenuWithCustomPages(this.sortedCustomPages, false);
   }
 }
 

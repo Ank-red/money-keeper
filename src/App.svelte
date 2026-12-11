@@ -3,13 +3,13 @@
   import DialogTransaction from "./components/DialogTransaction.svelte";
   import Header from "./components/Header.svelte";
   import PinLockOverlay from "./components/PinLockOverlay.svelte";
+  import { DEFAULT_HOME_PAGE_SLUG } from "./core/types";
   import { ledgerState } from "./states/ledgerState.svelte";
   import { routerState } from "./states/routerState.svelte";
   import { settingsState } from "./states/settingsState.svelte";
   import AboutView from "./views/AboutView.svelte";
   import AccountsView from "./views/AccountsView.svelte";
   import CustomPageView from "./views/CustomPageView.svelte";
-  import DashboardView from "./views/DashboardView.svelte";
   import ImportView from "./views/ImportView.svelte";
   import IntroductionView from "./views/IntroductionView.svelte";
   import NotFoundView from "./views/NotFoundView.svelte";
@@ -31,6 +31,16 @@
       !ledgerState.isLoading
     ) {
       void ledgerState.loadAll();
+    }
+  });
+
+  // 旧 `/dashboard` URL へのアクセスは既定のホームカスタムページへリダイレクトする
+  $effect(() => {
+    if (routerState.currentPath === "dashboard") {
+      const targetPath = ledgerState.initialized
+        ? ledgerState.getDefaultHomePagePath()
+        : `pages/${DEFAULT_HOME_PAGE_SLUG}`;
+      routerState.navigate(targetPath, { replace: true });
     }
   });
 
@@ -56,15 +66,13 @@
   <main class="responsive">
     {#if routerState.currentPath === ""}
       <IntroductionView />
-    {:else if routerState.currentPath === "dashboard"}
-      <DashboardView />
     {:else if routerState.currentPath === "timeline"}
       <TimelineView />
     {:else if routerState.currentPath === "accounts"}
       <AccountsView />
     {:else if routerState.currentPath === "import"}
       <ImportView />
-    {:else if isCustomPageRoute}
+    {:else if isCustomPageRoute || routerState.currentPath === "dashboard"}
       <CustomPageView />
     {:else if routerState.currentPath === "settings"}
       <SettingsView />
@@ -73,7 +81,9 @@
     {:else}
       <NotFoundView />
     {/if}
-    <div class="large-space s"></div>
+    {#if settingsState.menuLayout.enableTabBar}
+      <div class="app-bottom-spacer" aria-hidden="true"></div>
+    {/if}
   </main>
   <DialogTransaction />
 {/if}

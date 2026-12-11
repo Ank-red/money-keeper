@@ -379,4 +379,33 @@ describe("settingsState: PIN 起動ロックと軽量キャッシュ同期", () 
       ),
     ).toThrow();
   });
+
+  test("3系統メニューの最後の1系統オフを拒否し、設定導線0件への変更も自動保護する", async () => {
+    const persistence = createMemoryPersistence(createDefaultAppSettings());
+    const state = new SettingsStateCtor({
+      storage: createMemoryStorage(),
+      persistence: persistence.adapter,
+    });
+    await state.init();
+
+    // 初期状態は下タブバー・左ドロワーが ON、右ドロワーが OFF
+    await state.setMenuSystemEnabled("leftDrawer", false);
+    expect(state.menuLayout.enableLeftDrawer).toBe(false);
+    expect(state.menuLayout.enableTabBar).toBe(true);
+
+    // 最後の 1 系統（下タブバー）を OFF にしようとすると拒否される
+    await expect(state.setMenuSystemEnabled("tabBar", false)).rejects.toThrow();
+    expect(state.menuLayout.enableTabBar).toBe(true);
+
+    // 唯一の有効系統（下タブバー）で settings を OFF にしても締め出し防止により ON が維持される
+    await state.updateMenuItem("settings", {
+      showInTabBar: false,
+      showInLeftDrawer: false,
+      showInRightDrawer: false,
+    });
+    const settingsItem = state.menuLayout.items.find(
+      (item) => item.id === "settings",
+    );
+    expect(settingsItem?.showInTabBar).toBe(true);
+  });
 });
