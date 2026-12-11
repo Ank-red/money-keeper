@@ -221,10 +221,10 @@
           以下のバックアップで現在の全データを置換復元しますか？
         </div>
         <div class="small-text">
-          口座 {pendingCounts.accounts} 件 / カテゴリ {pendingCounts.categories} 件
-          / 生ログ {pendingCounts.rawEvents} 件 / 取引 {pendingCounts.transactions}
-          件 / 予算 {pendingCounts.budgets} 件 / カスタムページ {pendingCounts.customPages}
-          件
+          口座カテゴリ {pendingCounts.accountCategories} 件 / 口座 {pendingCounts.accounts}
+          件 / カテゴリ {pendingCounts.categories} 件 / 生ログ {pendingCounts.rawEvents}
+          件 / 取引 {pendingCounts.transactions} 件 / 予算 {pendingCounts.budgets}
+          件 / カスタムページ {pendingCounts.customPages} 件
         </div>
 
         {#if settingsState.hasPinConfigured}

@@ -231,11 +231,11 @@
 </script>
 
 <section id="page-import" class="import-page">
-  <header class="row wrap no-margin import-header">
-    <h3 class="max no-margin">データ取り込み</h3>
+  <header class="import-header">
+    <h3 class="no-margin import-title">データ取り込み</h3>
     <button
       type="button"
-      class="border"
+      class="border small"
       onclick={() => routerState.navigate("timeline")}
     >
       <i aria-hidden="true">receipt_long</i>
@@ -243,11 +243,12 @@
     </button>
   </header>
 
-  <nav class="tabs no-margin" aria-label="インポーター種別">
+  <nav class="import-tabs" aria-label="インポーター種別">
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "mf_csv"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "mf_csv"}
+      class:border={activeTab !== "mf_csv"}
       onclick={() => {
         activeTab = "mf_csv";
         parseResult = null;
@@ -258,8 +259,9 @@
     </button>
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "csv"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "csv"}
+      class:border={activeTab !== "csv"}
       onclick={() => {
         activeTab = "csv";
         parseResult = null;
@@ -270,8 +272,9 @@
     </button>
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "email"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "email"}
+      class:border={activeTab !== "email"}
       onclick={() => {
         activeTab = "email";
         parseResult = null;
@@ -282,8 +285,9 @@
     </button>
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "octopus"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "octopus"}
+      class:border={activeTab !== "octopus"}
       onclick={() => {
         activeTab = "octopus";
         parseResult = null;
@@ -294,8 +298,9 @@
     </button>
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "felica"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "felica"}
+      class:border={activeTab !== "felica"}
       onclick={() => {
         activeTab = "felica";
         parseResult = null;
@@ -306,8 +311,9 @@
     </button>
     <button
       type="button"
-      class="max"
-      class:active={activeTab === "ocr"}
+      class="small import-tab-btn"
+      class:primary={activeTab === "ocr"}
+      class:border={activeTab !== "ocr"}
       onclick={() => {
         activeTab = "ocr";
         parseResult = null;
@@ -643,8 +649,8 @@
     </article>
   {/if}
   <article class="no-margin border import-panel">
-    <div class="row wrap">
-      <div class="max">
+    <div class="reset-row">
+      <div class="reset-desc">
         <h6 class="bold no-margin">
           ドッグフーディング用：ローカル取引・生ログ初期化
         </h6>
@@ -655,7 +661,7 @@
       {#if !showResetConfirm}
         <button
           type="button"
-          class="border error-text"
+          class="border error-text small"
           onclick={() => (showResetConfirm = true)}
         >
           <i aria-hidden="true">delete_sweep</i>
@@ -706,9 +712,42 @@
   }
 
   .import-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     padding: 0;
     min-block-size: auto;
     gap: 0.75rem;
+  }
+
+  .import-title {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
+  .import-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .import-tab-btn {
+    flex: 0 1 auto;
+    white-space: nowrap;
+  }
+
+  .reset-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .reset-desc {
+    flex: 1 1 14rem;
+    min-inline-size: 0;
   }
 
   .import-panel,

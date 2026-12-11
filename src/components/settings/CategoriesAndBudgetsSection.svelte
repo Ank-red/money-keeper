@@ -4,18 +4,36 @@
 
   let categoryName = $state("");
   let categoryKind = $state<CategoryKind>("expense");
+  let categoryParentId = $state("");
   let categoryColor = $state("#e57373");
   let categoryIcon = $state("category");
   let categoryMessage = $state<string | null>(null);
 
   let editingCategoryId = $state<string | null>(null);
   let editName = $state("");
+  let editParentId = $state("");
   let editColor = $state("#e57373");
   let editIcon = $state("category");
+
+  const addParentCandidates = $derived(
+    ledgerState.sortedCategories.filter(
+      (cat) => !cat.archived && cat.kind === categoryKind && !cat.parentId,
+    ),
+  );
+
+  const orderedAllCategories = $derived([
+    ...ledgerState.getOrderedCategoriesByKind("expense", {
+      includeArchived: true,
+    }),
+    ...ledgerState.getOrderedCategoriesByKind("income", {
+      includeArchived: true,
+    }),
+  ]);
 
   const startEditCategory = (category: Category) => {
     editingCategoryId = category.id;
     editName = category.name;
+    editParentId = category.parentId ?? "";
     editColor = category.color;
     editIcon = category.icon;
   };
@@ -27,12 +45,13 @@
         id: category.id,
         name: editName,
         kind: category.kind,
+        parentId: editParentId || null,
         color: editColor,
         icon: editIcon,
         archived: category.archived,
       });
       editingCategoryId = null;
-      categoryMessage = `カテゴリ「${saved.name}」を更新しました。`;
+      categoryMessage = `カテゴリ「${ledgerState.getCategoryName(saved.id)}」を更新しました。`;
     } catch (err) {
       categoryMessage =
         err instanceof Error ? err.message : "カテゴリの更新に失敗しました。";
@@ -51,11 +70,13 @@
       const saved = await ledgerState.saveCategory({
         name: categoryName,
         kind: categoryKind,
+        parentId: categoryParentId || null,
         color: categoryColor,
         icon: categoryIcon,
       });
       categoryName = "";
-      categoryMessage = `カテゴリ「${saved.name}」を追加しました。`;
+      categoryParentId = "";
+      categoryMessage = `カテゴリ「${ledgerState.getCategoryName(saved.id)}」を追加しました。`;
     } catch (err) {
       categoryMessage =
         err instanceof Error ? err.message : "カテゴリの追加に失敗しました。";
@@ -85,11 +106,11 @@
 </script>
 
 <article class="no-margin settings-section">
-  <h5>カテゴリ管理</h5>
+  <h5>カテゴリ管理（大カテゴリ・小カテゴリ対応）</h5>
   <hr class="medium" />
 
   {#if categoryMessage}
-    <p class="small-text">{categoryMessage}</p>
+    <p class="small-text no-margin">{categoryMessage}</p>
   {/if}
 
   <form class="grid" onsubmit={(e) => void handleAddCategory(e)} novalidate>
@@ -106,9 +127,13 @@
         </label>
       </div>
     </div>
-    <div class="s6 m3">
+    <div class="s6 m2">
       <div class="field label suffix border no-margin">
-        <select id="new-category-kind" bind:value={categoryKind}>
+        <select
+          id="new-category-kind"
+          bind:value={categoryKind}
+          onchange={() => (categoryParentId = "")}
+        >
           <option value="expense">支出</option>
           <option value="income">収入</option>
         </select>
@@ -116,17 +141,30 @@
         <i aria-hidden="true">arrow_drop_down</i>
       </div>
     </div>
-    <div class="s6 m2">
-      <div class="field label border no-margin">
+    <div class="s6 m3">
+      <div class="field label suffix border no-margin">
+        <select id="new-category-parent" bind:value={categoryParentId}>
+          <option value="">なし（大カテゴリ）</option>
+          {#each addParentCandidates as parent (parent.id)}
+            <option value={parent.id}>親: {parent.name}</option>
+          {/each}
+        </select>
+        <label for="new-category-parent" class="active">親カテゴリ</label>
+        <i aria-hidden="true">arrow_drop_down</i>
+      </div>
+    </div>
+    <div class="s4 m1">
+      <label class="cat-color-picker" for="new-category-color">
+        <span class="small-text">色</span>
         <input
           type="color"
           id="new-category-color"
+          class="cat-color-swatch"
           bind:value={categoryColor}
         />
-        <label for="new-category-color" class="active">色</label>
-      </div>
+      </label>
     </div>
-    <div class="s12 m3 row middle-align">
+    <div class="s8 m2 row middle-align">
       <button type="submit" class="primary max">
         <i aria-hidden="true">add</i>
         <span>追加</span>
@@ -134,81 +172,116 @@
     </div>
   </form>
 
-  <ul class="list border category-list">
-    {#each ledgerState.sortedCategories as category (category.id)}
-      <li class="row wrap no-margin category-item-row">
+  <div class="border category-list" role="list">
+    {#each orderedAllCategories as item (item.category.id)}
+      {@const category = item.category}
+      {@const editParentOptions = ledgerState.sortedCategories.filter(
+        (c) =>
+          !c.archived &&
+          c.kind === category.kind &&
+          !c.parentId &&
+          c.id !== category.id,
+      )}
+      <div
+        class="category-item-row"
+        class:child-row={item.depth === 1}
+        role="listitem"
+      >
         {#if editingCategoryId === category.id}
-          <input
-            type="color"
-            aria-label="カテゴリ色"
-            class="cat-color-inline"
-            bind:value={editColor}
-          />
-          <input
-            type="text"
-            aria-label="カテゴリ名"
-            class="cat-name-inline max"
-            bind:value={editName}
-          />
-          <button
-            type="button"
-            class="primary small"
-            onclick={() => void handleSaveEditCategory(category)}
-          >
-            保存
-          </button>
-          <button
-            type="button"
-            class="transparent small"
-            onclick={() => (editingCategoryId = null)}
-          >
-            取消
-          </button>
+          <div class="category-edit-grid">
+            <input
+              type="color"
+              aria-label="カテゴリ色"
+              class="cat-color-inline"
+              bind:value={editColor}
+            />
+            <input
+              type="text"
+              aria-label="カテゴリ名"
+              class="cat-name-inline"
+              bind:value={editName}
+            />
+            <select
+              aria-label="親カテゴリ"
+              class="cat-parent-inline"
+              bind:value={editParentId}
+            >
+              <option value="">親なし（大カテゴリ）</option>
+              {#each editParentOptions as parent (parent.id)}
+                <option value={parent.id}>親: {parent.name}</option>
+              {/each}
+            </select>
+            <div class="category-edit-buttons">
+              <button
+                type="button"
+                class="primary small"
+                onclick={() => void handleSaveEditCategory(category)}
+              >
+                保存
+              </button>
+              <button
+                type="button"
+                class="transparent small"
+                onclick={() => (editingCategoryId = null)}
+              >
+                取消
+              </button>
+            </div>
+          </div>
         {:else}
-          <span class="cat-dot" style:background-color={category.color}></span>
-          <span class="max">
-            {category.name}
-            <span class="small-text">
-              （{category.kind === "expense"
-                ? "支出"
-                : "収入"}{category.archived ? "・アーカイブ" : ""}）
+          <div class="category-label-block">
+            <span class="cat-dot" style:background-color={category.color}
+            ></span>
+            <span class="category-name-text">
+              {#if item.depth === 1}
+                <span class="small-text">└ </span>
+              {/if}
+              <span class="bold">{item.label}</span>
+              <span class="small-text">
+                （{category.kind === "expense"
+                  ? "支出"
+                  : "収入"}{category.archived ? "・アーカイブ" : ""}）
+              </span>
             </span>
-          </span>
-          <button
-            type="button"
-            class="circle transparent small"
-            aria-label={`${category.name} を上へ移動`}
-            onclick={() => void ledgerState.moveCategory(category.id, "up")}
-          >
-            <i aria-hidden="true">arrow_upward</i>
-          </button>
-          <button
-            type="button"
-            class="circle transparent small"
-            aria-label={`${category.name} を下へ移動`}
-            onclick={() => void ledgerState.moveCategory(category.id, "down")}
-          >
-            <i aria-hidden="true">arrow_downward</i>
-          </button>
-          <button
-            type="button"
-            class="circle transparent small"
-            aria-label={`${category.name} を編集`}
-            onclick={() => startEditCategory(category)}
-          >
-            <i aria-hidden="true">edit</i>
-          </button>
-          <button
-            type="button"
-            class="transparent small"
-            onclick={() => void ledgerState.toggleCategoryArchived(category.id)}
-          >
-            {category.archived ? "復元" : "アーカイブ"}
-          </button>
+          </div>
+          <div class="category-row-actions">
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label={`${item.label} を上へ移動`}
+              onclick={() => void ledgerState.moveCategory(category.id, "up")}
+            >
+              <i aria-hidden="true">arrow_upward</i>
+            </button>
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label={`${item.label} を下へ移動`}
+              onclick={() => void ledgerState.moveCategory(category.id, "down")}
+            >
+              <i aria-hidden="true">arrow_downward</i>
+            </button>
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label={`${item.label} を編集`}
+              onclick={() => startEditCategory(category)}
+            >
+              <i aria-hidden="true">edit</i>
+            </button>
+            <button
+              type="button"
+              class="transparent small"
+              onclick={() =>
+                void ledgerState.toggleCategoryArchived(category.id)}
+            >
+              {category.archived ? "復元" : "アーカイブ"}
+            </button>
+          </div>
         {/if}
-      </li>
+      </div>
     {/each}
-  </ul>
+  </div>
 
   {#if ledgerState.currentMonthCategoryExpenses.length > 0}
     <div class="category-progress-box">
@@ -244,7 +317,7 @@
   <hr class="medium" />
 
   {#if budgetMessage}
-    <p class="small-text">{budgetMessage}</p>
+    <p class="small-text no-margin">{budgetMessage}</p>
   {/if}
 
   <form class="grid" onsubmit={(e) => void handleAddBudget(e)} novalidate>
@@ -252,8 +325,10 @@
       <div class="field label suffix border no-margin">
         <select id="budget-category-select" bind:value={budgetCategoryId}>
           <option value="">全体支出予算</option>
-          {#each ledgerState.expenseCategories as category (category.id)}
-            <option value={category.id}>{category.name}</option>
+          {#each ledgerState.getOrderedCategoriesByKind("expense") as item (item.category.id)}
+            <option value={item.category.id}>
+              {item.depth === 1 ? `　└ ${item.label}` : item.label}
+            </option>
           {/each}
         </select>
         <label for="budget-category-select" class="active">対象カテゴリ</label>
@@ -292,10 +367,10 @@
   </form>
 
   {#if ledgerState.budgets.length > 0}
-    <ul class="list border">
+    <div class="border budget-list" role="list">
       {#each ledgerState.budgets as budget (budget.id)}
-        <li class="row no-margin">
-          <div class="max">
+        <div class="budget-row" role="listitem">
+          <div class="budget-label">
             <span class="bold">
               {budget.categoryId
                 ? ledgerState.getCategoryName(budget.categoryId)
@@ -304,7 +379,7 @@
             <span class="small-text">
               （{budget.yearMonth ?? "毎月共通"}）
             </span>
-            — 上限 ¥{budget.limitAmount.toLocaleString()}
+            <span>— 上限 ¥{budget.limitAmount.toLocaleString()}</span>
           </div>
           <button
             type="button"
@@ -314,9 +389,9 @@
           >
             <i aria-hidden="true">delete</i>
           </button>
-        </li>
+        </div>
       {/each}
-    </ul>
+    </div>
   {/if}
 </article>
 
@@ -327,13 +402,62 @@
     gap: 0.75rem;
   }
 
-  .category-list {
-    max-block-size: 20rem;
+  .category-list,
+  .budget-list {
+    max-block-size: 22rem;
     overflow-y: auto;
+    border-radius: 0.75rem;
+    background-color: var(--surface);
   }
 
-  .category-item-row {
-    gap: 0.35rem;
+  .category-item-row,
+  .budget-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    padding: 0.65rem 0.75rem;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .category-item-row.child-row {
+    padding-inline-start: 1.5rem;
+    background-color: var(--surface-container-lowest);
+  }
+
+  .category-item-row:last-child,
+  .budget-row:last-child {
+    border-bottom: none;
+  }
+
+  .category-label-block {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex: 1 1 11rem;
+    min-inline-size: 0;
+  }
+
+  .category-name-text,
+  .budget-label {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .category-row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.15rem;
+  }
+
+  .category-edit-grid {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    inline-size: 100%;
   }
 
   .cat-color-inline {
@@ -342,15 +466,25 @@
     border: none;
     background: transparent;
     cursor: pointer;
+    flex-shrink: 0;
   }
 
-  .cat-name-inline {
+  .cat-name-inline,
+  .cat-parent-inline {
     font: inherit;
-    padding: 0.25rem 0.5rem;
+    padding: 0.3rem 0.5rem;
     border-radius: 0.375rem;
     border: 1px solid var(--outline);
     background-color: var(--surface);
     color: var(--on-surface);
+    flex: 1 1 8rem;
+    min-inline-size: 0;
+  }
+
+  .category-edit-buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
   }
 
   .category-progress-box {
@@ -391,5 +525,27 @@
     block-size: 0.875rem;
     border-radius: 50%;
     flex-shrink: 0;
+  }
+
+  .cat-color-picker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-block-size: 3rem;
+    padding: 0.25rem 0.5rem;
+    border: 1px solid var(--outline);
+    border-radius: 0.5rem;
+    cursor: pointer;
+  }
+
+  .cat-color-swatch {
+    inline-size: 1.75rem;
+    block-size: 1.5rem;
+    padding: 0;
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.25rem;
+    background: transparent;
+    cursor: pointer;
   }
 </style>

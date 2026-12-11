@@ -79,6 +79,19 @@
     statusMessage = `「${rule.sourceKey}」のマージ先カテゴリを更新しました。`;
   };
 
+  const handleCategoryCustomNameChange = async (
+    rule: ImportMappingRule,
+    customCategoryName: string,
+  ) => {
+    await ledgerState.saveImportMappingRule({
+      ...rule,
+      action: "custom_name",
+      customCategoryName,
+      targetId: null,
+    });
+    statusMessage = `「${rule.sourceKey}」の指定カテゴリ名を更新しました。`;
+  };
+
   const handleDeleteRule = async (rule: ImportMappingRule) => {
     await ledgerState.deleteImportMappingRule(rule.id);
     statusMessage = `「${rule.sourceKey}」のマッピングルールを削除しました（次回 CSV 読込時に再確認されます）。`;
@@ -89,7 +102,8 @@
   <h5>CSV インポートマッピングルール</h5>
   <hr class="medium" />
   <p class="small-text no-margin">
-    MoneyForward CSV の保有金融機関・大項目ごとに記憶された割り当てルールです。2
+    MoneyForward CSV の保有金融機関・大項目 ＞
+    中項目ごとに記憶された割り当てルールです。2
     回目以降の取り込みやフォルダ差分同期で自動適用されます。
   </p>
 
@@ -180,9 +194,8 @@
         <div class="border rule-list" role="list">
           {#each categoryRules as rule (rule.id)}
             {@const kind = rule.categoryKind ?? "expense"}
-            {@const candidates = ledgerState.categories.filter(
-              (c) => c.kind === kind && !c.archived,
-            )}
+            {@const orderedCandidates =
+              ledgerState.getOrderedCategoriesByKind(kind)}
             <div class="rule-row" role="listitem">
               <div class="rule-source">
                 <div class="bold">
@@ -196,24 +209,28 @@
                 <div class="field border suffix small no-margin">
                   <select
                     aria-label={`${rule.sourceKey} の割り当て方式`}
-                    value={rule.action === "uncategorized"
-                      ? "uncategorized"
-                      : "merge"}
+                    value={rule.action}
                     onchange={(e) =>
                       void handleCategoryActionChange(
                         rule,
                         e.currentTarget.value as CategoryMappingAction,
                       )}
                   >
-                    <option value="merge" disabled={candidates.length === 0}>
-                      カテゴリへ割り当て
+                    <option
+                      value="merge"
+                      disabled={orderedCandidates.length === 0}
+                    >
+                      既存カテゴリへ割り当て
+                    </option>
+                    <option value="custom_name">
+                      文字列でカテゴリ名を指定
                     </option>
                     <option value="uncategorized">未分類として取り込む</option>
                   </select>
                   <i aria-hidden="true">arrow_drop_down</i>
                 </div>
 
-                {#if rule.action !== "uncategorized"}
+                {#if rule.action === "merge"}
                   <div class="field border suffix small no-margin">
                     <select
                       aria-label={`${rule.sourceKey} の割り当て先カテゴリ`}
@@ -224,11 +241,26 @@
                           e.currentTarget.value,
                         )}
                     >
-                      {#each candidates as cat (cat.id)}
-                        <option value={cat.id}>{cat.name}</option>
+                      {#each orderedCandidates as item (item.category.id)}
+                        <option value={item.category.id}>
+                          {item.depth === 1 ? `　└ ${item.label}` : item.label}
+                        </option>
                       {/each}
                     </select>
                     <i aria-hidden="true">arrow_drop_down</i>
+                  </div>
+                {:else if rule.action === "custom_name"}
+                  <div class="field border small no-margin">
+                    <input
+                      type="text"
+                      aria-label={`${rule.sourceKey} の指定カテゴリ名`}
+                      value={rule.customCategoryName ?? rule.sourceKey}
+                      onchange={(e) =>
+                        void handleCategoryCustomNameChange(
+                          rule,
+                          e.currentTarget.value,
+                        )}
+                    />
                   </div>
                 {/if}
 

@@ -1,7 +1,9 @@
 <script lang="ts">
+  import InlineCategoryCreator from "../components/InlineCategoryCreator.svelte";
   import { calculateMonthlySummary } from "../core/balance";
   import { filterViaAccountsForDisplay } from "../core/reconciler";
   import {
+    type Category,
     type Transaction,
     type TransactionType,
     UNLINKED_ACCOUNT_FILTER_VALUE,
@@ -21,6 +23,7 @@
 
   /** インラインカテゴリ編集を展開している 1 行の取引 ID（常時 `<select>` マウントを回避） */
   let editingCategoryTxId = $state<string | null>(null);
+  let addingCategoryForTxId = $state<string | null>(null);
   let editingMemoTxId = $state<string | null>(null);
   let editingMemoText = $state("");
 
@@ -255,11 +258,20 @@
         categoryId: nextCategoryId || undefined,
       });
       editingCategoryTxId = null;
+      addingCategoryForTxId = null;
       statusMessage = `「${tx.payee || tx.date}」のカテゴリを「${ledgerState.getCategoryName(nextCategoryId || undefined)}」に変更しました。`;
     } catch (err) {
       statusMessage =
         err instanceof Error ? err.message : "カテゴリの変更に失敗しました。";
     }
+  };
+
+  const handleInlineCategoryCreatedForTx = async (
+    tx: Transaction,
+    created: Category,
+  ) => {
+    addingCategoryForTxId = null;
+    await handleQuickCategoryChange(tx, created.id);
   };
 
   const startMemoEdit = (tx: Transaction) => {
@@ -326,34 +338,37 @@
 </script>
 
 <section id="page-timeline" class="timeline-page">
-  <header class="row wrap no-margin timeline-header">
-    <h3 class="max no-margin">タイムライン</h3>
-    <button
-      type="button"
-      class="border"
-      disabled={isProcessing}
-      onclick={() => void handleAutoReconcile()}
-    >
-      <i aria-hidden="true">merge_type</i>
-      <span>自動名寄せ実行</span>
-    </button>
-    <button
-      type="button"
-      class:primary={selectionMode}
-      class:border={!selectionMode}
-      onclick={toggleSelectionMode}
-    >
-      <i aria-hidden="true">checklist</i>
-      <span>{selectionMode ? "選択モード終了" : "手動再統合"}</span>
-    </button>
-    <button
-      type="button"
-      class="primary"
-      onclick={() => transactionModal.open("expense")}
-    >
-      <i aria-hidden="true">add</i>
-      <span>取引を追加</span>
-    </button>
+  <header class="timeline-header">
+    <h3 class="no-margin timeline-title">タイムライン</h3>
+    <div class="timeline-header-actions">
+      <button
+        type="button"
+        class="border small"
+        disabled={isProcessing}
+        onclick={() => void handleAutoReconcile()}
+      >
+        <i aria-hidden="true">merge_type</i>
+        <span>自動名寄せ実行</span>
+      </button>
+      <button
+        type="button"
+        class="small"
+        class:primary={selectionMode}
+        class:border={!selectionMode}
+        onclick={toggleSelectionMode}
+      >
+        <i aria-hidden="true">checklist</i>
+        <span>{selectionMode ? "選択モード終了" : "手動再統合"}</span>
+      </button>
+      <button
+        type="button"
+        class="primary small"
+        onclick={() => transactionModal.open("expense")}
+      >
+        <i aria-hidden="true">add</i>
+        <span>取引を追加</span>
+      </button>
+    </div>
   </header>
 
   <article class="fill no-margin month-bar">
@@ -458,8 +473,15 @@
         <div class="field label suffix border no-margin">
           <select id="timeline-filter-category" bind:value={filterCategoryId}>
             <option value="">すべてのカテゴリ</option>
-            {#each ledgerState.sortedCategories as category (category.id)}
-              <option value={category.id}>{category.name}</option>
+            {#each ledgerState.getOrderedCategoriesByKind( "expense", { includeArchived: true } ) as item (item.category.id)}
+              <option value={item.category.id}>
+                [支出] {item.label}
+              </option>
+            {/each}
+            {#each ledgerState.getOrderedCategoriesByKind( "income", { includeArchived: true } ) as item (item.category.id)}
+              <option value={item.category.id}>
+                [収入] {item.label}
+              </option>
             {/each}
           </select>
           <label for="timeline-filter-category" class="active">カテゴリ</label>
@@ -571,26 +593,53 @@
               {#if tx.type === "transfer"}
                 <span class="bold">口座間振替</span>
               {:else if editingCategoryTxId === tx.id}
-                <div
-                  class="field suffix border small quick-category-field no-margin"
-                >
-                  <select
-                    class="quick-category-select"
-                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
-                    value={tx.categoryId ?? ""}
-                    onchange={(e) =>
-                      void handleQuickCategoryChange(
-                        tx,
-                        (e.currentTarget as HTMLSelectElement).value,
-                      )}
-                    onblur={() => (editingCategoryTxId = null)}
+                {@const orderedCats = ledgerState.getOrderedCategoriesByKind(
+                  tx.type === "income" ? "income" : "expense",
+                )}
+                <div class="quick-category-controls">
+                  <div
+                    class="field suffix border small quick-category-field no-margin"
                   >
-                    <option value="">未分類</option>
-                    {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
-                      <option value={cat.id}>{cat.name}</option>
-                    {/each}
-                  </select>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                    <select
+                      class="quick-category-select"
+                      aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
+                      value={tx.categoryId ?? ""}
+                      onchange={(e) =>
+                        void handleQuickCategoryChange(
+                          tx,
+                          (e.currentTarget as HTMLSelectElement).value,
+                        )}
+                    >
+                      <option value="">未分類</option>
+                      {#each orderedCats as item (item.category.id)}
+                        <option value={item.category.id}>
+                          {item.depth === 1 ? `　└ ${item.label}` : item.label}
+                        </option>
+                      {/each}
+                    </select>
+                    <i aria-hidden="true">arrow_drop_down</i>
+                  </div>
+                  <button
+                    type="button"
+                    class="border small"
+                    onclick={() =>
+                      (addingCategoryForTxId =
+                        addingCategoryForTxId === tx.id ? null : tx.id)}
+                  >
+                    <i aria-hidden="true">add</i>
+                    <span>新規</span>
+                  </button>
+                  <button
+                    type="button"
+                    class="transparent circle small"
+                    aria-label="カテゴリ編集を閉じる"
+                    onclick={() => {
+                      editingCategoryTxId = null;
+                      addingCategoryForTxId = null;
+                    }}
+                  >
+                    <i aria-hidden="true">close</i>
+                  </button>
                 </div>
               {:else}
                 <button
@@ -634,6 +683,18 @@
               {formatAmount(tx)}
             </div>
           </div>
+
+          {#if addingCategoryForTxId === tx.id && tx.type !== "transfer"}
+            <div class="tx-inline-creator">
+              <InlineCategoryCreator
+                kind={tx.type === "income" ? "income" : "expense"}
+                compact
+                onCreated={(cat) =>
+                  void handleInlineCategoryCreatedForTx(tx, cat)}
+                onCancel={() => (addingCategoryForTxId = null)}
+              />
+            </div>
+          {/if}
 
           <div class="tx-detail-line">
             <span>{formatAccountLabel(tx)}</span>
@@ -820,8 +881,24 @@
   }
 
   .timeline-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
     padding: 0;
     min-block-size: auto;
+    gap: 0.75rem;
+  }
+
+  .timeline-title {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
+  .timeline-header-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 0.5rem;
   }
 
@@ -965,6 +1042,13 @@
     border-radius: 0.5rem;
   }
 
+  .quick-category-controls {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
   .quick-category-field {
     min-inline-size: 9rem;
     max-inline-size: 14rem;
@@ -973,6 +1057,10 @@
   .quick-category-select {
     font: inherit;
     font-weight: 700;
+  }
+
+  .tx-inline-creator {
+    margin-block: 0.25rem;
   }
 
   .inline-memo-editor {

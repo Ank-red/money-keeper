@@ -1,13 +1,31 @@
 <script lang="ts">
   import { tick } from "svelte";
   import {
+    type Category,
     type TransactionType,
     UNLINKED_ACCOUNT_FILTER_VALUE,
   } from "../core/types";
+  import { ledgerState } from "../states/ledgerState.svelte";
   import {
     TRANSACTION_DIALOG_ID,
     transactionModal,
   } from "../states/transactionModal.svelte";
+  import InlineCategoryCreator from "./InlineCategoryCreator.svelte";
+
+  let showInlineCategoryCreator = $state(false);
+
+  const orderedModalCategories = $derived(
+    transactionModal.type === "transfer"
+      ? []
+      : ledgerState.getOrderedCategoriesByKind(
+          transactionModal.type === "income" ? "income" : "expense",
+        ),
+  );
+
+  const handleInlineCategoryCreated = (category: Category) => {
+    transactionModal.categoryId = category.id;
+    showInlineCategoryCreator = false;
+  };
 
   const transactionTypes: readonly {
     value: TransactionType;
@@ -199,21 +217,45 @@
         <i aria-hidden="true">arrow_drop_down</i>
       </div>
     {:else}
-      <div class="field label suffix border no-margin">
-        <select
-          id="dialog-transaction-category"
-          bind:value={transactionModal.categoryId}
+      <div class="category-select-row">
+        <div class="field label suffix border no-margin max">
+          <select
+            id="dialog-transaction-category"
+            bind:value={transactionModal.categoryId}
+          >
+            <option value="">未分類</option>
+            {#each orderedModalCategories as item (item.category.id)}
+              <option value={item.category.id}>
+                {item.depth === 1 ? `　└ ${item.label}` : item.label}
+              </option>
+            {/each}
+          </select>
+          <label for="dialog-transaction-category" class="active"
+            >カテゴリ</label
+          >
+          <i aria-hidden="true">arrow_drop_down</i>
+        </div>
+        <button
+          type="button"
+          class="border small category-add-trigger"
+          aria-expanded={showInlineCategoryCreator}
+          onclick={() =>
+            (showInlineCategoryCreator = !showInlineCategoryCreator)}
         >
-          <option value="">未分類</option>
-          {#each transactionModal.availableCategories as category (category.id)}
-            <option value={category.id}>
-              {category.name}{category.archived ? "（アーカイブ済）" : ""}
-            </option>
-          {/each}
-        </select>
-        <label for="dialog-transaction-category" class="active">カテゴリ</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+          <i aria-hidden="true">{showInlineCategoryCreator ? "close" : "add"}</i
+          >
+          <span>新規</span>
+        </button>
       </div>
+
+      {#if showInlineCategoryCreator}
+        <InlineCategoryCreator
+          kind={transactionModal.type === "income" ? "income" : "expense"}
+          compact
+          onCreated={handleInlineCategoryCreated}
+          onCancel={() => (showInlineCategoryCreator = false)}
+        />
+      {/if}
     {/if}
 
     <div class="field label border no-margin">
@@ -347,5 +389,16 @@
   .dialog-actions {
     padding-block-start: 0.25rem;
     gap: 0.5rem;
+  }
+
+  .category-select-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .category-add-trigger {
+    flex: 0 0 auto;
+    white-space: nowrap;
   }
 </style>
