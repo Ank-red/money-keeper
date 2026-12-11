@@ -22,6 +22,7 @@ import {
   DEFAULT_MENU_LAYOUT_ITEMS,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
+  type ImportMappingRule,
   type MenuLayoutConfig,
   type MenuLayoutItem,
   type RawEvent,
@@ -286,6 +287,7 @@ export class MoneyKeeperDatabase extends Dexie {
   appSettings!: EntityTable<AppSettings, "id">;
   dashboardWidgets!: EntityTable<DashboardWidgetConfig, "id">;
   customPages!: EntityTable<CustomPage, "id">;
+  importMappingRules!: EntityTable<ImportMappingRule, "id">;
 
   constructor(name: string = MONEY_KEEPER_DB_NAME) {
     super(name);
@@ -329,6 +331,41 @@ export class MoneyKeeperDatabase extends Dexie {
             createDefaultDashboardWidgets(upgradedSettings.dashboardOrder),
           );
         }
+      });
+
+    this.version(3)
+      .stores({
+        accounts: "id, type, sortOrder, archived",
+        categories: "id, kind, sortOrder, archived",
+        rawEvents:
+          "id, source, occurredDate, externalId, [source+externalId], importedAt",
+        transactions: "id, date, type, accountId, toAccountId, categoryId",
+        budgets: "id, categoryId, yearMonth",
+        appSettings: "id",
+        dashboardWidgets: "id, type, sortOrder, enabled",
+        customPages: "id, slug, sortOrder",
+        importMappingRules: "id, [kind+sourceKey], kind, sourceKey",
+      })
+      .upgrade(async (tx) => {
+        const rawTable = tx.table<RawEvent, string>("rawEvents");
+        await rawTable.toCollection().modify((raw) => {
+          if (raw.externalId === undefined) {
+            raw.externalId = null;
+          }
+          if (
+            raw.source === "csv" &&
+            raw.payload &&
+            raw.payload.connectorId === "moneyforward-csv"
+          ) {
+            raw.source = "moneyforward-csv";
+            if (
+              typeof raw.externalId === "string" &&
+              raw.externalId.startsWith("mf:")
+            ) {
+              raw.externalId = raw.externalId.slice(3);
+            }
+          }
+        });
       });
   }
 }

@@ -482,6 +482,7 @@ export const ocrReceiptConnector: DataConnector<
       events.push({
         id: crypto.randomUUID(),
         source: "manual",
+        externalId: null,
         importedAt: now,
         occurredDate: draft.date,
         amount:

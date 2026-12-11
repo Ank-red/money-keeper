@@ -6,6 +6,12 @@
  * 共通の `RawEvent[]` へ変換する。固有 `ID` による冪等な重複排除と未登録口座・カテゴリーの自動補完候補を出力する。
  */
 
+import {
+  inferAccountTypeFromInstitutionName,
+  isUncategorizedMajorCategoryDefault,
+  isUnlinkedInstitutionDefault,
+  pickCategoryColor,
+} from "../importMapping";
 import { decodeCsvBytes, parseCsvRows } from "../importers/csvImporter";
 import type { ImporterDiscardItem } from "../importers/types";
 import type { Account, AccountType, CategoryKind, RawEvent } from "../types";
@@ -69,64 +75,7 @@ export function inferAccountTypeFromInstitution(name: string): {
   type: AccountType;
   icon: string;
 } {
-  const lower = name.toLowerCase();
-  if (
-    lower.includes("財布") ||
-    lower.includes("現金") ||
-    lower.includes("cash")
-  ) {
-    return { type: "cash", icon: "payments" };
-  }
-  if (
-    lower.includes("suica") ||
-    lower.includes("icoca") ||
-    lower.includes("pasmo") ||
-    lower.includes("pay") ||
-    lower.includes("waon") ||
-    lower.includes("nanaco") ||
-    lower.includes("edy") ||
-    lower.includes("電子マネー") ||
-    lower.includes("mobiry")
-  ) {
-    return { type: "emoney", icon: "contactless" };
-  }
-  if (lower.includes("デビット") || lower.includes("debit")) {
-    return { type: "debit", icon: "credit_card" };
-  }
-  if (
-    lower.includes("カード") ||
-    lower.includes("card") ||
-    lower.includes("visa") ||
-    lower.includes("master") ||
-    lower.includes("jcb") ||
-    lower.includes("amex") ||
-    lower.includes("vpass")
-  ) {
-    return { type: "credit", icon: "credit_card" };
-  }
-  return { type: "bank", icon: "account_balance" };
-}
-
-/** カテゴリー名から落ち着いた表示色を決定論的に選ぶ */
-const SUGGESTED_CATEGORY_COLORS = [
-  "#e57373",
-  "#ffb74d",
-  "#64b5f6",
-  "#4db6ac",
-  "#ba68c8",
-  "#81c784",
-  "#a1887f",
-  "#7986cb",
-  "#4dd0e1",
-  "#f06292",
-] as const;
-
-function pickCategoryColor(name: string): string {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  }
-  return SUGGESTED_CATEGORY_COLORS[hash % SUGGESTED_CATEGORY_COLORS.length];
+  return inferAccountTypeFromInstitutionName(name);
 }
 
 /** 日付文字列を `YYYY-MM-DD` へ正規化する */
@@ -357,8 +306,9 @@ function parseSingleMoneyForwardCsv(
       continue;
     }
 
+    // CSV 10 列目の固有 ID を変換・破棄せずそのまま externalId に格納する
     const externalId = mfId
-      ? `mf:${mfId}`
+      ? mfId
       : buildDeterministicRowKey(dateStr, amount, content, institution, i);
 
     if (seenExternalIds.has(externalId)) {
@@ -373,26 +323,30 @@ function parseSingleMoneyForwardCsv(
     seenExternalIds.add(externalId);
 
     // 口座紐付け・自動補完候補の登録
-    let resolvedAccountId = options.defaultAccountId;
+    let resolvedAccountId: string | null | undefined = options.defaultAccountId;
     if (institution) {
-      const matchedAccount = existingAccountByName.get(
-        institution.toLowerCase(),
-      );
-      if (matchedAccount) {
-        resolvedAccountId = matchedAccount.id;
-      } else if (!suggestedAccountMap.has(institution.toLowerCase())) {
-        const inferred = inferAccountTypeFromInstitution(institution);
-        suggestedAccountMap.set(institution.toLowerCase(), {
-          name: institution,
-          type: inferred.type,
-          icon: inferred.icon,
-        });
+      if (isUnlinkedInstitutionDefault(institution)) {
+        resolvedAccountId = null;
+      } else {
+        const matchedAccount = existingAccountByName.get(
+          institution.toLowerCase(),
+        );
+        if (matchedAccount) {
+          resolvedAccountId = matchedAccount.id;
+        } else if (!suggestedAccountMap.has(institution.toLowerCase())) {
+          const inferred = inferAccountTypeFromInstitution(institution);
+          suggestedAccountMap.set(institution.toLowerCase(), {
+            name: institution,
+            type: inferred.type,
+            icon: inferred.icon,
+          });
+        }
       }
     }
 
-    // カテゴリーヒント・自動補完候補の登録（振替・未分類は除く）
+    // カテゴリーヒント・自動補完候補の登録（振替・未分類・現金・カードは既定未分類）
     const normalizedCategoryHint =
-      majorCategory && majorCategory !== "未分類" && majorCategory !== "振替"
+      majorCategory && !isUncategorizedMajorCategoryDefault(majorCategory)
         ? majorCategory
         : undefined;
     if (normalizedCategoryHint && !isTransfer) {
@@ -408,36 +362,39 @@ function parseSingleMoneyForwardCsv(
       }
     }
 
-    const descriptionParts: string[] = [];
-    if (minorCategory && minorCategory !== "未分類") {
-      descriptionParts.push(minorCategory);
-    }
-    if (memo) {
-      descriptionParts.push(memo);
-    }
-    if (isTransfer && !content.includes("振替")) {
-      descriptionParts.push("振替");
-    }
+    // 中項目は空欄・「未分類」・大項目と同名のときに冗長連結せず、異なる値のみ保持する
+    const effectiveMinorCategory =
+      minorCategory &&
+      minorCategory !== "未分類" &&
+      minorCategory !== majorCategory
+        ? minorCategory
+        : undefined;
+
+    // メモが空欄または内容と同一文字列の場合は二重表記を防ぐため空にする
+    const effectiveMemo = memo && memo !== content ? memo : "";
 
     events.push({
       id: crypto.randomUUID(),
-      source: "csv",
+      source: "moneyforward-csv",
       externalId,
       importedAt: now,
       occurredDate: dateStr,
       amount,
       payee: content || undefined,
-      description: descriptionParts.join(" / ") || content,
+      description: effectiveMemo,
       accountId: resolvedAccountId,
       payload: {
         connectorId: "moneyforward-csv",
         fileName,
         mfId: mfId || undefined,
         isCalculationTarget,
+        isTransfer,
         isTransferHint: isTransfer,
         accountNameHint: institution || undefined,
+        majorCategory: majorCategory || undefined,
         categoryHint: normalizedCategoryHint,
-        minorCategory: minorCategory || undefined,
+        minorCategory: effectiveMinorCategory,
+        rawMinorCategory: minorCategory || undefined,
         memo: memo || undefined,
       },
     });
@@ -463,7 +420,7 @@ export const moneyForwardCsvConnector: DataConnector<
   id: "moneyforward-csv",
   name: "MoneyForward ME CSV",
   kind: "csv",
-  source: "csv",
+  source: "moneyforward-csv",
   description:
     "MoneyForward ME 標準 10 列 CSV を UTF-8 / Shift_JIS 自動判別で取り込み、固有 ID で冪等に重複排除します。",
 

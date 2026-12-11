@@ -199,6 +199,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
           {
             id: "raw-1",
             source: "manual",
+            externalId: null,
             importedAt: NOW,
             occurredDate: "2026-12-07",
             amount: -1200,
@@ -234,7 +235,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     const parsed = parseAndValidateBackup(json);
     const counts = summarizeBackupCounts(parsed);
 
-    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(3);
     expect(counts.accounts).toBe(4);
     expect(counts.transactions).toBe(1);
     expect(counts.customPages).toBe(1);
@@ -270,7 +271,7 @@ describe("backup: JSON エクスポート・バリデーション・v1 互換", 
     };
 
     const parsed = parseAndValidateBackup(JSON.stringify(v1Payload));
-    expect(parsed.schemaVersion).toBe(2);
+    expect(parsed.schemaVersion).toBe(3);
     expect(parsed.data.appSettings[0]?.customCss).not.toContain("@import");
     expect(parsed.data.appSettings[0]?.customCss).toContain("opacity: 0.9");
     expect(parsed.data.dashboardWidgets.length).toBe(4);

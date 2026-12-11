@@ -130,6 +130,9 @@ export function calculateMonthlySummary(
   let transferTotal = 0;
 
   for (const tx of monthlyTransactions) {
+    if (tx.excludeFromSummary) {
+      continue;
+    }
     const amount = Math.abs(tx.amount);
     if (tx.type === "income") {
       incomeTotal += amount;
@@ -164,6 +167,9 @@ export function calculateDailyCashflows(
   >();
 
   for (const tx of monthly) {
+    if (tx.excludeFromSummary) {
+      continue;
+    }
     const current = bucketMap.get(tx.date) ?? {
       incomeTotal: 0,
       expenseTotal: 0,
@@ -220,7 +226,7 @@ export function calculateCategoryExpenses(
   let grandTotal = 0;
 
   for (const tx of targetTransactions) {
-    if (tx.type !== "expense") {
+    if (tx.type !== "expense" || tx.excludeFromSummary) {
       continue;
     }
     const amount = Math.abs(tx.amount);
@@ -277,7 +283,7 @@ export function calculateBudgetProgress(
 
   let spentAmount = 0;
   for (const tx of scopedTransactions) {
-    if (tx.type !== "expense") {
+    if (tx.type !== "expense" || tx.excludeFromSummary) {
       continue;
     }
     if (budget.categoryId && tx.categoryId !== budget.categoryId) {

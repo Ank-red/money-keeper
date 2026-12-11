@@ -506,6 +506,9 @@ export class CsvImporterAdapter implements ImporterAdapter<
           i,
         );
 
+      const effectiveDescription =
+        description && description !== payee ? description : "";
+
       events.push({
         id: crypto.randomUUID(),
         source: this.source,
@@ -513,7 +516,7 @@ export class CsvImporterAdapter implements ImporterAdapter<
         importedAt: now,
         occurredDate,
         amount,
-        description: description || payee,
+        description: effectiveDescription,
         payee: payee || undefined,
         accountId: options.accountId,
         payload: {
