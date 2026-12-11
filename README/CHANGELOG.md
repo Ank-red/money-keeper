@@ -1,10 +1,21 @@
 # 更新履歴
 
-## [0.1.5-pre.5] - 2026-12-10
+## [1.0.0-pre.2] - 2026-12-11
 
 ### ✨ 追加
 
+- 振替・デビット引き落とし連鎖とAmazon割引の自動統合に対応 ([`632ec8d`](https://github.com/Ank-red/money-keeper/commit/632ec8d))
+- CSV取り込み時の口座・カテゴリ割り当て記憶と口座なし管理に対応 ([`c02247f`](https://github.com/Ank-red/money-keeper/commit/c02247f))
+- 交通系ICカード読み取りとレシート・画面画像の文字認識取り込み機能を追加 ([`f1c784f`](https://github.com/Ank-red/money-keeper/commit/f1c784f))
+- オクトパスエナジーの電力使用量確認と電気代取り込み機能を追加 ([`057e54f`](https://github.com/Ank-red/money-keeper/commit/057e54f))
+- 家計簿明細ファイルの読み込みとフォルダ同期および取引データの初期化機能を追加 ([`46fecc9`](https://github.com/Ank-red/money-keeper/commit/46fecc9))
 - ANKRED Passkey と E2EE 財務サマリーブリッジ送信機能を実装 ([`b4e6d86`](https://github.com/Ank-red/money-keeper/commit/b4e6d86))
+
+### 🛠️ 変更・改善
+
+- 大量明細時のタイムライン描画を高速化し割り当て確認画面を追加 ([`e61f030`](https://github.com/Ank-red/money-keeper/commit/e61f030))
+- タイムラインの絞り込みと素早いカテゴリ・メモ編集およびカテゴリ整理を改善 ([`986fcb2`](https://github.com/Ank-red/money-keeper/commit/986fcb2))
+- 全画面表示と画面切り替えアニメーションおよびアプリ導入表示を改善 ([`f08a96c`](https://github.com/Ank-red/money-keeper/commit/f08a96c))
 
 ### 🐛 修正
 
