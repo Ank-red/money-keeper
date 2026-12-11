@@ -6,8 +6,10 @@ import {
 import { createDefaultCategories } from "../src/core/db";
 import { csvImporter } from "../src/core/importers/csvImporter";
 import {
+  collectActiveImportedRawEventKeys,
   filterViaAccountsForDisplay,
   findOrphanRawEvents,
+  isRawEventAlreadyImported,
   mergeTransactions,
   previewRawEventImport,
   rawEventToTransaction,
@@ -1171,5 +1173,315 @@ describe("Task F: Amazon 割引・ポイント・ギフト券の 3 段階事前�
         "口座なし",
       ]),
     ).toEqual(["もみじ銀行JCBデビット"]);
+  });
+});
+
+describe("残高保存・誤重複マージ防止・再取り込み防止・2,000件性能の回帰検証", () => {
+  const walletAccount: Account = {
+    id: "acc-wallet",
+    name: "現金財布",
+    type: "cash",
+    initialBalance: 10_000,
+    sortOrder: 4,
+    archived: false,
+    createdAt: NOW,
+    updatedAt: NOW,
+  };
+  const allAccounts: Account[] = [...accounts, walletAccount];
+
+  function makeMfCsvEvent(
+    id: string,
+    externalId: string,
+    opts: {
+      date: string;
+      amount: number;
+      accountId: string | null;
+      payee: string;
+      isTransfer?: boolean;
+      accountNameHint?: string;
+    },
+  ): RawEvent {
+    return {
+      id,
+      source: "moneyforward-csv",
+      externalId,
+      occurredDate: opts.date,
+      amount: opts.amount,
+      payee: opts.payee,
+      description: "",
+      accountId: opts.accountId,
+      payload: {
+        isTransfer: opts.isTransfer ?? false,
+        isCalculationTarget: true,
+        accountNameHint: opts.accountNameHint,
+      },
+      importedAt: NOW,
+    };
+  }
+
+  test("同一ソースかつ異なる非空 externalId の往復バス・連日コンビニは絶対に重複マージしない", () => {
+    const events: RawEvent[] = [
+      makeMfCsvEvent("bus-1", "mf-bus-001", {
+        date: "2026-12-10",
+        amount: -110,
+        accountId: "acc-icoca",
+        payee: "広電バス",
+      }),
+      makeMfCsvEvent("bus-2", "mf-bus-002", {
+        date: "2026-12-10",
+        amount: -110,
+        accountId: "acc-icoca",
+        payee: "広電バス",
+      }),
+      makeMfCsvEvent("cvs-1", "mf-cvs-001", {
+        date: "2026-12-10",
+        amount: -500,
+        accountId: "acc-icoca",
+        payee: "セブンイレブン",
+      }),
+      makeMfCsvEvent("cvs-2", "mf-cvs-002", {
+        date: "2026-12-11",
+        amount: -500,
+        accountId: "acc-icoca",
+        payee: "セブンイレブン",
+      }),
+    ];
+
+    const preview = previewRawEventImport(events, [], [], {
+      accounts: allAccounts,
+      now: NOW,
+    });
+
+    expect(preview.duplicatesMergedCount).toBe(0);
+    expect(preview.transactionsToCreate).toHaveLength(4);
+  });
+
+  test("残高保存: 往復バス・ATM引出＋同日同額財布支出・デビット3段連鎖を混在させても全口座残高が1円も狂わない", () => {
+    const events: RawEvent[] = [
+      // 1. 同日往復バス（ICOCA -110円 × 2）
+      makeMfCsvEvent("bal-bus-1", "mf-bal-bus-1", {
+        date: "2026-12-12",
+        amount: -110,
+        accountId: "acc-icoca",
+        payee: "路線バス",
+      }),
+      makeMfCsvEvent("bal-bus-2", "mf-bal-bus-2", {
+        date: "2026-12-12",
+        amount: -110,
+        accountId: "acc-icoca",
+        payee: "路線バス",
+      }),
+      // 2. ATM 引き出し（銀行 -16,000 [振替=1] + 財布 +16,000 [振替=1]）
+      makeMfCsvEvent("bal-atm-out", "mf-bal-atm-out", {
+        date: "2026-12-12",
+        amount: -16_000,
+        accountId: "acc-bank",
+        payee: "ATM出金",
+        isTransfer: true,
+        accountNameHint: "メイン銀行",
+      }),
+      makeMfCsvEvent("bal-atm-in", "mf-bal-atm-in", {
+        date: "2026-12-12",
+        amount: 16_000,
+        accountId: "acc-wallet",
+        payee: "ATM入金",
+        isTransfer: true,
+        accountNameHint: "現金財布",
+      }),
+      // 3. 同日の財布通常支出（財布 -16,000 [振替=0]）— ATM出金を横取りしてはならない
+      makeMfCsvEvent("bal-wallet-exp", "mf-bal-wallet-exp", {
+        date: "2026-12-12",
+        amount: -16_000,
+        accountId: "acc-wallet",
+        payee: "家電量販店",
+        isTransfer: false,
+        accountNameHint: "現金財布",
+      }),
+      // 4. Amazon デビット3段決済（Amazon -2,500 [振替=0] + デビット -2,500 [振替=1] + 銀行 -2,500 [振替=1]）
+      makeMfCsvEvent("bal-amz-exp", "mf-bal-amz-exp", {
+        date: "2026-12-12",
+        amount: -2_500,
+        accountId: null,
+        payee: "USBハブ",
+        isTransfer: false,
+        accountNameHint: "Amazon.co.jp",
+      }),
+      makeMfCsvEvent("bal-amz-debit", "mf-bal-amz-debit", {
+        date: "2026-12-12",
+        amount: -2_500,
+        accountId: "acc-debit",
+        payee: "AMAZON.CO.JP",
+        isTransfer: true,
+        accountNameHint: "デビットカード",
+      }),
+      makeMfCsvEvent("bal-amz-bank", "mf-bal-amz-bank", {
+        date: "2026-12-12",
+        amount: -2_500,
+        accountId: "acc-bank",
+        payee: "JCBデビット利用",
+        isTransfer: true,
+        accountNameHint: "メイン銀行",
+      }),
+    ];
+
+    const preview = previewRawEventImport(events, [], [], {
+      accounts: allAccounts,
+      now: NOW,
+    });
+
+    const txs = preview.transactionsToCreate;
+    // バス2件 + ATM振替1件 + 財布支出1件 + Amazonデビット支出1件 = 計5件
+    expect(txs).toHaveLength(5);
+
+    const atmTransfer = txs.find(
+      (t) => t.type === "transfer" && t.amount === 16_000,
+    );
+    expect(atmTransfer?.accountId).toBe("acc-bank");
+    expect(atmTransfer?.toAccountId).toBe("acc-wallet");
+
+    const walletExp = txs.find((t) => t.payee === "家電量販店");
+    expect(walletExp?.type).toBe("expense");
+    expect(walletExp?.accountId).toBe("acc-wallet");
+    expect(walletExp?.rawEventIds).toEqual(["bal-wallet-exp"]);
+
+    const amzExp = txs.find((t) => t.payee === "USBハブ");
+    expect(amzExp?.type).toBe("expense");
+    expect(amzExp?.accountId).toBe("acc-bank");
+    expect(amzExp?.rawEventIds).toHaveLength(3);
+
+    // 口座残高の厳密検証（銀行: 200,000 - 16,000 - 2,500 = 181,500 / 財布: 10,000 + 16,000 - 16,000 = 10,000 / ICOCA: 1,000 - 220 = 780 / デビット: 0）
+    const balances = calculateAllAccountBalances(allAccounts, txs);
+    const byId = new Map(balances.map((b) => [b.accountId, b.currentBalance]));
+    expect(byId.get("acc-bank")).toBe(181_500);
+    expect(byId.get("acc-wallet")).toBe(10_000);
+    expect(byId.get("acc-icoca")).toBe(780);
+    expect(byId.get("acc-debit")).toBe(0);
+  });
+
+  test("完全一致データの再取り込み時は空差分を即座に返し、既存取引を変更・削除しない", () => {
+    const initialEvents: RawEvent[] = [
+      makeMfCsvEvent("dup-raw-1", "mf-ext-100", {
+        date: "2026-12-01",
+        amount: -1_200,
+        accountId: "acc-bank",
+        payee: "スーパーA",
+      }),
+      makeMfCsvEvent("dup-raw-2", "mf-ext-101", {
+        date: "2026-12-02",
+        amount: -3_000,
+        accountId: "acc-icoca",
+        payee: "書店B",
+      }),
+    ];
+
+    const first = previewRawEventImport(initialEvents, [], [], {
+      accounts: allAccounts,
+      now: NOW,
+    });
+    expect(first.transactionsToCreate).toHaveLength(2);
+
+    // 同じ externalId を持つ新しい RawEvent 群を再投入
+    const reimportedEvents: RawEvent[] = [
+      makeMfCsvEvent("dup-raw-1-re", "mf-ext-100", {
+        date: "2026-12-01",
+        amount: -1_200,
+        accountId: "acc-bank",
+        payee: "スーパーA",
+      }),
+      makeMfCsvEvent("dup-raw-2-re", "mf-ext-101", {
+        date: "2026-12-02",
+        amount: -3_000,
+        accountId: "acc-icoca",
+        payee: "書店B",
+      }),
+    ];
+
+    const activeKeys = collectActiveImportedRawEventKeys(
+      first.transactionsToCreate,
+      initialEvents,
+    );
+    expect(isRawEventAlreadyImported(reimportedEvents[0], activeKeys)).toBe(
+      true,
+    );
+    expect(isRawEventAlreadyImported(reimportedEvents[1], activeKeys)).toBe(
+      true,
+    );
+
+    const second = previewRawEventImport(
+      reimportedEvents,
+      first.transactionsToCreate,
+      initialEvents,
+      {
+        accounts: allAccounts,
+        now: "2026-12-08T00:00:00.000Z",
+      },
+    );
+
+    expect(second.acceptedRawEvents).toHaveLength(0);
+    expect(second.transactionsToCreate).toHaveLength(0);
+    expect(second.transactionsToUpdate).toHaveLength(0);
+    expect(second.transactionIdsToRemove).toHaveLength(0);
+    expect(second.skippedAlreadyImportedCount).toBe(2);
+  });
+
+  test("2,000 件規模のダミー CSV に対する previewRawEventImport が 200ms 未満で完了する", () => {
+    const bulkEvents: RawEvent[] = [];
+    const baseMs = Date.parse("2026-01-01T00:00:00Z");
+
+    for (let i = 0; i < 1000; i++) {
+      const dateStr = new Date(baseMs + (i % 360) * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      // 通常支出（一部同額・同日含む）
+      bulkEvents.push(
+        makeMfCsvEvent(`perf-exp-${i}`, `mf-perf-exp-${i}`, {
+          date: dateStr,
+          amount: -(100 + (i % 150) * 10),
+          accountId: i % 2 === 0 ? "acc-icoca" : "acc-wallet",
+          payee: `店舗${i % 40}`,
+        }),
+      );
+    }
+
+    // 500 ペア（1,000 件）の振替ペアを追加し合計 2,000 件にする
+    for (let i = 0; i < 500; i++) {
+      const dateStr = new Date(baseMs + (i % 360) * 86_400_000)
+        .toISOString()
+        .slice(0, 10);
+      const amt = 1_000 + (i % 80) * 500;
+      bulkEvents.push(
+        makeMfCsvEvent(`perf-tr-out-${i}`, `mf-perf-tr-out-${i}`, {
+          date: dateStr,
+          amount: -amt,
+          accountId: "acc-bank",
+          payee: "口座振替出金",
+          isTransfer: true,
+          accountNameHint: "メイン銀行",
+        }),
+      );
+      bulkEvents.push(
+        makeMfCsvEvent(`perf-tr-in-${i}`, `mf-perf-tr-in-${i}`, {
+          date: dateStr,
+          amount: amt,
+          accountId: "acc-wallet",
+          payee: "口座振替入金",
+          isTransfer: true,
+          accountNameHint: "現金財布",
+        }),
+      );
+    }
+
+    expect(bulkEvents).toHaveLength(2_000);
+
+    const startedAt = performance.now();
+    const preview = previewRawEventImport(bulkEvents, [], [], {
+      accounts: allAccounts,
+      now: NOW,
+    });
+    const elapsedMs = performance.now() - startedAt;
+
+    expect(preview.acceptedRawEvents).toHaveLength(2_000);
+    expect(preview.transactionsToCreate).toHaveLength(1_500);
+    expect(elapsedMs).toBeLessThan(200);
   });
 });
