@@ -8,25 +8,31 @@ import {
   calculateCategoryExpenses,
   calculateDailyCashflows,
   calculateMonthlySummary,
+  calculateSpendableBalance,
   calculateTotalAssets,
   filterTransactionsByMonth,
 } from "../src/core/balance";
+import { createDefaultAccountCategories } from "../src/core/db";
 import {
   type Account,
   type Budget,
   type Category,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
   type Transaction,
   UNCATEGORIZED_CATEGORY_ID,
 } from "../src/core/types";
 
 const NOW = "2026-04-01T00:00:00.000Z";
+const sampleAccountCategories = createDefaultAccountCategories();
 
 const sampleAccounts: Account[] = [
   {
     id: "acc-cash",
     name: "現金",
-    type: "cash",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 10_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 0,
     archived: false,
     createdAt: NOW,
@@ -35,8 +41,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-bank",
     name: "メイン銀行",
-    type: "bank",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 200_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 1,
     archived: false,
     createdAt: NOW,
@@ -45,8 +53,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-emoney",
     name: "電子マネー",
-    type: "emoney",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
     initialBalance: 3_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 2,
     archived: false,
     createdAt: NOW,
@@ -55,8 +65,10 @@ const sampleAccounts: Account[] = [
   {
     id: "acc-old",
     name: "解約済み口座",
-    type: "bank",
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
     initialBalance: 50_000,
+    linkedAccountId: null,
+    linkBehavior: "none",
     sortOrder: 3,
     archived: true,
     createdAt: NOW,
@@ -389,15 +401,59 @@ describe("balance: 日別収支集計と数式変数マップ構築", () => {
     expect(daily[3]?.expenseTotal).toBe(12_000);
   });
 
-  test("数式ウィジェット向けの変数マップに総残高・当月収支・カテゴリ支出が正しく登録される", () => {
+  test("数式ウィジェット向けの変数マップに総残高・使える残高・口座別残高・当月収支・カテゴリ支出が正しく登録される", () => {
+    const lockedAccount: Account = {
+      id: "acc-locked",
+      name: "定期貯金",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.lockedSavings,
+      initialBalance: 100_000,
+      linkedAccountId: null,
+      linkBehavior: "none",
+      sortOrder: 4,
+      archived: false,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const passthroughAccount: Account = {
+      id: "acc-pass",
+      name: "デビット通過枠",
+      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
+      initialBalance: 50_000,
+      linkedAccountId: "acc-bank",
+      linkBehavior: "merge_detail",
+      sortOrder: 5,
+      archived: false,
+      createdAt: NOW,
+      updatedAt: NOW,
+    };
+    const extendedAccounts = [
+      ...sampleAccounts,
+      lockedAccount,
+      passthroughAccount,
+    ];
+    const balances = calculateAllAccountBalances(
+      extendedAccounts,
+      sampleTransactions,
+      sampleAccountCategories,
+    );
+    // 通過枠は総資産・使える残高から除外、ロック貯蓄は総資産に含み使える残高から除外
+    expect(calculateTotalAssets(balances, false)).toBe(535_000);
+    expect(calculateSpendableBalance(balances, false)).toBe(435_000);
+
     const vars = buildFormulaVariables(
-      sampleAccounts,
+      extendedAccounts,
       sampleTransactions,
       sampleCategories,
       "2026-04",
+      sampleAccountCategories,
     );
-    expect(vars.get("総残高")).toBe(435_000);
-    expect(vars.get("total_assets")).toBe(435_000);
+    expect(vars.get("総残高")).toBe(535_000);
+    expect(vars.get("total_assets")).toBe(535_000);
+    expect(vars.get("使える残高")).toBe(435_000);
+    expect(vars.get("spendable_balance")).toBe(435_000);
+    expect(vars.get("残高_メイン銀行")).toBe(412_000);
+    expect(vars.get("残高_定期貯金")).toBe(100_000);
+    expect(vars.has("残高_デビット通過枠")).toBe(false);
     expect(vars.get("今月の収入")).toBe(250_000);
     expect(vars.get("今月の支出")).toBe(20_000);
     expect(vars.get("食費")).toBe(12_000);

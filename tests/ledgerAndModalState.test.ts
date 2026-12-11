@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { compileModule } from "svelte/compiler";
 import { serializeBackupJson } from "../src/core/backup";
 import {
+  createDefaultAccountCategories,
   createDefaultAccounts,
   createDefaultAppSettings,
   createDefaultCategories,
@@ -10,15 +11,17 @@ import {
   type MoneyKeeperDatabase,
 } from "../src/core/db";
 import { createPinRecord } from "../src/core/pinLock";
-import type {
-  Account,
-  AppSettings,
-  Budget,
-  Category,
-  CustomPage,
-  ImportMappingRule,
-  RawEvent,
-  Transaction,
+import {
+  type Account,
+  type AccountCategory,
+  type AppSettings,
+  type Budget,
+  type Category,
+  type CustomPage,
+  DEFAULT_ACCOUNT_CATEGORY_IDS,
+  type ImportMappingRule,
+  type RawEvent,
+  type Transaction,
 } from "../src/core/types";
 import type {
   LedgerState as LedgerStateClass,
@@ -126,6 +129,7 @@ function createInMemoryTable<T extends { id: string }>(initial: T[] = []) {
 }
 
 function createMockDatabase(seed?: {
+  accountCategories?: AccountCategory[];
   accounts?: Account[];
   categories?: Category[];
   rawEvents?: RawEvent[];
@@ -137,6 +141,9 @@ function createMockDatabase(seed?: {
 }): MoneyKeeperDatabase {
   const customPages = seed?.customPages ?? createDefaultCustomPages(NOW);
   const dbObj = {
+    accountCategories: createInMemoryTable<AccountCategory>(
+      seed?.accountCategories ?? createDefaultAccountCategories(),
+    ),
     accounts: createInMemoryTable<Account>(
       seed?.accounts ?? createDefaultAccounts(NOW),
     ),
@@ -281,6 +288,7 @@ describe("[MK-03] バックアップ復元前の PIN 必須検証強制", () => 
     // PIN 無しの悪意ある（または別端末の）バックアップ JSON を用意
     const backupWithoutPin = serializeBackupJson(
       {
+        accountCategories: createDefaultAccountCategories(),
         accounts: createDefaultAccounts(NOW),
         categories: createDefaultCategories(),
         rawEvents: [],
@@ -316,7 +324,8 @@ describe("[MK-04] 既存取引編集時のアーカイブ口座・未分類カ�
       {
         id: "acc-active-1",
         name: "現金",
-        type: "cash",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 0,
         archived: false,
@@ -326,7 +335,8 @@ describe("[MK-04] 既存取引編集時のアーカイブ口座・未分類カ�
       {
         id: "acc-archived-from",
         name: "旧銀行",
-        type: "bank",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 1,
         archived: true,
@@ -336,7 +346,8 @@ describe("[MK-04] 既存取引編集時のアーカイブ口座・未分類カ�
       {
         id: "acc-archived-to",
         name: "旧電子マネー",
-        type: "emoney",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 2,
         archived: true,
@@ -406,7 +417,8 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
       {
         id: "a1",
         name: "現金",
-        type: "cash",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 0,
         archived: false,
@@ -416,7 +428,8 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
       {
         id: "a-arch",
         name: "解約口座",
-        type: "bank",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 1,
         archived: true,
@@ -426,7 +439,8 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
       {
         id: "a2",
         name: "メイン銀行",
-        type: "bank",
+        categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        linkBehavior: "none",
         initialBalance: 0,
         sortOrder: 2,
         archived: false,
@@ -513,5 +527,41 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
     expect(
       settings.menuLayout.items.some((i) => i.id === `page:${created.id}`),
     ).toBe(false);
+  });
+
+  test("ensureCategoryByNameSpec は同名カテゴリを再利用し、'/' 指定で親子階層を作成して自動合流する", async () => {
+    const mockDb = createMockDatabase();
+    const settings = createSettingsForMockDb(mockDb);
+    await settings.init();
+    const ledger = new LedgerStateCtor({ database: mockDb, settings });
+    await ledger.init();
+
+    // 既存「食費」と完全一致なら新規作成せず既存を返す
+    const existingFood = await ledger.ensureCategoryByNameSpec(
+      "食費",
+      "expense",
+    );
+    expect(existingFood.id).toBe("cat-exp-food");
+
+    // 親/子 指定で新規小カテゴリを作成し、同じ指定を再度呼ぶと同一カテゴリへ自動合流する
+    const sub1 = await ledger.ensureCategoryByNameSpec(
+      "食費 / 外食",
+      "expense",
+    );
+    const sub2 = await ledger.ensureCategoryByNameSpec("食費/外食", "expense");
+    expect(sub1.id).toBe(sub2.id);
+    expect(sub1.parentId).toBe("cat-exp-food");
+    expect(sub1.name).toBe("外食");
+
+    // 新規の親＋子でも親を自動生成して紐づける
+    const newParentChild = await ledger.ensureCategoryByNameSpec(
+      "推し活 / グッズ",
+      "expense",
+    );
+    expect(newParentChild.parentId).toBeDefined();
+    const parent = ledger.categories.find(
+      (c) => c.id === newParentChild.parentId,
+    );
+    expect(parent?.name).toBe("推し活");
   });
 });

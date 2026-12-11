@@ -13,6 +13,7 @@ import { sanitizeCustomCss } from "../src/core/cssSanitizer";
 import {
   countActiveSettingsPlacements,
   countEnabledMenuSystems,
+  createDefaultAccountCategories,
   createDefaultAccounts,
   createDefaultAppSettings,
   createDefaultCategories,
@@ -226,8 +227,9 @@ describe("cssSanitizer: カスタム CSS の安全性検証", () => {
   });
 });
 
-describe("backup: JSON エクスポート・バリデーション（単一最新スキーマ v4）", () => {
+describe("backup: JSON エクスポート・バリデーション（単一最新スキーマ v5）", () => {
   test("全テーブルをシリアライズして再パースできる", () => {
+    const accountCategories = createDefaultAccountCategories();
     const accounts = createDefaultAccounts(NOW);
     const categories = createDefaultCategories();
     const customPages = createDefaultCustomPages(NOW);
@@ -239,6 +241,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
 
     const json = serializeBackupJson(
       {
+        accountCategories,
         accounts,
         categories,
         rawEvents: [
@@ -281,6 +284,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
     const counts = summarizeBackupCounts(parsed);
 
     expect(parsed.schemaVersion).toBe(BACKUP_SCHEMA_VERSION);
+    expect(counts.accountCategories).toBe(5);
     expect(counts.accounts).toBe(4);
     expect(counts.transactions).toBe(1);
     expect(counts.customPages).toBe(1);
@@ -301,6 +305,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
       appName: "MoneyKeeper",
       exportedAt: NOW,
       data: {
+        accountCategories: createDefaultAccountCategories(),
         accounts: createDefaultAccounts(NOW),
         categories: createDefaultCategories(),
         rawEvents: [],
@@ -322,7 +327,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
     expect(parsed.data.appSettings[0]?.customCss).not.toContain("@import");
     expect(parsed.data.appSettings[0]?.customCss).toContain("opacity: 0.9");
 
-    // 旧スキーマバージョン（v1 / v3）は拒否される
+    // 旧スキーマバージョン（v1 / v3 / v4）は拒否される
     expect(() =>
       parseAndValidateBackup(
         JSON.stringify({ ...validPayload, schemaVersion: 1 }),
@@ -330,7 +335,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
     ).toThrow();
     expect(() =>
       parseAndValidateBackup(
-        JSON.stringify({ ...validPayload, schemaVersion: 3 }),
+        JSON.stringify({ ...validPayload, schemaVersion: 4 }),
       ),
     ).toThrow();
   });
@@ -340,6 +345,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
     expect(() => parseAndValidateBackup("{invalid")).toThrow();
 
     const futureBackup = createBackupPayload({
+      accountCategories: [],
       accounts: [],
       categories: [],
       rawEvents: [],
@@ -386,6 +392,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
 
     // 2. pinIterations の下限未満・上限超過・小数を拒否
     const baseData = {
+      accountCategories: createDefaultAccountCategories(),
       accounts: createDefaultAccounts(NOW),
       categories: createDefaultCategories(),
       rawEvents: [],

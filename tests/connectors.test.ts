@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { isFolderSyncSupported } from "../src/core/connectors/folderSync";
 import {
-  inferAccountTypeFromInstitution,
+  inferAccountCategoryFromInstitution,
   moneyForwardCsvConnector,
 } from "../src/core/connectors/moneyForwardCsv";
 import {
@@ -10,6 +10,7 @@ import {
   filterMissingSuggestedCategories,
 } from "../src/core/connectors/types";
 import { createDefaultAccounts, createDefaultCategories } from "../src/core/db";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
 
 const SAMPLE_MF_CSV = [
   "計算対象,日付,内容,金額（円）,保有金融機関,大項目,中項目,メモ,振替,ID",
@@ -47,18 +48,20 @@ describe("connectors: MoneyForward ME CSV コネクター", () => {
     expect(transferEv?.payload.isTransfer).toBe(true);
     expect(transferEv?.payload.isTransferHint).toBe(true);
 
-    // 未登録口座の種別推定
+    // 未登録口座の口座カテゴリ推定
     const suggestedAccNames = result.suggestedAccounts.map((a) => a.name);
     expect(suggestedAccNames).toContain("楽天カード");
     expect(suggestedAccNames).toContain("住信SBIネット銀行");
     expect(suggestedAccNames).toContain("モバイルICOCA");
-    expect(inferAccountTypeFromInstitution("楽天カード").type).toBe("credit");
-    expect(inferAccountTypeFromInstitution("モバイルICOCA").type).toBe(
-      "emoney",
+    expect(inferAccountCategoryFromInstitution("楽天カード").categoryId).toBe(
+      DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
     );
-    expect(inferAccountTypeFromInstitution("住信SBIネット銀行").type).toBe(
-      "bank",
-    );
+    expect(
+      inferAccountCategoryFromInstitution("モバイルICOCA").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.emoney);
+    expect(
+      inferAccountCategoryFromInstitution("住信SBIネット銀行").categoryId,
+    ).toBe(DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
 
     // 既存カテゴリ（食費）は除外され、未登録カテゴリ（教養・教育・収入）が補完候補に残る
     const missingCats = filterMissingSuggestedCategories(
@@ -99,9 +102,15 @@ describe("connectors: MoneyForward ME CSV コネクター", () => {
     const existing = createDefaultAccounts();
     const missing = filterMissingSuggestedAccounts(
       [
-        { name: "現金", type: "cash" },
-        { name: "新規ネット銀行", type: "bank" },
-        { name: "新規ネット銀行", type: "bank" },
+        { name: "現金", categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash },
+        {
+          name: "新規ネット銀行",
+          categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        },
+        {
+          name: "新規ネット銀行",
+          categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+        },
       ],
       existing,
     );
