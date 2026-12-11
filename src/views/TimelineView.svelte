@@ -1,5 +1,6 @@
 <script lang="ts">
   import { calculateMonthlySummary } from "../core/balance";
+  import { filterViaAccountsForDisplay } from "../core/reconciler";
   import {
     type Transaction,
     type TransactionType,
@@ -308,6 +309,20 @@
     }
     return fromName;
   };
+
+  /** 主口座（および振替先口座）と同名の経由口座を除外して表示用配列を返す */
+  const getVisibleViaAccounts = (tx: Transaction): string[] => {
+    const primaryName = ledgerState.getAccountName(tx.accountId);
+    const filtered = filterViaAccountsForDisplay(
+      primaryName,
+      tx.reconciliationMeta?.viaAccounts,
+    );
+    if (tx.type === "transfer" && tx.toAccountId !== undefined) {
+      const toName = ledgerState.getAccountName(tx.toAccountId);
+      return filtered.filter((name) => name !== toName);
+    }
+    return filtered;
+  };
 </script>
 
 <section id="page-timeline" class="timeline-page">
@@ -535,10 +550,11 @@
         {@const isConsolidated =
           rawCount > 1 || tx.reconciliationKind !== undefined}
         {@const visibleDesc = getVisibleDescription(tx)}
+        {@const visibleViaAccounts = getVisibleViaAccounts(tx)}
         <article class="no-margin border tx-card">
-          <div class="row wrap tx-main-row">
+          <div class="tx-header-row">
             {#if selectionMode}
-              <label class="checkbox">
+              <label class="checkbox tx-select-checkbox">
                 <input
                   type="checkbox"
                   aria-label={`${tx.date} ${tx.payee || ledgerState.getCategoryName(tx.categoryId)} ${formatAmount(tx)} を統合対象に選択`}
@@ -549,131 +565,65 @@
               </label>
             {/if}
 
-            <div class="max tx-info">
-              <div class="row wrap no-margin tx-title-line">
-                <span class="bold">{tx.date}</span>
-                <span>・</span>
-                {#if tx.type === "transfer"}
-                  <span class="bold">口座間振替</span>
-                {:else if editingCategoryTxId === tx.id}
-                  <div
-                    class="field suffix border small quick-category-field no-margin"
+            <div class="tx-title-line">
+              <span class="bold">{tx.date}</span>
+              <span>・</span>
+              {#if tx.type === "transfer"}
+                <span class="bold">口座間振替</span>
+              {:else if editingCategoryTxId === tx.id}
+                <div
+                  class="field suffix border small quick-category-field no-margin"
+                >
+                  <select
+                    class="quick-category-select"
+                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
+                    value={tx.categoryId ?? ""}
+                    onchange={(e) =>
+                      void handleQuickCategoryChange(
+                        tx,
+                        (e.currentTarget as HTMLSelectElement).value,
+                      )}
+                    onblur={() => (editingCategoryTxId = null)}
                   >
-                    <select
-                      class="quick-category-select"
-                      aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更`}
-                      value={tx.categoryId ?? ""}
-                      onchange={(e) =>
-                        void handleQuickCategoryChange(
-                          tx,
-                          (e.currentTarget as HTMLSelectElement).value,
-                        )}
-                      onblur={() => (editingCategoryTxId = null)}
-                    >
-                      <option value="">未分類</option>
-                      {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
-                        <option value={cat.id}>{cat.name}</option>
-                      {/each}
-                    </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
-                  </div>
-                {:else}
-                  <button
-                    type="button"
-                    class="transparent small category-pill-btn"
-                    aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更（現在: ${ledgerState.getCategoryName(tx.categoryId)}）`}
-                    onclick={() => (editingCategoryTxId = tx.id)}
+                    <option value="">未分類</option>
+                    {#each tx.type === "income" ? ledgerState.incomeCategories : ledgerState.expenseCategories as cat (cat.id)}
+                      <option value={cat.id}>{cat.name}</option>
+                    {/each}
+                  </select>
+                  <i aria-hidden="true">arrow_drop_down</i>
+                </div>
+              {:else}
+                <button
+                  type="button"
+                  class="transparent small category-pill-btn"
+                  aria-label={`${tx.date} ${tx.payee || "取引"} のカテゴリを変更（現在: ${ledgerState.getCategoryName(tx.categoryId)}）`}
+                  onclick={() => (editingCategoryTxId = tx.id)}
+                >
+                  <span class="bold"
+                    >{ledgerState.getCategoryName(tx.categoryId)}</span
                   >
-                    <span class="bold"
-                      >{ledgerState.getCategoryName(tx.categoryId)}</span
-                    >
-                    <i class="tiny" aria-hidden="true">arrow_drop_down</i>
-                  </button>
-                {/if}
-                {#if tx.subCategory}
-                  <span class="chip small">{tx.subCategory}</span>
-                {/if}
-                {#if tx.excludeFromSummary}
-                  <span class="chip small">集計対象外</span>
-                {/if}
-                {#if tx.reconciliationKind}
-                  <span class="chip small fill">
-                    {RECONCILIATION_BADGE[tx.reconciliationKind] ?? "統合"}
-                  </span>
-                {/if}
-                {#if rawCount > 1}
-                  <span class="chip small">
-                    生ログ {rawCount} 件
-                  </span>
-                {/if}
-                {#if tx.skipAutoReconcile}
-                  <span class="chip small">手動分割済み</span>
-                {/if}
-              </div>
-
-              <div class="tx-detail-line">
-                <span>{formatAccountLabel(tx)}</span>
-                {#if tx.reconciliationMeta?.viaAccounts && tx.reconciliationMeta.viaAccounts.length > 0}
-                  <span class="via-meta">
-                    ［経由: {tx.reconciliationMeta.viaAccounts.join(" → ")}］
-                  </span>
-                {/if}
-                {#if tx.reconciliationMeta?.discountAmount && tx.reconciliationMeta.discountAmount > 0}
-                  <span class="discount-meta">
-                    （元額 ¥{(
-                      tx.reconciliationMeta.originalAmount ??
-                      tx.amount + tx.reconciliationMeta.discountAmount
-                    ).toLocaleString()} / 割引 -¥{tx.reconciliationMeta.discountAmount.toLocaleString()}）
-                  </span>
-                {/if}
-                {#if tx.payee}
-                  <span> / {tx.payee}</span>
-                {/if}
-                {#if editingMemoTxId === tx.id}
-                  <span class="inline-memo-editor">
-                    <input
-                      type="text"
-                      class="inline-memo-input"
-                      aria-label="メモを編集"
-                      bind:value={editingMemoText}
-                      onkeydown={(e) => {
-                        if (e.key === "Enter") {
-                          void saveMemoEdit(tx);
-                        } else if (e.key === "Escape") {
-                          editingMemoTxId = null;
-                        }
-                      }}
-                    />
-                    <button
-                      type="button"
-                      class="transparent small"
-                      onclick={() => void saveMemoEdit(tx)}
-                    >
-                      保存
-                    </button>
-                    <button
-                      type="button"
-                      class="transparent small"
-                      onclick={() => (editingMemoTxId = null)}
-                    >
-                      取消
-                    </button>
-                  </span>
-                {:else}
-                  {#if visibleDesc}
-                    <span>（{visibleDesc}）</span>
-                  {/if}
-                  <button
-                    type="button"
-                    class="transparent small memo-trigger"
-                    aria-label="メモを素早く編集"
-                    onclick={() => startMemoEdit(tx)}
-                  >
-                    <i class="tiny" aria-hidden="true">sticky_note_2</i>
-                    <span>{visibleDesc ? "メモ編集" : "メモ追加"}</span>
-                  </button>
-                {/if}
-              </div>
+                  <i class="tiny" aria-hidden="true">arrow_drop_down</i>
+                </button>
+              {/if}
+              {#if tx.subCategory}
+                <span class="chip small">{tx.subCategory}</span>
+              {/if}
+              {#if tx.excludeFromSummary}
+                <span class="chip small">集計対象外</span>
+              {/if}
+              {#if tx.reconciliationKind}
+                <span class="chip small fill">
+                  {RECONCILIATION_BADGE[tx.reconciliationKind] ?? "統合"}
+                </span>
+              {/if}
+              {#if rawCount > 1}
+                <span class="chip small">
+                  生ログ {rawCount} 件
+                </span>
+              {/if}
+              {#if tx.skipAutoReconcile}
+                <span class="chip small">手動分割済み</span>
+              {/if}
             </div>
 
             <div
@@ -683,41 +633,105 @@
             >
               {formatAmount(tx)}
             </div>
+          </div>
 
-            <div class="row no-margin tx-buttons">
-              <button
-                type="button"
-                class="transparent small"
-                aria-expanded={isExpanded}
-                onclick={() => toggleExpandRawEvents(tx.id)}
-              >
-                <i aria-hidden="true"
-                  >{isExpanded ? "expand_less" : "expand_more"}</i
-                >
-                <span>生ログ ({rawCount})</span>
-              </button>
-
-              {#if isConsolidated && rawCount > 1}
+          <div class="tx-detail-line">
+            <span>{formatAccountLabel(tx)}</span>
+            {#if visibleViaAccounts.length > 0}
+              <span class="via-meta">
+                ［経由: {visibleViaAccounts.join(" → ")}］
+              </span>
+            {/if}
+            {#if tx.reconciliationMeta?.discountAmount && tx.reconciliationMeta.discountAmount > 0}
+              <span class="discount-meta">
+                （元額 ¥{(
+                  tx.reconciliationMeta.originalAmount ??
+                  tx.amount + tx.reconciliationMeta.discountAmount
+                ).toLocaleString()} / 割引 -¥{tx.reconciliationMeta.discountAmount.toLocaleString()}）
+              </span>
+            {/if}
+            {#if tx.payee}
+              <span> / {tx.payee}</span>
+            {/if}
+            {#if editingMemoTxId === tx.id}
+              <span class="inline-memo-editor">
+                <input
+                  type="text"
+                  class="inline-memo-input"
+                  aria-label="メモを編集"
+                  bind:value={editingMemoText}
+                  onkeydown={(e) => {
+                    if (e.key === "Enter") {
+                      void saveMemoEdit(tx);
+                    } else if (e.key === "Escape") {
+                      editingMemoTxId = null;
+                    }
+                  }}
+                />
                 <button
                   type="button"
                   class="transparent small"
-                  disabled={isProcessing}
-                  onclick={() => void handleSplit(tx.id)}
+                  onclick={() => void saveMemoEdit(tx)}
                 >
-                  <i aria-hidden="true">call_split</i>
-                  <span>統合解除</span>
+                  保存
                 </button>
+                <button
+                  type="button"
+                  class="transparent small"
+                  onclick={() => (editingMemoTxId = null)}
+                >
+                  取消
+                </button>
+              </span>
+            {:else}
+              {#if visibleDesc}
+                <span>（{visibleDesc}）</span>
               {/if}
-
               <button
                 type="button"
-                class="circle transparent small"
-                aria-label="取引を編集"
-                onclick={() => transactionModal.openEdit(tx)}
+                class="transparent small memo-trigger"
+                aria-label="メモを素早く編集"
+                onclick={() => startMemoEdit(tx)}
               >
-                <i aria-hidden="true">edit</i>
+                <i class="tiny" aria-hidden="true">sticky_note_2</i>
+                <span>{visibleDesc ? "メモ編集" : "メモ追加"}</span>
               </button>
-            </div>
+            {/if}
+          </div>
+
+          <div class="tx-footer-row">
+            <button
+              type="button"
+              class="transparent small"
+              aria-expanded={isExpanded}
+              onclick={() => toggleExpandRawEvents(tx.id)}
+            >
+              <i aria-hidden="true"
+                >{isExpanded ? "expand_less" : "expand_more"}</i
+              >
+              <span>生ログ ({rawCount})</span>
+            </button>
+
+            {#if isConsolidated && rawCount > 1}
+              <button
+                type="button"
+                class="transparent small"
+                disabled={isProcessing}
+                onclick={() => void handleSplit(tx.id)}
+              >
+                <i aria-hidden="true">call_split</i>
+                <span>統合解除</span>
+              </button>
+            {/if}
+
+            <button
+              type="button"
+              class="circle transparent small"
+              aria-label="取引を編集"
+              onclick={() => transactionModal.openEdit(tx)}
+            >
+              <i aria-hidden="true">edit</i>
+            </button>
           </div>
 
           {#if isExpanded}
@@ -730,10 +744,10 @@
                   ) || "なし"}）。
                 </div>
               {:else}
-                <ul class="list border no-margin">
+                <div class="border raw-events-list" role="list">
                   {#each rawEvents as ev (ev.id)}
-                    <li class="raw-event-row">
-                      <div class="max raw-event-meta">
+                    <div class="raw-event-row" role="listitem">
+                      <div class="raw-event-meta">
                         <div class="bold small-text">
                           [{ev.source}] {ev.occurredDate}
                           {#if ev.accountId !== undefined}
@@ -761,14 +775,14 @@
                           {/if}
                         </div>
                       </div>
-                      <span class="bold small-text">
+                      <span class="bold small-text raw-event-amount">
                         {ev.amount >= 0 ? "+" : "-"}¥{Math.abs(
                           ev.amount,
                         ).toLocaleString()}
                       </span>
-                    </li>
+                    </div>
                   {/each}
-                </ul>
+                </div>
               {/if}
             </div>
           {/if}
@@ -836,27 +850,39 @@
   .tx-card {
     display: flex;
     flex-direction: column;
-    gap: 0.6rem;
+    gap: 0.45rem;
     min-inline-size: 0;
   }
 
-  .tx-main-row {
-    gap: 0.65rem;
+  .tx-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem;
+    min-inline-size: 0;
   }
 
-  .tx-info {
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
+  .tx-select-checkbox {
+    flex-shrink: 0;
+    margin-block-start: 0.1rem;
   }
 
   .tx-title-line {
-    gap: 0.35rem;
+    display: flex;
+    flex-wrap: wrap;
     align-items: center;
+    gap: 0.35rem;
+    flex: 1 1 auto;
+    min-inline-size: 0;
   }
 
   .tx-detail-line {
+    inline-size: 100%;
+    min-inline-size: 0;
     font-size: 0.9rem;
-    opacity: 0.88;
+    line-height: 1.5;
+    opacity: 0.9;
+    overflow-wrap: anywhere;
   }
 
   .via-meta,
@@ -866,11 +892,19 @@
   }
 
   .tx-amount {
+    flex-shrink: 0;
     white-space: nowrap;
+    margin-inline-start: auto;
   }
 
-  .tx-buttons {
+  .tx-footer-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
     gap: 0.25rem;
+    padding-block-start: 0.2rem;
+    border-top: 1px solid var(--outline-variant);
   }
 
   .raw-events-drawer {
@@ -882,14 +916,35 @@
     gap: 0.5rem;
   }
 
+  .raw-events-list {
+    border-radius: 0.625rem;
+    background-color: var(--surface);
+  }
+
   .raw-event-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
     gap: 0.5rem;
+    padding: 0.55rem 0.7rem;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .raw-event-row:last-child {
+    border-bottom: none;
   }
 
   .raw-event-meta {
+    flex: 1 1 12rem;
     min-inline-size: 0;
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  .raw-event-amount {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .ext-id {

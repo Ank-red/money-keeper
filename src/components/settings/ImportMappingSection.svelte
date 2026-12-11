@@ -108,9 +108,9 @@
         <div class="bold small-text">
           口座マッピング（{accountRules.length} 件）
         </div>
-        <ul class="list border rule-list">
+        <div class="border rule-list" role="list">
           {#each accountRules as rule (rule.id)}
-            <li class="rule-row">
+            <div class="rule-row" role="listitem">
               <div class="rule-source">
                 <div class="bold">{rule.sourceKey}</div>
               </div>
@@ -159,16 +159,16 @@
 
                 <button
                   type="button"
-                  class="transparent circle small"
+                  class="transparent circle small rule-delete-btn"
                   aria-label={`${rule.sourceKey} のルールを削除`}
                   onclick={() => void handleDeleteRule(rule)}
                 >
                   <i aria-hidden="true">delete</i>
                 </button>
               </div>
-            </li>
+            </div>
           {/each}
-        </ul>
+        </div>
       </div>
     {/if}
 
@@ -177,13 +177,13 @@
         <div class="bold small-text">
           カテゴリマッピング（{categoryRules.length} 件）
         </div>
-        <ul class="list border rule-list">
+        <div class="border rule-list" role="list">
           {#each categoryRules as rule (rule.id)}
             {@const kind = rule.categoryKind ?? "expense"}
             {@const candidates = ledgerState.categories.filter(
               (c) => c.kind === kind && !c.archived,
             )}
-            <li class="rule-row">
+            <div class="rule-row" role="listitem">
               <div class="rule-source">
                 <div class="bold">
                   {rule.sourceKey}
@@ -234,16 +234,16 @@
 
                 <button
                   type="button"
-                  class="transparent circle small"
+                  class="transparent circle small rule-delete-btn"
                   aria-label={`${rule.sourceKey} のルールを削除`}
                   onclick={() => void handleDeleteRule(rule)}
                 >
                   <i aria-hidden="true">delete</i>
                 </button>
               </div>
-            </li>
+            </div>
           {/each}
-        </ul>
+        </div>
       </div>
     {/if}
   {/if}
@@ -263,8 +263,10 @@
   }
 
   .rule-list {
-    max-block-size: 20rem;
+    max-block-size: 22rem;
     overflow-y: auto;
+    border-radius: 0.75rem;
+    background-color: var(--surface);
   }
 
   .rule-row {
@@ -272,8 +274,15 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
-    padding: 0.5rem 0.75rem;
+    gap: 0.6rem;
+    padding: 0.65rem 0.75rem;
+    block-size: auto;
+    min-block-size: 0;
+    border-bottom: 1px solid var(--outline-variant);
+  }
+
+  .rule-row:last-child {
+    border-bottom: none;
   }
 
   .rule-source {
@@ -287,14 +296,43 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.5rem;
     flex: 1 1 16rem;
     justify-content: flex-end;
+    min-inline-size: 0;
   }
 
   .rule-controls .field {
-    min-inline-size: 9.5rem;
+    min-inline-size: 0;
     flex: 1 1 9.5rem;
+  }
+
+  @media (max-width: 600px) {
+    .rule-row {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .rule-source {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
+
+    .rule-controls {
+      flex: 0 0 auto;
+      flex-direction: column;
+      align-items: stretch;
+      inline-size: 100%;
+    }
+
+    .rule-controls .field {
+      flex: 0 0 auto;
+      inline-size: 100%;
+    }
+
+    .rule-delete-btn {
+      align-self: flex-end;
+    }
   }
 
   .chip.tiny {

@@ -60,6 +60,8 @@ export interface OctopusEnergyDataset {
   halfHourlyReadings: OctopusHalfHourlyReading[];
   dailyUsages: OctopusDailyUsage[];
   bills: OctopusBillRecord[];
+  /** 部分取得時の警告メッセージ（請求クエリ非対応・権限外など） */
+  warnings?: string[];
 }
 
 /** 認証・API 取得パラメータ */
@@ -184,6 +186,13 @@ export function aggregateHalfHourlyToDaily(
 interface GraphQlResponse<TData> {
   data?: TData;
   errors?: Array<{ message?: string }>;
+  error?: string;
+}
+
+/** Kraken GraphQL API 向け Authorization ヘッダー値を整形する（二重付与防止） */
+export function formatOctopusAuthHeader(token: string): string {
+  const trimmed = token.trim();
+  return trimmed.startsWith("JWT ") ? trimmed : `JWT ${trimmed}`;
 }
 
 async function postOctopusGraphQl<TData>(
@@ -197,22 +206,60 @@ async function postOctopusGraphQl<TData>(
     "Content-Type": "application/json",
   };
   if (token) {
-    headers.Authorization = token;
+    headers.Authorization = formatOctopusAuthHeader(token);
   }
 
-  const response = await fetcher(endpoint, {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ query, variables }),
-  });
+  let response: Response;
+  try {
+    response = await fetcher(endpoint, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ query, variables }),
+    });
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    throw new Error(
+      `オクトパスエナジー API へのネットワーク接続に失敗しました（${detail}）。`,
+    );
+  }
+
+  const contentType = response.headers.get("Content-Type") ?? "";
+  const rawText = await response.text();
+  let json: GraphQlResponse<TData> | null = null;
+  if (rawText.trim().length > 0) {
+    try {
+      json = JSON.parse(rawText) as GraphQlResponse<TData>;
+    } catch {
+      json = null;
+    }
+  }
 
   if (!response.ok) {
+    if (json?.error) {
+      throw new Error(
+        `オクトパスエナジー API 通信エラー（HTTP ${response.status}）: ${json.error}`,
+      );
+    }
+    if (
+      contentType.toLowerCase().includes("text/html") ||
+      rawText.trimStart().startsWith("<!") ||
+      rawText.trimStart().startsWith("<html")
+    ) {
+      throw new Error(
+        `プロキシエンドポイント（${endpoint}）が JSON ではなく HTML を返しました（HTTP ${response.status}）。ローカルプレビュー環境など Cloudflare Pages Function が動作していない環境では API 連携を利用できません。`,
+      );
+    }
     throw new Error(
       `オクトパスエナジー API 通信エラー（HTTP ${response.status}）`,
     );
   }
 
-  const json = (await response.json()) as GraphQlResponse<TData>;
+  if (!json || typeof json !== "object") {
+    throw new Error(
+      `プロキシエンドポイント（${endpoint}）から JSON 以外の応答が返されました。Cloudflare Pages 環境でアクセスしているか確認してください。`,
+    );
+  }
+
   if (Array.isArray(json.errors) && json.errors.length > 0) {
     const firstMsg =
       json.errors[0]?.message ?? "GraphQL エラーが発生しました。";
@@ -234,10 +281,26 @@ const OBTAIN_TOKEN_MUTATION = `
   }
 `;
 
-const FETCH_ACCOUNT_AND_USAGE_QUERY = `
-  query FetchOctopusData($accountNumber: String!, $fromDatetime: DateTime, $toDatetime: DateTime) {
+const FETCH_USAGE_QUERY = `
+  query FetchOctopusUsage($accountNumber: String!, $fromDatetime: DateTime, $toDatetime: DateTime) {
     account(accountNumber: $accountNumber) {
       number
+      properties {
+        electricitySupplyPoints {
+          halfHourlyReadings(fromDatetime: $fromDatetime, toDatetime: $toDatetime) {
+            startAt
+            endAt
+            value
+          }
+        }
+      }
+    }
+  }
+`;
+
+const FETCH_BILLS_QUERY = `
+  query FetchOctopusBills($accountNumber: String!) {
+    account(accountNumber: $accountNumber) {
       bills(first: 12) {
         edges {
           node {
@@ -248,16 +311,6 @@ const FETCH_ACCOUNT_AND_USAGE_QUERY = `
             totalCharges {
               grossTotal
             }
-          }
-        }
-      }
-      properties {
-        electricitySupplyPoints {
-          halfHourlyReadings(fromDatetime: $fromDatetime, toDatetime: $toDatetime) {
-            startAt
-            endAt
-            value
-            costEstimate
           }
         }
       }
@@ -336,9 +389,9 @@ export async function fetchOctopusEnergyDataset(
 
   const nowDate = new Date();
   const fromDate = new Date(nowDate.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const queryData = await postOctopusGraphQl<RawKrakenAccountPayload>(
+  const usageData = await postOctopusGraphQl<RawKrakenAccountPayload>(
     endpoint,
-    FETCH_ACCOUNT_AND_USAGE_QUERY,
+    FETCH_USAGE_QUERY,
     {
       accountNumber,
       fromDatetime: fromDate.toISOString(),
@@ -348,11 +401,40 @@ export async function fetchOctopusEnergyDataset(
     fetcher,
   );
 
-  return normalizeKrakenAccountPayload(
-    queryData,
+  // 請求クエリは別リクエストで実行し、失敗しても電力使用量取得は継続する
+  const warnings: string[] = [];
+  let billsData: RawKrakenAccountPayload | null = null;
+  try {
+    billsData = await postOctopusGraphQl<RawKrakenAccountPayload>(
+      endpoint,
+      FETCH_BILLS_QUERY,
+      { accountNumber },
+      token,
+      fetcher,
+    );
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    warnings.push(
+      `請求データの取得をスキップしました（電力使用量のみ表示しています）: ${detail}`,
+    );
+  }
+
+  const mergedPayload: RawKrakenAccountPayload = {
+    account: {
+      ...usageData.account,
+      bills: billsData?.account?.bills ?? usageData.account?.bills,
+    },
+  };
+
+  const dataset = normalizeKrakenAccountPayload(
+    mergedPayload,
     accountNumber,
     credentials.unitPriceYenPerKwh ?? 31,
   );
+  if (warnings.length > 0) {
+    dataset.warnings = warnings;
+  }
+  return dataset;
 }
 
 /** Kraken GraphQL レスポンスを `OctopusEnergyDataset` へ正規化する */
@@ -583,7 +665,7 @@ export const octopusEnergyConnector: DataConnector<
     const now = options.now ?? new Date().toISOString();
     const events: RawEvent[] = [];
     const discarded: ImporterDiscardItem[] = [];
-    const warnings: string[] = [];
+    const warnings: string[] = [...(dataset.warnings ?? [])];
 
     // 1. 確定請求データを RawEvent 化
     for (const bill of dataset.bills) {

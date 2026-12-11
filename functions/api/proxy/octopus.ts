@@ -84,8 +84,18 @@ export async function onRequestPost(
       method: "POST",
       headers: upstreamHeaders,
       body: rawBody,
-      redirect: "error",
+      redirect: "manual",
     });
+
+    if (upstreamResponse.status >= 300 && upstreamResponse.status < 400) {
+      corsHeaders.set("Content-Type", "application/json; charset=utf-8");
+      return new Response(
+        JSON.stringify({
+          error: "上流 API からのリダイレクト応答を安全のため遮断しました。",
+        }),
+        { status: 502, headers: corsHeaders },
+      );
+    }
 
     const responseBody = await upstreamResponse.arrayBuffer();
     corsHeaders.set(
