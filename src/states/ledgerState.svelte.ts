@@ -27,7 +27,7 @@ import {
   type ConnectorResult,
   filterMissingSuggestedAccounts,
   filterMissingSuggestedCategories,
-} from "../core/connectors/types";
+} from "../core/connectorContract";
 import {
   db,
   initializeDatabase,

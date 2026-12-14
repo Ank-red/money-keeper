@@ -1,14 +1,14 @@
 import { describe, expect, test } from "bun:test";
-import { isFolderSyncSupported } from "../src/core/connectors/folderSync";
+import { isFolderSyncSupported } from "../src/core/connectorFolderSync";
 import {
   inferAccountCategoryFromInstitution,
   moneyForwardCsvConnector,
-} from "../src/core/connectors/moneyForwardCsv";
+} from "../src/core/connectorMoneyForwardCsv";
 import {
   buildConnectorImportPreview,
   filterMissingSuggestedAccounts,
   filterMissingSuggestedCategories,
-} from "../src/core/connectors/types";
+} from "../src/core/connectorContract";
 import { createDefaultAccounts, createDefaultCategories } from "../src/core/db";
 import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
 

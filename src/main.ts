@@ -1,7 +1,7 @@
 import { mount } from "svelte";
 import "beercss";
 import "material-dynamic-colors";
-import "./style.scss";
+import "./app.css";
 import App from "./App.svelte";
 
 // GitHub Pages の 404.html フォールバックからリダイレクトされた SPA パスを復元

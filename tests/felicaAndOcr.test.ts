@@ -5,12 +5,12 @@ import {
   hashFelicaIdm,
   isFelicaWebUsbSupported,
   parseFelicaHexDump,
-} from "../src/core/connectors/felicaWebUsb";
+} from "../src/core/connectorFelicaWebUsb";
 import {
   ocrReceiptConnector,
   parseReceiptTextToDrafts,
   runGeminiVisionOcr,
-} from "../src/core/connectors/ocrReceipt";
+} from "../src/core/connectorOcrReceipt";
 
 /** テスト用の 16 バイト FeliCa サイバネ履歴ブロックを生成する */
 function buildCyberneBlock(params: {

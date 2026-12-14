@@ -38,7 +38,7 @@
 - **ノイズ・消費誘導の排除**: 広告、レコメンド、ポイント誘導など、ユーザーの消費を促す UI を勝手に追加しないこと。
 - **ローカルファースト＆ゼロ知識**: 財務データの正本は端末内の IndexedDB（Dexie v2）に置く。`ank.red` 共通パスキーによる E2EE 財務サマリー出力（`ankred-e2ee-summary-v1`）および将来の Cloudflare ブリッジは、端末内で AES-256-GCM 暗号化したデータのみを扱うゼロ知識境界を厳守し、復号鍵や仕訳・パース・集計ロジックをサーバー側へ一切持ち込まないこと。
 - **2 層データモデルと非破壊統合**: 外部・手動から取り込んだ「生ログ（`RawEvent`）」と家計簿上の「取引（`Transaction`）」を分離し、銀行口座 → デビットカード → IC カードチャージのような振替チェーンや重複明細は生ログを壊さず統合エンジン（`src/core/reconciler.ts`）側でまとめ、手動分割・再統合も可能とすること。
-- **疎結合なデータ取り込み**: 手動入力、CSV、明細メールパーサー、公開 API（OAuth）、IC カード（FeliCa / ICOCA）、Mobiry Days 等の取り込みはすべて共通の `RawEvent` を出力する `ImporterAdapter` 契約（`src/core/importers/`）として実装すること。
+- **疎結合なデータ取り込み**: 手動入力、CSV、明細メールパーサー、公開 API（OAuth）、IC カード（FeliCa / ICOCA）、Mobiry Days 等の取り込みはすべて共通の `RawEvent` を出力する `ImporterAdapter` / `DataConnector` 契約（`src/core/importer*.ts`・`src/core/connector*.ts`）として実装すること。
 - **誤転送メール・HTML の安全処理**: メール取り込み時は HTML を一切 DOM 実行せずテキスト抽出のみ行い、OTP・セキュリティ警告・メルマガ等の非決済メールは取り込まず安全に破棄すること。
 - **動的コード評価禁止・暗号・サニタイズ**: 数式ウィジェット評価に `eval` / `new Function` を絶対に使わない（`src/core/formulaParser.ts`）。カスタム CSS（`src/core/cssSanitizer.ts`）は改行 `@import`・16進/非16進エスケープ・`image-set`・外部 `url(...)` を徹底遮断し、カスタムページ Markdown（`src/core/markdown.ts`）は XSS・危険スキーム・外部画像ビーコン対策を施す。PIN ロック（`src/core/pinLock.ts`）は Web Crypto `PBKDF2-HMAC-SHA-256`（16B ソルト・210,000 回反復・定数時間比較・試行回数ロックアウト・復元時本人確認・反復回数範囲検証）を維持すること。
 - **環境ファイル境界**: 個人設定や秘密情報を含む `.env` / `.env.*` / `.dev.vars*` は絶対に Git 追跡せず、任意の公開メタ変数例のみ `.env.example` へ記載する。

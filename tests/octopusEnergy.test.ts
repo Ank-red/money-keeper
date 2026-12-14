@@ -10,7 +10,7 @@ import {
   formatOctopusAuthHeader,
   octopusEnergyConnector,
   parseOctopusJsonFallback,
-} from "../src/core/connectors/octopusEnergy";
+} from "../src/core/connectorOctopusEnergy";
 
 describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", () => {
   test("転送先が公式 Kraken GraphQL URL にハードコード固定され、POST のみ転送する", async () => {

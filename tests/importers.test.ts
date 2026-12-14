@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { csvImporter, parseCsvRows } from "../src/core/importers/csvImporter";
+import { csvImporter, parseCsvRows } from "../src/core/importerCsv";
 import {
   emailImporter,
   extractTextFromHtmlSafely,
-} from "../src/core/importers/emailImporter";
+} from "../src/core/importerEmail";
 
 const NOW = "2026-12-07T10:00:00.000Z";
 

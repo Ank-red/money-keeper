@@ -30,7 +30,6 @@
     "build": "bun --bun vite build",
     "preview": "bun run build && bun --bun vite preview",
     "update": "ank-update",
-    "context": "ank-context",
     "changelog": "ank-changelog",
     "release:patch": "ank-release patch",
     "release:minor": "ank-release minor",
@@ -41,9 +40,6 @@
   "toolkitDev": {
     "release": {
       "changelogFile": "README/CHANGELOG.md"
-    },
-    "context": {
-      "outputFile": "context_money-keeper.md"
     },
     "releaseNotes": {
       "intro": "MoneyKeeper の最新リリースです。"
@@ -57,7 +53,6 @@
     "@typescript/native": "npm:typescript@7",
     "beercss": "^5.0.3",
     "material-dynamic-colors": "^1.2.0",
-    "sass": "^1.109.0",
     "svelte": "^5.60.2",
     "svelte-awesome-color-picker": "^4.1.3",
     "svelte-check": "^4.7.9",

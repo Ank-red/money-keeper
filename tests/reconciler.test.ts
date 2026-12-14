@@ -7,7 +7,7 @@ import {
   createDefaultAccountCategories,
   createDefaultCategories,
 } from "../src/core/db";
-import { csvImporter } from "../src/core/importers/csvImporter";
+import { csvImporter } from "../src/core/importerCsv";
 import {
   collectActiveImportedRawEventKeys,
   filterViaAccountsForDisplay,

@@ -33,7 +33,7 @@ import type {
   SettingsState as SettingsStateClass,
   SettingsStorageLike,
 } from "../src/states/settingsState.svelte";
-import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionModal.svelte";
+import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionDialogState.svelte";
 
 const PLUGIN_GUARD_KEY = "__mkSvelteModulePluginRegistered";
 const NOW = "2026-12-08T00:00:00.000Z";
@@ -213,7 +213,7 @@ beforeAll(async () => {
   ensureSvelteRuneModuleLoader();
   const settingsMod = await import("../src/states/settingsState.svelte");
   const ledgerMod = await import("../src/states/ledgerState.svelte");
-  const modalMod = await import("../src/states/transactionModal.svelte");
+  const modalMod = await import("../src/states/transactionDialogState.svelte");
 
   SettingsStateCtor = settingsMod.SettingsState;
   LedgerStateCtor = ledgerMod.LedgerState;

@@ -17,17 +17,17 @@
   - `pinLock.ts`: Web Crypto API (`PBKDF2-HMAC-SHA-256`) による PIN ハッシュ生成・定数時間検証・ロックアウト保護
   - `markdown.ts`: 生 HTML 無害化・URL 検証・外部画像ビーコン抑止付き安全 Markdown レンダラー
   - `cssSanitizer.ts`: カスタム CSS の危険構文除去サニタイザ
-  - `importers/`: `ImporterAdapter` 契約・CSV インポーター・非実行ローカルメール明細パーサー・将来アダプター予約型
+  - `importer*.ts` / `connector*.ts`: `ImporterAdapter` / `DataConnector` 契約・CSV インポーター・非実行ローカルメール明細パーサー・外部データ連携コネクター群
   - E2EE 財務サマリー契約（`ankred-e2ee-summary-v1`）: `ank.red` 共通パスキー（WebAuthn PRF）＋ AES-256-GCM 端末内暗号化モジュール
 - `src/states/*.svelte.ts`（Svelte 5 Runes 状態層）
   - `routerState.svelte.ts`: `import.meta.env.BASE_URL` 互換 SPA ルーター状態
   - `ledgerState.svelte.ts`: 口座・カテゴリ・取引・生ログ・予算・カスタムページのリアクティブ状態と永続化
   - `settingsState.svelte.ts`: テーマ・動き軽減・カスタム CSS・3 系統メニューレイアウト（下タブバー・左ドロワー・右ドロワー）・PIN ロック状態の管理
-  - `transactionModal.svelte.ts`: グローバル取引登録・編集ダイアログ状態
-- `src/components/`（汎用 UI パーツ）
-  - `Header.svelte`, `ThemeModeChange.svelte`, `DialogTransaction.svelte`, `PinLockOverlay.svelte`, `settings/*`, `connectors/*`
-- `src/views/`（画面単位ビューコンポーネント）
-  - `IntroductionView.svelte`, `CustomPageView.svelte`, `TimelineView.svelte`, `AccountsView.svelte`, `ImportView.svelte`, `SettingsView.svelte`, `AboutView.svelte`, `NotFoundView.svelte`
+  - `transactionDialogState.svelte.ts`: グローバル取引登録・編集ダイアログ状態
+- `src/components/`（複数画面・アプリ枠で再利用される汎用 UI パーツ）
+  - `BarHeader.svelte`, `DialogPinLock.svelte`, `DialogTransaction.svelte`, `FieldCategoryCreator.svelte`, `FieldThemeToggle.svelte`
+- `src/views/`（画面単位ビューと各画面専用サブコンポーネント）
+  - `Introduction.svelte`, `CustomPage.svelte`, `Timeline.svelte`, `Accounts.svelte`, `Import.svelte`, `Import*Panel.svelte`, `Settings.svelte`, `Settings*Section.svelte`, `About.svelte`, `NotFound.svelte`
 
 ---
 
@@ -51,7 +51,7 @@
 1. **数式評価の完全隔離 (`formulaParser.ts`)**:
    - `eval`、`new Function`、動的プロパティアクセスを一切使用しない。
    - トークン数上限・式長上限・最大再帰深さ制限および数値オーバーフロー防御を必ず設け、未許可関数・危険識別子・ゼロ除算は例外送出やクラッシュではなくエラー結果として安全に返す。
-2. **ローカルメール・HTML 非実行 (`emailImporter.ts`)**:
+2. **ローカルメール・HTML 非実行 (`importerEmail.ts`)**:
    - HTML メールのパースに `DOMParser`、`innerHTML`、動的 `<iframe>` を使用しない。文字列レベルのタグ除去とテキスト抽出のみを行い、OTP・セキュリティ警告・メルマガは自動破棄する。
 3. **Markdown・カスタム CSS の XSS ＆ 外部通信防止 (`markdown.ts`, `cssSanitizer.ts`)**:
    - Markdown 内の生 HTML はすべてエスケープし、`javascript:` / `vbscript:` / 危険な `data:` / プロトコル相対 URL (`//...`) および外部画像ビーコンを遮断する。

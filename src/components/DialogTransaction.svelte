@@ -9,8 +9,8 @@
   import {
     TRANSACTION_DIALOG_ID,
     transactionModal,
-  } from "../states/transactionModal.svelte";
-  import InlineCategoryCreator from "./InlineCategoryCreator.svelte";
+  } from "../states/transactionDialogState.svelte";
+  import FieldCategoryCreator from "./FieldCategoryCreator.svelte";
 
   let showInlineCategoryCreator = $state(false);
 
@@ -249,7 +249,7 @@
       </div>
 
       {#if showInlineCategoryCreator}
-        <InlineCategoryCreator
+        <FieldCategoryCreator
           kind={transactionModal.type === "income" ? "income" : "expense"}
           compact
           onCreated={handleInlineCategoryCreated}
@@ -346,7 +346,7 @@
   </form>
 </dialog>
 
-<style lang="scss">
+<style>
   .transaction-dialog {
     inline-size: min(92vw, 31rem);
     min-inline-size: 0;

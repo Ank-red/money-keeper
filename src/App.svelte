@@ -1,20 +1,20 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import BarHeader from "./components/BarHeader.svelte";
+  import DialogPinLock from "./components/DialogPinLock.svelte";
   import DialogTransaction from "./components/DialogTransaction.svelte";
-  import Header from "./components/Header.svelte";
-  import PinLockOverlay from "./components/PinLockOverlay.svelte";
   import { DEFAULT_HOME_PAGE_SLUG } from "./core/types";
   import { ledgerState } from "./states/ledgerState.svelte";
   import { routerState } from "./states/routerState.svelte";
   import { settingsState } from "./states/settingsState.svelte";
-  import AboutView from "./views/AboutView.svelte";
-  import AccountsView from "./views/AccountsView.svelte";
-  import CustomPageView from "./views/CustomPageView.svelte";
-  import ImportView from "./views/ImportView.svelte";
-  import IntroductionView from "./views/IntroductionView.svelte";
-  import NotFoundView from "./views/NotFoundView.svelte";
-  import SettingsView from "./views/SettingsView.svelte";
-  import TimelineView from "./views/TimelineView.svelte";
+  import About from "./views/About.svelte";
+  import Accounts from "./views/Accounts.svelte";
+  import CustomPage from "./views/CustomPage.svelte";
+  import Import from "./views/Import.svelte";
+  import Introduction from "./views/Introduction.svelte";
+  import NotFound from "./views/NotFound.svelte";
+  import Settings from "./views/Settings.svelte";
+  import Timeline from "./views/Timeline.svelte";
 
   onMount(() => {
     const cleanupRouter = routerState.init();
@@ -51,7 +51,7 @@
 </script>
 
 {#if settingsState.isLocked}
-  <PinLockOverlay />
+  <DialogPinLock />
 {:else if !settingsState.initialized}
   <div
     class="app-boot-placeholder"
@@ -62,24 +62,24 @@
     <progress class="circle"></progress>
   </div>
 {:else}
-  <Header />
+  <BarHeader />
   <main class="responsive">
     {#if routerState.currentPath === ""}
-      <IntroductionView />
+      <Introduction />
     {:else if routerState.currentPath === "timeline"}
-      <TimelineView />
+      <Timeline />
     {:else if routerState.currentPath === "accounts"}
-      <AccountsView />
+      <Accounts />
     {:else if routerState.currentPath === "import"}
-      <ImportView />
+      <Import />
     {:else if isCustomPageRoute || routerState.currentPath === "dashboard"}
-      <CustomPageView />
+      <CustomPage />
     {:else if routerState.currentPath === "settings"}
-      <SettingsView />
+      <Settings />
     {:else if routerState.currentPath === "about"}
-      <AboutView />
+      <About />
     {:else}
-      <NotFoundView />
+      <NotFound />
     {/if}
     {#if settingsState.menuLayout.enableTabBar}
       <div class="app-bottom-spacer" aria-hidden="true"></div>
@@ -88,7 +88,7 @@
   <DialogTransaction />
 {/if}
 
-<style lang="scss">
+<style>
   .app-boot-placeholder {
     position: fixed;
     inset: 0;
