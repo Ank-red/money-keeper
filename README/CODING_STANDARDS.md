@@ -68,7 +68,7 @@
 
 変更のコミット前および PR 提出前には、以下をすべてエラー・警告ゼロで通過させること。
 
-- 静的検証・フォーマット確認: `bun run check`（ローカル整形含む）または `bun run check`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）
+- 静的検証・フォーマット確認: `bun run check`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt`）
 - ユニットテスト: `bun test`
 - 本番ビルド: `bun run build`（`bun --bun vite build`）
 - **UI 変更時のブラウザ実測検収**: `chrome-devtools` MCP（`bunx` 構成・直列実行）で PC 幅（`1280×800`）・モバイル幅（`390×844`）のレイアウト崩れ・テーマ切替・主要操作・コンソールエラー 0 件を確認し、終了後にプレビューサーバーを停止する。

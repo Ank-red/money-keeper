@@ -29,10 +29,7 @@ bun install
 # 開発サーバー起動（ポート 3123・内部で bun --bun vite を実行）
 bun run dev
 
-# ローカル検証ゲート（型チェック + Bun Lint + bun fmt 自動整形）
-bun run check
-
-# CI 同等検証ゲート（ファイルを書き換えずに型・構文・フォーマットを検証）
+# 検証ゲート（型チェック + Bun Lint + bun fmt 自動整形）
 bun run check
 
 # ユニットテスト実行
