@@ -47,7 +47,7 @@
 
 コードを変更したら、完了報告前に以下がエラー・警告ゼロで通過することを確認する：
 
-- 型・フォーマットチェック: `bun run check`（CI 同等検証: `bun run check:ci`、`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）
+- 型・フォーマットチェック: `bun run check`（CI 同等検証: `bun run check`、`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）
 - ユニットテスト: `bun test`
 - 本番ビルド検証: `bun run build`（`bun --bun vite build`）
 - **UI 変更時の実測検収（必須）**: プレビューサーバー（例: `bun --bun vite preview --host 127.0.0.1 --port 4173`）を起動し、`chrome-devtools` MCP（`bunx` 構成・直列実行）で PC 幅（`1280×800`）・モバイル幅（`390×844`）のレイアウト崩れ無し・テーマ切替・主要操作・コンソールエラー 0 件を実測確認し、完了後にサーバープロセスを必ず停止すること。

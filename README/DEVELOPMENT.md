@@ -33,7 +33,7 @@ bun run dev
 bun run check
 
 # CI 同等検証ゲート（ファイルを書き換えずに型・構文・フォーマットを検証）
-bun run check:ci
+bun run check
 
 # ユニットテスト実行
 bun test
@@ -89,7 +89,7 @@ MoneyKeeper（送信側）と UNIRK（受信側）の間で、プライバシー
 
 1. **静的チェック・フォーマット確認**:
    ```bash
-   bun run check:ci
+   bun run check
    ```
 2. **ユニットテスト**:
    ```bash
@@ -115,7 +115,7 @@ MoneyKeeper（送信側）と UNIRK（受信側）の間で、プライバシー
 
 - **1 変更 1 ブランチ 1 PR**: `prime` ブランチへの直接コミット・直接 push は禁止です。目的別の作業ブランチ（`feat/*`, `fix/*`, `sec/*`, `docs/*`）を切り、`gh pr create --base prime` で Pull Request を提出します。
 - **Worktree 並列開発**: 同一リポジトリ内で複数タスクを並列進行する場合は、共通型・境界契約を先行確定した上で `.worktrees/<branch>`（`.gitignore` 対象）へ Worktree を分離し、PR 統合後に不要な Worktree を削除します。
-- **PR CI**: Pull Request 作成・更新時は `.github/workflows/ci.yml`（最小権限 `contents: read`・`persist-credentials: false`）が `check:ci`・`bun test`・`bun run build` を自動実行します。
+- **PR CI**: Pull Request 作成・更新時は `.github/workflows/ci.yml`（最小権限 `contents: read`・`persist-credentials: false`）が `check`・`bun test`・`bun run build` を自動実行します。
 
 ### 5-2. 自動プレリリース手順（PR 同梱バンプ）
 
@@ -124,7 +124,7 @@ MoneyKeeper（送信側）と UNIRK（受信側）の間で、プライバシー
    bun run release:pre -- --no-push
    ```
 2. PR のレビュー・CI 通過後に `prime` へマージされると、`.github/workflows/release.yml` が自動起動します。
-3. `verify` ジョブ（`permissions: contents: read`・`persist-credentials: false`）が `package.json` の `*-pre.*` バージョンと未作成タグ `v<version>` を検知し、`check:ci`・`bun test`・`bun run build` を再検証します。
+3. `verify` ジョブ（`permissions: contents: read`・`persist-credentials: false`）が `package.json` の `*-pre.*` バージョンと未作成タグ `v<version>` を検知し、`check`・`bun test`・`bun run build` を再検証します。
 4. 検証通過後、`release` ジョブが注釈付きタグ `v<version>` を自動作成・push し、`ank-release-notes` で生成したリリースノート付きで GitHub Pre-release を公開します。
 
 ### 5-3. 安定版リリース・手動実行

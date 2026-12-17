@@ -25,7 +25,6 @@
   "scripts": {
     "dev": "bun --bun vite",
     "check": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && bun --bun svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt",
-    "check:ci": "bun -e \"import{rmSync}from'node:fs';rmSync('.svelte-check',{recursive:true,force:true})\" && bun --bun svelte-check --tsconfig ./tsconfig.json --tsgo && bun check --no-script && bun fmt --check",
     "test": "bun test",
     "build": "bun --bun vite build",
     "preview": "bun run build && bun --bun vite preview",

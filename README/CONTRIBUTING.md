@@ -93,7 +93,7 @@
 
 - **1 変更 1 ブランチ 1 PR**: `prime` ブランチへの直接コミット・直接 push は行わず、目的別の作業ブランチ（`feat/*`, `fix/*`, `sec/*`, `docs/*`）を作成して `prime` 向けの Pull Request を提出してください。
 - **Worktree 分離**: 複数タスクを並行作業する場合は `.worktrees/<branch>`（`.gitignore` 対象）で物理ディレクトリを分離してください。
-- **検証ゲート通過**: PR 提出前に `bun run check:ci`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）、`bun test`、`bun run build` をすべて通過させ、UI を変更した場合は `chrome-devtools` MCP による実ブラウザ描画確認（PC `1280×800` / モバイル `390×844`・コンソールエラー 0 件）を実施してください。
+- **検証ゲート通過**: PR 提出前に `bun run check`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt --check`）、`bun test`、`bun run build` をすべて通過させ、UI を変更した場合は `chrome-devtools` MCP による実ブラウザ描画確認（PC `1280×800` / モバイル `390×844`・コンソールエラー 0 件）を実施してください。
 
 # コミットメッセージ
 
