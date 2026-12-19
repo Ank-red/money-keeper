@@ -1,6 +1,6 @@
 # MoneyKeeper — 開発ガイド
 
-本ドキュメントでは、MoneyKeeper の開発環境前提、コマンド一覧、2 層データモデルおよび `ankred-e2ee-summary-v1` 共通契約、検証ゲート、PR・自動プレリリース運用をまとめます。
+本ドキュメントでは、MoneyKeeper の開発環境前提、コマンド一覧、2 層データモデル、検証ゲート、PR・自動プレリリース運用をまとめます。
 
 エンドユーザー向けの機能紹介・使い方ガイドは [`README.md`](../README.md)、コーディング細則とセキュリティ規約は [`CODING_STANDARDS.md`](./CODING_STANDARDS.md) を参照してください。
 
@@ -50,11 +50,11 @@ bun update
 
 ---
 
-## 3. アーキテクチャ：2 層データモデルと `ankred-e2ee-summary-v1` 共通契約
+## 3. アーキテクチャ：2 層データモデル
 
 ### 3-1. レイヤー分離
 
-- `src/core/`: Svelte 非依存の純粋 TypeScript（型定義、Dexie スキーマ、残高計算、非破壊名寄せ、バックアップ、数式パーサー、PIN ロック、安全 Markdown、CSS サニタイザ、インポーター、E2EE サマリー契約）
+- `src/core/`: Svelte 非依存の純粋 TypeScript（型定義、Dexie スキーマ、残高計算、非破壊名寄せ、バックアップ、数式パーサー、PIN ロック、安全 Markdown、CSS サニタイザ、インポーター）
 - `src/states/*.svelte.ts`: Svelte 5 Runes によるリアクティブ状態管理と永続化調停（IndexedDB / `structuredClone` 境界では必ず `$state.snapshot()` を適用）
 - `src/components/`・`src/views/`: 表示とユーザー操作に専念する UI コンポーネント
 
@@ -67,16 +67,6 @@ bun update
    - 残高計算・月次集計・カテゴリ別支出・予算消化率・数式変数（`使える残高`・`総残高`・`残高_<正規化口座名>`・親子カテゴリ支出）の正本。
    - `rawEventIds` で 1 層目へ紐づき、`src/core/reconciler.ts` が口座カテゴリ（`AccountCategory.showBalance`）および口座の宣言的連動ルール（`Account.linkedAccountId` / `Account.linkBehavior: "none" | "merge_detail" | "auto_transfer"`）に基づき、重複明細（速報メール＋確定 CSV）や多段振替チェーン・通過枠の名目マージを自動統合する。
    - ユーザーは `splitTransaction` / `mergeTransactions` によりいつでも手動分割・再統合でき、分割済み取引は `skipAutoReconcile` で意図しない再統合を防止する。
-
-### 3-3. `ankred-e2ee-summary-v1` 共通契約（`ank.red` 共通パスキー連携）
-
-MoneyKeeper（送信側）と UNIRK（受信側）の間で、プライバシーとゼロ知識原則を維持したまま財務サマリーを受け渡すための共通暗号化エンベロープ契約です。
-
-- **スキーマ識別子**: `ankred-e2ee-summary-v1`（スキーマバージョン明示により将来の後方互換・検証を担保）
-- **鍵導出**: `ank.red` 共通パスキー（WebAuthn PRF 拡張）から端末内で対称鍵を導出し、鍵素材および平文を外部へ送信しない。
-- **暗号化方式**: Web Crypto API の **AES-256-GCM**（出力ごとにランダム 96-bit IV を生成し、改ざん検知タグ付きでエンベロープ化）。
-- **最小権限ペイロード原則**: 暗号化対象は対象年月・月次収支（収入／支出／収支差額）・総資産残高・予算消化状況・生成タイムスタンプ等の集計サマリーに限定し、個別の加盟店名や `RawEvent` 生ログは含めない。
-- **ゼロ知識ブリッジ原則**: 同期・中継手段を併用する場合も暗号文エンベロープのみを取り扱い、サーバー側へ復号鍵や仕訳・集計ロジックを持ち込まない。
 
 ---
 

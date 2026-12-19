@@ -5,16 +5,18 @@
  * IndexedDB に永続化された `ImportMappingRule` を 2 回目以降やフォルダ同期で自動適用する。
  */
 
-import {
-  type Account,
-  type AccountMappingAction,
-  type Category,
-  type CategoryKind,
-  type CategoryMappingAction,
-  DEFAULT_ACCOUNT_CATEGORY_IDS,
-  type ImportMappingRule,
-  type RawEvent,
-} from "./types";
+import type {
+  Account,
+  AccountMappingAction,
+  AccountMappingRule,
+  Category,
+  CategoryKind,
+  CategoryMappingAction,
+  CategoryMappingRule,
+  ImportMappingRule,
+  RawEvent,
+} from "./types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "./types.ts";
 
 /** 口座マッピングの確認ドラフト（UI 表示・編集用） */
 export interface AccountMappingDraft {
@@ -328,7 +330,7 @@ export function buildAccountMappingDrafts(
     accountById.set(acc.id, acc);
   }
 
-  const ruleByNormKey = new Map<string, ImportMappingRule>();
+  const ruleByNormKey = new Map<string, AccountMappingRule>();
   for (const rule of savedRules) {
     if (rule.kind === "account") {
       ruleByNormKey.set(normalizeMappingKey(rule.sourceKey), rule);
@@ -492,7 +494,7 @@ export function buildCategoryMappingDrafts(
     }
   }
 
-  const ruleByNormKey = new Map<string, ImportMappingRule>();
+  const ruleByNormKey = new Map<string, CategoryMappingRule>();
   for (const rule of savedRules) {
     if (rule.kind === "category" && rule.categoryKind) {
       ruleByNormKey.set(

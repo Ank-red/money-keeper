@@ -27,7 +27,7 @@
 **MoneyKeeper** は、「お金を前に差し出す（forward）のを辞めよう」をコンセプトに、ユーザーの財務データをローカルで安全・自由に管理するための個人向け家計簿 PWA（Svelte 5 + TypeScript + Vite + Bun + BeerCSS v5）。
 
 - エンドユーザー向け概要・使い方: [`README.md`](./README.md)（アプリ内蔵ガイドの正本）
-- 開発手順・コマンド・`ankred-e2ee-summary-v1` 契約・リリース運用: [`README/DEVELOPMENT.md`](./README/DEVELOPMENT.md)
+- 開発手順・コマンド・リリース運用: [`README/DEVELOPMENT.md`](./README/DEVELOPMENT.md)
 - コーディング規約・セキュリティ基準: [`README/CODING_STANDARDS.md`](./README/CODING_STANDARDS.md)
 - 実装機能リスト・コントリビュート: [`README/CONTRIBUTING.md`](./README/CONTRIBUTING.md)
 
@@ -36,7 +36,7 @@
 - **表側と裏方の完全分離**: `src/views/` および `src/components/` の `.svelte` は見た目と構造に専念させ、Svelte 5 Runes による状態管理は `src/states/*.svelte.ts`、Svelte 非依存の純粋ロジック・IndexedDB（Dexie）・パーサー・名寄せ統合エンジン・暗号化処理は `src/core/` に分離する。
 - **`$state.snapshot()` 必須化**: `$state` Proxy オブジェクトや配列を `structuredClone()` や Dexie（IndexedDB）へ渡す直前は必ず `$state.snapshot()` でプレーン値へ変換し、`DataCloneError` を防止する。
 - **ノイズ・消費誘導の排除**: 広告、レコメンド、ポイント誘導など、ユーザーの消費を促す UI を勝手に追加しないこと。
-- **ローカルファースト＆ゼロ知識**: 財務データの正本は端末内の IndexedDB（Dexie v2）に置く。`ank.red` 共通パスキーによる E2EE 財務サマリー出力（`ankred-e2ee-summary-v1`）および将来の Cloudflare ブリッジは、端末内で AES-256-GCM 暗号化したデータのみを扱うゼロ知識境界を厳守し、復号鍵や仕訳・パース・集計ロジックをサーバー側へ一切持ち込まないこと。
+- **ローカルファースト＆ゼロ知識**: 財務データの正本は端末内の IndexedDB（Dexie v2）に置き、解析・集計・PIN ロック保護を端末内で完結させること。
 - **2 層データモデルと非破壊統合**: 外部・手動から取り込んだ「生ログ（`RawEvent`）」と家計簿上の「取引（`Transaction`）」を分離し、銀行口座 → デビットカード → IC カードチャージのような振替チェーンや重複明細は生ログを壊さず統合エンジン（`src/core/reconciler.ts`）側でまとめ、手動分割・再統合も可能とすること。
 - **疎結合なデータ取り込み**: 手動入力、CSV、明細メールパーサー、公開 API（OAuth）、IC カード（FeliCa / ICOCA）、Mobiry Days 等の取り込みはすべて共通の `RawEvent` を出力する `ImporterAdapter` / `DataConnector` 契約（`src/core/importer*.ts`・`src/core/connector*.ts`）として実装すること。
 - **誤転送メール・HTML の安全処理**: メール取り込み時は HTML を一切 DOM 実行せずテキスト抽出のみ行い、OTP・セキュリティ警告・メルマガ等の非決済メールは取り込まず安全に破棄すること。

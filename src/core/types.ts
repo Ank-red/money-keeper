@@ -8,30 +8,34 @@
 /** 口座の連動ルール種別 */
 export type AccountLinkBehavior = "none" | "merge_detail" | "auto_transfer";
 
-/** カスタム可能な口座カテゴリ（残高表示・総資産・使える残高の扱いを宣言） */
-export interface AccountCategory {
-  /** 口座カテゴリの一意識別子 */
+/** 口座カテゴリ・取引カテゴリ・口座の共通識別子および表示属性 */
+export interface NamedEntityBase {
+  /** エンティティの一意識別子 */
   id: string;
-  /** 口座カテゴリ名（例: 普通預金・現金 / ロック貯蓄・積立 / デビット・決済通過枠） */
+  /** 表示名 */
   name: string;
+  /** 表示順（昇順） */
+  sortOrder: number;
+}
+
+/** アイコン必須の表示エンティティ基底（`AccountCategory` / `Category`） */
+export interface StyledEntityBase extends NamedEntityBase {
   /** Material Symbols アイコン名 */
   icon: string;
+}
+
+/** カスタム可能な口座カテゴリ（残高表示・総資産・使える残高の扱いを宣言） */
+export interface AccountCategory extends StyledEntityBase {
   /** 口座一覧・残高ウィジェット・個別残高数式で残高を表示するか */
   showBalance: boolean;
   /** 総資産（総残高）に含めるか */
   includeInTotalAssets: boolean;
   /** 生活費・やりくり用の「使える残高」に含めるか */
   includeInSpendable: boolean;
-  /** 表示順（昇順） */
-  sortOrder: number;
 }
 
 /** 口座情報 */
-export interface Account {
-  /** 口座の一意識別子（初期口座は固定 ID を使用） */
-  id: string;
-  /** 口座名 */
-  name: string;
+export interface Account extends NamedEntityBase {
   /** 所属する口座カテゴリ ID（`AccountCategory.id`） */
   categoryId: string;
   /** 連動先の親口座 ID（例: デビットカード → 銀行口座） */
@@ -44,8 +48,6 @@ export interface Account {
   color?: string;
   /** Material Symbols アイコン名（任意） */
   icon?: string;
-  /** 表示順（昇順） */
-  sortOrder: number;
   /** アーカイブ済みフラグ */
   archived: boolean;
   /** 作成日時（ISO 8601） */
@@ -58,21 +60,13 @@ export interface Account {
 export type CategoryKind = "expense" | "income";
 
 /** 取引カテゴリ（親子階層対応） */
-export interface Category {
-  /** カテゴリの一意識別子 */
-  id: string;
-  /** カテゴリ名 */
-  name: string;
+export interface Category extends StyledEntityBase {
   /** 支出 / 収入区分 */
   kind: CategoryKind;
   /** 親カテゴリ ID（設定されている場合は小カテゴリ） */
   parentId?: string | null;
   /** 表示色（HEX） */
   color: string;
-  /** Material Symbols アイコン名 */
-  icon: string;
-  /** 表示順（昇順） */
-  sortOrder: number;
   /** アーカイブ済みフラグ */
   archived: boolean;
 }
@@ -192,24 +186,14 @@ export type AccountMappingAction = "create" | "merge" | "unlinked";
 /** CSV カテゴリマッピングの割り当て方式 */
 export type CategoryMappingAction = "merge" | "custom_name" | "uncategorized";
 
-/** CSV インポート時の口座・カテゴリマッピング永続化ルール */
-export interface ImportMappingRule {
+/** 口座・カテゴリマッピング永続化ルールの共通基底 */
+interface BaseImportMappingRule {
   /** ルール一意識別子 */
   id: string;
-  /** マッピング種別（口座 / カテゴリ） */
-  kind: "account" | "category";
   /** CSV 側の元名称（保有金融機関名 / 大項目または「大項目 > 中項目」） */
   sourceKey: string;
-  /** カテゴリマッピング時の収支区分 */
-  categoryKind?: CategoryKind;
-  /** 割り当てアクション */
-  action: AccountMappingAction | CategoryMappingAction;
   /** `merge` 時の対象 ID（または作成後の解決済み ID） */
   targetId?: string | null;
-  /** `create` 時の口座カテゴリ ID（`AccountCategory.id`） */
-  accountCategoryId?: string;
-  /** `custom_name` 時の指定カテゴリ名（例: `"食費 / 外食"`・`"給与"`） */
-  customCategoryName?: string;
   /** `create` 時のアイコン */
   icon?: string;
   /** `create` 時の表示色 */
@@ -217,6 +201,31 @@ export interface ImportMappingRule {
   /** 更新日時（ISO 8601） */
   updatedAt: string;
 }
+
+/** CSV インポート時の口座マッピング永続化ルール */
+export interface AccountMappingRule extends BaseImportMappingRule {
+  /** マッピング種別（口座） */
+  kind: "account";
+  /** 割り当てアクション */
+  action: AccountMappingAction;
+  /** `create` 時の口座カテゴリ ID（`AccountCategory.id`） */
+  accountCategoryId?: string;
+}
+
+/** CSV インポート時のカテゴリマッピング永続化ルール */
+export interface CategoryMappingRule extends BaseImportMappingRule {
+  /** マッピング種別（カテゴリ） */
+  kind: "category";
+  /** カテゴリマッピング時の収支区分 */
+  categoryKind?: CategoryKind;
+  /** 割り当てアクション */
+  action: CategoryMappingAction;
+  /** `custom_name` 時の指定カテゴリ名（例: `"食費 / 外食"`・`"給与"`） */
+  customCategoryName?: string;
+}
+
+/** CSV インポート時の口座・カテゴリマッピング永続化ルール（Discriminated Union） */
+export type ImportMappingRule = AccountMappingRule | CategoryMappingRule;
 
 /** 予算定義 */
 export interface Budget {

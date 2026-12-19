@@ -1,29 +1,32 @@
 <script lang="ts">
+  /** CSV インポート時の口座・カテゴリマッピング永続化ルール管理セクション */
   import type {
     AccountMappingAction,
+    AccountMappingRule,
     CategoryMappingAction,
+    CategoryMappingRule,
     ImportMappingRule,
-  } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   let statusMessage = $state<string | null>(null);
 
   const accountRules = $derived(
     ledgerState.importMappingRules
-      .filter((r) => r.kind === "account")
+      .filter((r): r is AccountMappingRule => r.kind === "account")
       .slice()
       .sort((a, b) => a.sourceKey.localeCompare(b.sourceKey)),
   );
 
   const categoryRules = $derived(
     ledgerState.importMappingRules
-      .filter((r) => r.kind === "category")
+      .filter((r): r is CategoryMappingRule => r.kind === "category")
       .slice()
       .sort((a, b) => a.sourceKey.localeCompare(b.sourceKey)),
   );
 
   const handleAccountActionChange = async (
-    rule: ImportMappingRule,
+    rule: AccountMappingRule,
     action: AccountMappingAction,
   ) => {
     const targetId =
@@ -32,6 +35,7 @@
         : null;
     await ledgerState.saveImportMappingRule({
       ...rule,
+      kind: "account",
       action,
       targetId,
     });
@@ -39,11 +43,12 @@
   };
 
   const handleAccountTargetChange = async (
-    rule: ImportMappingRule,
+    rule: AccountMappingRule,
     targetId: string,
   ) => {
     await ledgerState.saveImportMappingRule({
       ...rule,
+      kind: "account",
       action: "merge",
       targetId: targetId || null,
     });
@@ -51,7 +56,7 @@
   };
 
   const handleCategoryActionChange = async (
-    rule: ImportMappingRule,
+    rule: CategoryMappingRule,
     action: CategoryMappingAction,
   ) => {
     const candidates = ledgerState.categories.filter(
@@ -61,6 +66,7 @@
       action === "merge" ? (rule.targetId ?? candidates[0]?.id ?? null) : null;
     await ledgerState.saveImportMappingRule({
       ...rule,
+      kind: "category",
       action,
       targetId,
     });
@@ -68,11 +74,12 @@
   };
 
   const handleCategoryTargetChange = async (
-    rule: ImportMappingRule,
+    rule: CategoryMappingRule,
     targetId: string,
   ) => {
     await ledgerState.saveImportMappingRule({
       ...rule,
+      kind: "category",
       action: "merge",
       targetId: targetId || null,
     });
@@ -80,11 +87,12 @@
   };
 
   const handleCategoryCustomNameChange = async (
-    rule: ImportMappingRule,
+    rule: CategoryMappingRule,
     customCategoryName: string,
   ) => {
     await ledgerState.saveImportMappingRule({
       ...rule,
+      kind: "category",
       action: "custom_name",
       customCategoryName,
       targetId: null,
