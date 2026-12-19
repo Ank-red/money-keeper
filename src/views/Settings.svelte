@@ -4,7 +4,6 @@
   import CategoriesAndBudgetsSection from "./SettingsCategoriesAndBudgetsSection.svelte";
   import ImportMappingSection from "./SettingsImportMappingSection.svelte";
   import MenuLayoutSection from "./SettingsMenuLayoutSection.svelte";
-  import PasskeyBridgeSection from "./SettingsPasskeyBridgeSection.svelte";
   import PinLockSection from "./SettingsPinLockSection.svelte";
   import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
   import {
@@ -235,7 +234,6 @@
   <CategoriesAndBudgetsSection />
   <ImportMappingSection />
   <BackupSection />
-  <PasskeyBridgeSection />
   <PinLockSection />
 </section>
 

@@ -18,7 +18,6 @@
   - `markdown.ts`: 生 HTML 無害化・URL 検証・外部画像ビーコン抑止付き安全 Markdown レンダラー
   - `cssSanitizer.ts`: カスタム CSS の危険構文除去サニタイザ
   - `importer*.ts` / `connector*.ts`: `ImporterAdapter` / `DataConnector` 契約・CSV インポーター・非実行ローカルメール明細パーサー・外部データ連携コネクター群
-  - E2EE 財務サマリー契約（`ankred-e2ee-summary-v1`）: `ank.red` 共通パスキー（WebAuthn PRF）＋ AES-256-GCM 端末内暗号化モジュール
 - `src/states/*.svelte.ts`（Svelte 5 Runes 状態層）
   - `routerState.svelte.ts`: `import.meta.env.BASE_URL` 互換 SPA ルーター状態
   - `ledgerState.svelte.ts`: 口座・カテゴリ・取引・生ログ・予算・カスタムページのリアクティブ状態と永続化
@@ -59,8 +58,6 @@
 4. **暗号学的 PIN ロック ＆ バックアップ保護 (`pinLock.ts`, `backup.ts`)**:
    - Web Crypto API の `PBKDF2-HMAC-SHA-256`（16 バイトランダム salt、反復回数 `210_000`）と定数時間バイト比較を使用する。
    - 連続誤入力に対する試行制限・ロックアウト、PIN 設定中のバックアップ復元時本人確認、復元データの `pinIterations` 範囲検証・金額上限検証・ファイルサイズ上限検証を必須とする。
-5. **ゼロ知識 E2EE 財務サマリー契約 (`ankred-e2ee-summary-v1`)**:
-   - `ank.red` 共通パスキー（WebAuthn PRF）から端末内で導出した鍵と Web Crypto `AES-256-GCM`（ランダム 96-bit IV）でサマリーのみを暗号化し、鍵素材や生明細を外部へ送信しない。
 
 ---
 
