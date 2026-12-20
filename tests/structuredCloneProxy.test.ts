@@ -1,7 +1,9 @@
 /**
  * Svelte 5 `$state` Proxy を想定した `structuredClone` トラップ検証テスト
  */
-import { describe, expect, test } from "bun:test";
+import { beforeAll, describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { compileModule } from "svelte/compiler";
 import type {
   AccountMappingRule,
   CategoryMappingRule,
@@ -9,7 +11,44 @@ import type {
   ImportMappingRule,
   Transaction,
 } from "../src/core/types.ts";
-import { safeDeepClone } from "../src/states/ledgerHelpers.svelte.ts";
+import type { safeDeepClone as safeDeepCloneFn } from "../src/states/ledgerHelpers.svelte.ts";
+
+const PLUGIN_GUARD_KEY = "__mkSvelteModulePluginRegistered";
+
+function ensureSvelteRuneModuleLoader(): void {
+  const globalRecord = globalThis as Record<string, unknown>;
+  if (globalRecord[PLUGIN_GUARD_KEY]) {
+    return;
+  }
+  globalRecord[PLUGIN_GUARD_KEY] = true;
+
+  const transpiler = new Bun.Transpiler({ loader: "ts" });
+  Bun.plugin({
+    name: "mk-svelte-rune-module-loader",
+    setup(build) {
+      build.onLoad({ filter: /\.svelte\.ts$/ }, (args) => {
+        const tsSource = readFileSync(args.path, "utf8");
+        const jsSource = transpiler.transformSync(tsSource);
+        const compiled = compileModule(jsSource, {
+          filename: args.path,
+          generate: "client",
+        });
+        return {
+          contents: compiled.js.code,
+          loader: "js",
+        };
+      });
+    },
+  });
+}
+
+let safeDeepClone: typeof safeDeepCloneFn;
+
+beforeAll(async () => {
+  ensureSvelteRuneModuleLoader();
+  const mod = await import("../src/states/ledgerHelpers.svelte.ts");
+  safeDeepClone = mod.safeDeepClone;
+});
 
 /** 全階層を再帰的に Proxy でラップして `$state` Proxy と同等のクローン拒否を再現する */
 function deepProxy<T>(value: T): T {
