@@ -273,7 +273,7 @@ export function inferAccountCategoryFromInstitutionName(name: string): {
   };
 }
 
-/** カテゴリー名から視認性の高い表示色を決定論的に選ぶ */
+/** カテゴリ自動生成用のパレットカラー一覧 */
 const SUGGESTED_CATEGORY_COLORS = [
   "#e57373",
   "#ffb74d",
@@ -289,6 +289,7 @@ const SUGGESTED_CATEGORY_COLORS = [
   "#ffd54f",
 ] as const;
 
+/** カテゴリ名から視認性の高い表示色を決定論的に選ぶ */
 export function pickCategoryColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {

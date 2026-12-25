@@ -301,9 +301,7 @@ export class LedgerState {
     return "pages";
   }
 
-  /**
-   * データベースを初期化し、全マスター・取引データを読み込む
-   */
+  /** データベースを初期化し、全マスター・取引データを読み込む */
   async init(): Promise<void> {
     if (this.initialized || this.isLoading) {
       return;
@@ -356,9 +354,7 @@ export class LedgerState {
     this.selectedYearMonth = `${yyyy}-${mm}`;
   }
 
-  /**
-   * 手動入力の取引を 2 層データモデル（`RawEvent` + `Transaction`）として永続化する
-   */
+  /** 取引・インポート・エンティティ各操作モジュールへ渡す状態アクセスコンテキストを生成する */
   private getOpsContext(): LedgerTransactionOpsContext &
     LedgerImportOpsContext &
     LedgerEntityOpsContext {
@@ -518,10 +514,7 @@ export class LedgerState {
     );
   }
 
-  /**
-   * 外部/ファイルインポート由来の `RawEvent` 群を名寄せ付きで Dexie へ一括保存する
-   */
-
+  /** 外部/ファイルインポート由来の `RawEvent` 群を名寄せ付きで Dexie へ一括保存する */
   async commitImportedRawEvents(
     incomingRawEvents: readonly RawEvent[],
     options: ReconcileOptions = {},
@@ -566,10 +559,7 @@ export class LedgerState {
     );
   }
 
-  /**
-   * コネクター出力結果を未登録口座・カテゴリーの自動補完込みで取り込む
-   */
-
+  /** コネクター出力結果を未登録口座・カテゴリーの自動補完込みで取り込む */
   async commitConnectorResult(
     result: ConnectorResult,
     options: {

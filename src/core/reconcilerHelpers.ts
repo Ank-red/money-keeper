@@ -259,6 +259,7 @@ export function isRawEventAlreadyImported(
   return sourceExtKey !== null && keys.activeSourceExtKeys.has(sourceExtKey);
 }
 
+/** 取引の内容（payee）とメモ（description）から名寄せ比較用の店舗・摘要ラベルを組み立てる */
 export function getMerchantLabel(
   tx: Pick<Transaction, "payee" | "description">,
 ): string {
@@ -270,6 +271,7 @@ export function getMerchantLabel(
   return payee || desc;
 }
 
+/** メモが内容（payee）と同一文字列または空欄の場合に空文字列へ正規化し二重表記を防ぐ */
 export function sanitizeDescriptionAgainstPayee(
   payee: string,
   description: string,
@@ -282,6 +284,7 @@ export function sanitizeDescriptionAgainstPayee(
   return d;
 }
 
+/** 2 つの取引が同一の RawEvent ID または同一 `[source, externalId]` を共有しているか判定する */
 export function sharesRawEventOrExternalId(
   a: Transaction,
   b: Transaction,
@@ -364,7 +367,7 @@ export function hasDistinctExternalIdsSameSource(
   return false;
 }
 
-export function getRawEventsForTx(
+function getRawEventsForTx(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
 ): RawEvent[] {
@@ -378,10 +381,12 @@ export function getRawEventsForTx(
   return list;
 }
 
+/** 生ログイベントに明示的な振替フラグまたは振替ヒントが付与されているか判定する */
 export function isRawEventMfTransfer(ev: RawEvent): boolean {
   return ev.payload?.isTransfer === true || ev.payload?.isTransferHint === true;
 }
 
+/** 取引に紐づくすべての生ログが明示的振替（振替=1 等）であるか判定する */
 export function isMfTransferTx(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -393,6 +398,7 @@ export function isMfTransferTx(
   return raws.every((ev) => isRawEventMfTransfer(ev));
 }
 
+/** 取引またはその元生ログから入出金の符号付き金額を取得する */
 export function getTxSignedAmount(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -410,6 +416,7 @@ export function getTxSignedAmount(
   return raws.length > 0 ? raws[0].amount : -Math.abs(tx.amount);
 }
 
+/** 取引に紐づく口座の表示名（未登録時は生ログの口座名ヒント）を解決する */
 export function getTxAccountDisplayName(
   tx: Transaction,
   accountsById: ReadonlyMap<string, Account>,
@@ -431,6 +438,7 @@ export function getTxAccountDisplayName(
   return tx.accountId ?? "口座なし";
 }
 
+/** 名寄せ時の同一口座判定用に口座 ID または正規化済み口座名ヒントから識別キーを生成する */
 export function getTxAccountIdentityKey(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -512,8 +520,6 @@ export function isPassthroughShippingTx(
   const text = `${tx.payee} ${tx.description}`.normalize("NFKC").toLowerCase();
   return /配送料|送料|配送手数料|代引き手数料|shipping/.test(text);
 }
-
-/** ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース） */
 
 /** ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース） */
 export interface TxStepMeta {

@@ -19,6 +19,7 @@ import {
   pickRicherString,
 } from "./reconcilerMatching.ts";
 
+/** 名寄せ各ステップの実行結果（更新後の取引一覧と統合件数） */
 export interface StepCountResult {
   transactions: Transaction[];
   mergedCount: number;

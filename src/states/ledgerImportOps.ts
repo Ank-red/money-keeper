@@ -56,6 +56,7 @@ export interface LedgerImportOpsContext {
   refresh(): Promise<void>;
 }
 
+/** 新規 RawEvent 群を既存台帳と名寄せして IndexedDB およびメモリ状態へ一括コミットする */
 export async function commitImportedRawEventsOp(
   ctx: LedgerImportOpsContext,
   incomingRawEvents: readonly RawEvent[],
@@ -475,6 +476,7 @@ export async function commitMappedConnectorResultOp(
   };
 }
 
+/** コネクター結果の未登録口座・カテゴリを自動補完した上で台帳へ一括取り込みする */
 export async function commitConnectorResultOp(
   ctx: LedgerImportOpsContext,
   result: ConnectorResult,

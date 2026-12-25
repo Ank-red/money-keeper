@@ -83,6 +83,7 @@ function resolveStorage(
   return typeof localStorage !== "undefined" ? localStorage : undefined;
 }
 
+/** 例外を投げずにストレージから指定キーの文字列値を安全に読み取る */
 export function readSafeStorage(
   key: string,
   override?: SettingsStorageLike | null,
@@ -94,6 +95,7 @@ export function readSafeStorage(
   }
 }
 
+/** 例外を投げずにストレージへ指定キーの文字列値を安全に書き込む */
 export function writeSafeStorage(
   key: string,
   value: string,
@@ -106,6 +108,7 @@ export function writeSafeStorage(
   }
 }
 
+/** 設定オブジェクトに有効な PIN 認証情報（ハッシュ・ソルト・反復回数）が揃っているか判定する */
 export function hasPinCredentials(state: {
   pinHash?: string;
   pinSalt?: string;
@@ -123,6 +126,7 @@ export interface PinVerificationActionResult {
   error?: string;
 }
 
+/** ストレージ文字列をテーマモード設定値へ安全に変換する（不正時は `"auto"`） */
 export function parseThemeMode(raw: string | null): ThemeModeSetting {
   if (raw === "light" || raw === "dark" || raw === "auto") {
     return raw;
@@ -130,6 +134,7 @@ export function parseThemeMode(raw: string | null): ThemeModeSetting {
   return "auto";
 }
 
+/** ストレージ文字列を動き軽減設定値へ安全に変換する（不正時は `"auto"`） */
 export function parseReducedMotion(raw: string | null): ReducedMotionSetting {
   if (raw === "on" || raw === "off" || raw === "auto") {
     return raw;
@@ -137,6 +142,7 @@ export function parseReducedMotion(raw: string | null): ReducedMotionSetting {
   return "auto";
 }
 
+/** OS / ブラウザのカラースキーム設定がダークモードかどうかを取得する */
 export function getSystemDarkPreference(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) {
     return false;
@@ -144,6 +150,7 @@ export function getSystemDarkPreference(): boolean {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
 }
 
+/** OS / ブラウザの視差効果・動き軽減設定（prefers-reduced-motion）が有効かどうかを取得する */
 export function getSystemReducedMotionPreference(): boolean {
   if (typeof window === "undefined" || !window.matchMedia) {
     return false;

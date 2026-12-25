@@ -33,6 +33,7 @@ export interface LedgerTransactionOpsContext {
   refresh(): Promise<void>;
 }
 
+/** 手動入力から生ログ（RawEvent）と統合済み取引（Transaction）を同時生成して永続化する */
 export async function addManualTransactionOp(
   ctx: LedgerTransactionOpsContext,
   input: ManualTransactionInput,

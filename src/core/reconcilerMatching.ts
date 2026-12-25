@@ -28,6 +28,7 @@ import {
   type TxStepMeta,
 } from "./reconcilerHelpers.ts";
 
+/** 取引一覧から名寄せ各ステップの高速判定用メタ情報配列を一括構築する */
 export function buildTxStepMetaList(
   list: readonly Transaction[],
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -71,6 +72,7 @@ export function buildAmountBuckets(
   return buckets;
 }
 
+/** 2 つの取引が同一決済の重複明細ペアであるかを金額・日付窓・店舗名類似度から判定する */
 export function isDuplicatePair(
   a: Transaction,
   b: Transaction,
@@ -141,6 +143,7 @@ export function isDuplicatePair(
   return Math.max(similarityPrimary, similarityFull) >= similarityThreshold;
 }
 
+/** 出金・入金ペアの摘要や口座名に口座間振替・チャージを示唆するキーワードが含まれるか判定する */
 export function hasTransferHint(
   txOut: Transaction,
   txIn: Transaction,
@@ -181,6 +184,7 @@ export function hasTransferHint(
   return false;
 }
 
+/** 2 つの文字列のうち情報量の多い（トリム後に非空でより長い）文字列を選択する */
 export function pickRicherString(primary: string, secondary: string): string {
   const p = primary.trim();
   const s = secondary.trim();
@@ -193,6 +197,7 @@ export function pickRicherString(primary: string, secondary: string): string {
   return s.length > p.length ? s : p;
 }
 
+/** 複数の ID 配列を出現順を保ったまま重複排除して結合する */
 export function combineUniqueIds(
   ...lists: ReadonlyArray<readonly string[]>
 ): string[] {
@@ -209,6 +214,7 @@ export function combineUniqueIds(
   return result;
 }
 
+/** 既存の経由口座名リストへ新しい口座名群を空白除去・重複排除しながら追記する */
 export function appendUniqueViaAccounts(
   existing: readonly string[] | undefined,
   additions: readonly string[],
