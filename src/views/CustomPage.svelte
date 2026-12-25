@@ -2,10 +2,8 @@
   /** Markdown ウィジェット式カスタムページ（初期画面「ホーム」含む）の表示・編集ビュー */
   import CustomPageEditor from "./CustomPageEditor.svelte";
   import { normalizeFormulaIdentifierKey } from "../core/balance.ts";
-  import {
-    type MarkdownBlockData,
-    renderSafeMarkdown,
-  } from "../core/markdown.ts";
+  import type { MarkdownBlockData } from "../core/markdown.ts";
+  import { renderSafeMarkdown } from "../core/markdown.ts";
   import type {
     CustomPage,
     MarkdownWidget,

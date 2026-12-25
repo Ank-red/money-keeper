@@ -4,19 +4,19 @@
  * Svelte や IndexedDB に一切依存しない純粋関数群として実装する。
  */
 
-import {
-  type Account,
-  type AccountBalanceSummary,
-  type AccountCategory,
-  type Budget,
-  type BudgetProgress,
-  type Category,
-  type CategoryExpenseSummary,
-  type DailyCashflowSummary,
-  type MonthlySummary,
-  type Transaction,
-  UNCATEGORIZED_CATEGORY_ID,
+import type {
+  Account,
+  AccountBalanceSummary,
+  AccountCategory,
+  Budget,
+  BudgetProgress,
+  Category,
+  CategoryExpenseSummary,
+  DailyCashflowSummary,
+  MonthlySummary,
+  Transaction,
 } from "./types";
+import { UNCATEGORIZED_CATEGORY_ID } from "./types";
 
 /**
  * 親子カテゴリ構造を考慮した表示用ラベル（例: `食費 / 外食` または `給与`）を生成する
@@ -424,6 +424,76 @@ export function calculateAllBudgetProgresses(
     );
 }
 
+/** `buildFormulaVariables` の集計対象月・口座カテゴリ指定オプション */
+export interface BuildFormulaVariablesOptions {
+  readonly yearMonth: string;
+  readonly accountCategories?: readonly AccountCategory[];
+}
+
+function registerCategoryExpenseVariables(
+  vars: Map<string, number>,
+  categories: readonly Category[],
+  categoryExpenses: readonly CategoryExpenseSummary[],
+): void {
+  const categoriesById = new Map(categories.map((c) => [c.id, c]));
+  const directExpenseByCategoryId = new Map<string, number>();
+  for (const item of categoryExpenses) {
+    directExpenseByCategoryId.set(item.categoryId, item.amount);
+  }
+  const rolledUpExpenseByCategoryId = new Map<string, number>(
+    directExpenseByCategoryId,
+  );
+  for (const cat of categories) {
+    if (cat.parentId) {
+      const childAmount = directExpenseByCategoryId.get(cat.id) ?? 0;
+      if (childAmount > 0) {
+        rolledUpExpenseByCategoryId.set(
+          cat.parentId,
+          (rolledUpExpenseByCategoryId.get(cat.parentId) ?? 0) + childAmount,
+        );
+      }
+    }
+  }
+
+  for (const category of categories) {
+    if (category.archived || category.kind !== "expense" || category.parentId) {
+      continue;
+    }
+    const safeName = normalizeFormulaIdentifierKey(category.name);
+    const amount = rolledUpExpenseByCategoryId.get(category.id) ?? 0;
+    if (safeName) {
+      vars.set(safeName, amount);
+      vars.set(`今月使った${safeName}`, amount);
+      vars.set(`今月の${safeName}`, amount);
+    }
+  }
+
+  for (const category of categories) {
+    if (
+      category.archived ||
+      category.kind !== "expense" ||
+      !category.parentId
+    ) {
+      continue;
+    }
+    const parent = categoriesById.get(category.parentId);
+    const amount = directExpenseByCategoryId.get(category.id) ?? 0;
+    const childKey = normalizeFormulaIdentifierKey(category.name);
+    const parentKey = parent ? normalizeFormulaIdentifierKey(parent.name) : "";
+    if (parentKey && childKey) {
+      const fullKey = `${parentKey}_${childKey}`;
+      vars.set(fullKey, amount);
+      vars.set(`今月使った${fullKey}`, amount);
+      vars.set(`今月の${fullKey}`, amount);
+    }
+    if (childKey && !vars.has(childKey)) {
+      vars.set(childKey, amount);
+      vars.set(`今月使った${childKey}`, amount);
+      vars.set(`今月の${childKey}`, amount);
+    }
+  }
+}
+
 /**
  * 数式パーサー（`formulaParser.ts`）へ渡す安全な集計変数マップを構築する
  *
@@ -436,9 +506,17 @@ export function buildFormulaVariables(
   accounts: readonly Account[],
   transactions: readonly Transaction[],
   categories: readonly Category[],
-  yearMonth: string,
-  accountCategories?: readonly AccountCategory[],
+  yearMonthOrOptions: string | BuildFormulaVariablesOptions,
 ): Map<string, number> {
+  const yearMonth =
+    typeof yearMonthOrOptions === "string"
+      ? yearMonthOrOptions
+      : yearMonthOrOptions.yearMonth;
+  const accountCategories =
+    typeof yearMonthOrOptions === "string"
+      ? undefined
+      : yearMonthOrOptions.accountCategories;
+
   const balances = calculateAllAccountBalances(
     accounts,
     transactions,
@@ -453,11 +531,9 @@ export function buildFormulaVariables(
     yearMonth,
   );
   const activeAccountsCount = accounts.filter((a) => !a.archived).length;
-  const categoriesById = new Map(categories.map((c) => [c.id, c]));
 
   const vars = new Map<string, number>();
 
-  // 基本集計変数（日本語 + 英語エイリアス）
   vars.set("使える残高", spendableBalance);
   vars.set("流動残高", spendableBalance);
   vars.set("spendable_balance", spendableBalance);
@@ -490,67 +566,8 @@ export function buildFormulaVariables(
   vars.set("口座数", activeAccountsCount);
   vars.set("account_count", activeAccountsCount);
 
-  // カテゴリ別当月実績マップ（直接支出＋親カテゴリへの配下合算）
-  const directExpenseByCategoryId = new Map<string, number>();
-  for (const item of categoryExpenses) {
-    directExpenseByCategoryId.set(item.categoryId, item.amount);
-  }
-  const rolledUpExpenseByCategoryId = new Map<string, number>(
-    directExpenseByCategoryId,
-  );
-  for (const cat of categories) {
-    if (cat.parentId) {
-      const childAmount = directExpenseByCategoryId.get(cat.id) ?? 0;
-      if (childAmount > 0) {
-        rolledUpExpenseByCategoryId.set(
-          cat.parentId,
-          (rolledUpExpenseByCategoryId.get(cat.parentId) ?? 0) + childAmount,
-        );
-      }
-    }
-  }
+  registerCategoryExpenseVariables(vars, categories, categoryExpenses);
 
-  // まず親カテゴリ（または単体カテゴリ）を登録（配下小カテゴリ合算値）
-  for (const category of categories) {
-    if (category.archived || category.kind !== "expense" || category.parentId) {
-      continue;
-    }
-    const safeName = normalizeFormulaIdentifierKey(category.name);
-    const amount = rolledUpExpenseByCategoryId.get(category.id) ?? 0;
-    if (safeName) {
-      vars.set(safeName, amount);
-      vars.set(`今月使った${safeName}`, amount);
-      vars.set(`今月の${safeName}`, amount);
-    }
-  }
-
-  // 小カテゴリを `親名_小名`（および重複しない場合は `小名` 単体）で登録
-  for (const category of categories) {
-    if (
-      category.archived ||
-      category.kind !== "expense" ||
-      !category.parentId
-    ) {
-      continue;
-    }
-    const parent = categoriesById.get(category.parentId);
-    const amount = directExpenseByCategoryId.get(category.id) ?? 0;
-    const childKey = normalizeFormulaIdentifierKey(category.name);
-    const parentKey = parent ? normalizeFormulaIdentifierKey(parent.name) : "";
-    if (parentKey && childKey) {
-      const fullKey = `${parentKey}_${childKey}`;
-      vars.set(fullKey, amount);
-      vars.set(`今月使った${fullKey}`, amount);
-      vars.set(`今月の${fullKey}`, amount);
-    }
-    if (childKey && !vars.has(childKey)) {
-      vars.set(childKey, amount);
-      vars.set(`今月使った${childKey}`, amount);
-      vars.set(`今月の${childKey}`, amount);
-    }
-  }
-
-  // 表示対象口座（`showBalance === true`・非アーカイブ、ロック貯金含む）の残高を登録
   for (const balance of balances) {
     if (balance.archived || !balance.showBalance) {
       continue;

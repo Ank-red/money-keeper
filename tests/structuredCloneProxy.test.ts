@@ -10,12 +10,12 @@ import type {
   ImportMappingRule,
   Transaction,
 } from "../src/core/types.ts";
-import type { safeDeepClone as safeDeepCloneFn } from "../src/states/ledgerHelpers.svelte.ts";
+import type { safeDeepClone as safeDeepCloneFn } from "../src/states/ledgerState.svelte.ts";
 
 let safeDeepClone: typeof safeDeepCloneFn;
 
 beforeAll(async () => {
-  const mod = await import("../src/states/ledgerHelpers.svelte.ts");
+  const mod = await import("../src/states/ledgerState.svelte.ts");
   safeDeepClone = mod.safeDeepClone;
 });
 

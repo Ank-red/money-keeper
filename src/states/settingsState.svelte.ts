@@ -5,10 +5,8 @@
  * サニタイズ済みカスタム CSS・メニューレイアウト設定・PBKDF2 PIN ロックを Dexie v2 に永続化する。
  */
 
-import {
-  type CssSanitizeResult,
-  sanitizeCustomCss,
-} from "../core/cssSanitizer.ts";
+import type { CssSanitizeResult } from "../core/cssSanitizer.ts";
+import { sanitizeCustomCss } from "../core/cssSanitizer.ts";
 import {
   createDefaultAppSettings,
   createDefaultCustomPages,
@@ -16,6 +14,7 @@ import {
   sanitizeAppSettings,
   validateAndNormalizeMenuLayout,
 } from "../core/db.ts";
+import type { PinLockoutState } from "../core/pinLock.ts";
 import {
   CACHE_KEY_PIN_LOCKOUT,
   createEmptyPinLockoutState,
@@ -23,20 +22,16 @@ import {
   getPinLockoutRemainingSeconds,
   isValidPinIterations,
   parsePinLockoutState,
-  type PinLockoutState,
   recordPinFailure,
   serializePinLockoutState,
   verifyPin,
 } from "../core/pinLock.ts";
 import type {
-  AppSettings,
-  CustomPage,
-  MenuLayoutConfig,
-  MenuLayoutItem,
-  ReducedMotionSetting,
-  ThemeModeSetting,
-} from "../core/types.ts";
-import { DEFAULT_SETTINGS_ID, DEFAULT_THEME_COLOR } from "../core/types.ts";
+  PinVerificationActionResult,
+  SettingsPersistenceAdapter,
+  SettingsStateOptions,
+  SettingsStorageLike,
+} from "../core/settingsStorage.ts";
 import {
   CACHE_KEY_PIN_ENABLED,
   CACHE_KEY_REDUCED_MOTION,
@@ -50,23 +45,20 @@ import {
   HEX_COLOR_PATTERN,
   parseReducedMotion,
   parseThemeMode,
-  type PinVerificationActionResult,
   readSafeStorage,
-  type SettingsPersistenceAdapter,
-  type SettingsStateOptions,
-  type SettingsStorageLike,
   writeSafeStorage,
-} from "../core/settingsHelpers.ts";
+} from "../core/settingsStorage.ts";
+import type {
+  AppSettings,
+  CustomPage,
+  MenuLayoutConfig,
+  MenuLayoutItem,
+  ReducedMotionSetting,
+  ThemeModeSetting,
+} from "../core/types.ts";
+import { DEFAULT_SETTINGS_ID, DEFAULT_THEME_COLOR } from "../core/types.ts";
 
-export {
-  CACHE_KEY_PIN_ENABLED,
-  type PinVerificationActionResult,
-  type SettingsPersistenceAdapter,
-  type SettingsStateOptions,
-  type SettingsStorageLike,
-  THEME_COLOR_PRESETS,
-} from "../core/settingsHelpers.ts";
-
+/** テーマ・アクセシビリティ・カスタム CSS・メニュー・PIN ロックのリアクティブ状態クラス */
 export class SettingsState {
   themeColor = $state<string>(DEFAULT_THEME_COLOR);
   themeMode = $state<ThemeModeSetting>("auto");
@@ -666,7 +658,7 @@ export class SettingsState {
     if (typeof document === "undefined" || typeof ui !== "function") {
       return;
     }
-    ui("mode", this.resolvedThemeMode);
+    void ui("mode", this.resolvedThemeMode);
     await ui("theme", this.themeColor);
     this.updateMetaThemeColor();
   }

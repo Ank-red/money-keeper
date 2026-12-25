@@ -18,10 +18,8 @@ import {
   validateRawEvents,
   validateTransactions,
 } from "./backupValidation.ts";
-import {
-  createDefaultAccountCategories,
-  type MoneyKeeperDatabase,
-} from "./db.ts";
+import type { MoneyKeeperDatabase } from "./db.ts";
+import { createDefaultAccountCategories } from "./db.ts";
 import type {
   Account,
   AccountCategory,

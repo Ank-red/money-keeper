@@ -2,12 +2,13 @@ import { beforeAll, describe, expect, test } from "bun:test";
 import { createMemoryStorage as createBaseMemoryStorage } from "@ankred/toolkit-dev/testing";
 import { createDefaultAppSettings } from "../src/core/db";
 import { createPinRecord } from "../src/core/pinLock";
-import type { AppSettings } from "../src/core/types";
 import type {
   SettingsPersistenceAdapter,
-  SettingsState as SettingsStateClass,
   SettingsStorageLike,
-} from "../src/states/settingsState.svelte";
+} from "../src/core/settingsStorage";
+import { CACHE_KEY_PIN_ENABLED } from "../src/core/settingsStorage";
+import type { AppSettings } from "../src/core/types";
+import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte";
 
 function createMemoryStorage(
   initial: Record<string, string> = {},
@@ -65,12 +66,11 @@ function createMemoryPersistence(initialSettings?: AppSettings): {
 }
 
 let SettingsStateCtor: typeof SettingsStateClass;
-let CACHE_KEY_PIN_ENABLED_VALUE: string;
+const CACHE_KEY_PIN_ENABLED_VALUE = CACHE_KEY_PIN_ENABLED;
 
 beforeAll(async () => {
   const mod = await import("../src/states/settingsState.svelte");
   SettingsStateCtor = mod.SettingsState;
-  CACHE_KEY_PIN_ENABLED_VALUE = mod.CACHE_KEY_PIN_ENABLED;
 });
 
 describe("settingsState: PIN 起動ロックと軽量キャッシュ同期", () => {

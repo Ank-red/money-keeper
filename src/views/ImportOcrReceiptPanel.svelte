@@ -4,10 +4,12 @@
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
   } from "../core/backup";
+  import type {
+    OcrDraftItem,
+    OcrEngineMode,
+  } from "../core/connectorOcrReceipt";
   import {
     loadLocalGeminiApiKey,
-    type OcrDraftItem,
-    type OcrEngineMode,
     ocrReceiptConnector,
     runGeminiVisionOcr,
     runLocalTesseractOcr,

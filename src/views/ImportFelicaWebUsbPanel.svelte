@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { FelicaReadSnapshot } from "../core/connectorFelicaWebUsb";
   import {
-    type FelicaReadSnapshot,
     felicaWebUsbConnector,
     isFelicaWebUsbSupported,
     parseFelicaHexDump,

@@ -9,7 +9,7 @@
     getVisibleDescription,
     getVisibleViaAccounts as resolveVisibleViaAccounts,
     RECONCILIATION_BADGE,
-  } from "./timelineHelpers.ts";
+  } from "../core/transactionDisplay.ts";
   import { calculateMonthlySummary } from "../core/balance.ts";
   import type {
     Category,

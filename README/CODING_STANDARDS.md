@@ -1,7 +1,7 @@
 # MoneyKeeper コーディング規約
 
 本ドキュメントは、MoneyKeeper 固有の設計基準・ディレクトリ責務・セキュリティ実装規約を定めます。
-全プロジェクト共通のルールは `../ankred-handler-one/standards/common.md` および `../ankred-handler-one/standards/stack-svelte-ts.md`（いずれもローカル並列配置時のみ参照）を正本とし、開発コマンドやリリース運用手順は [`DEVELOPMENT.md`](./DEVELOPMENT.md) を参照してください。
+全プロジェクト共通のルールは `../ankred-handler-one/README/common.md` および `../ankred-handler-one/README/web-svelte.md`（いずれもローカル並列配置時のみ参照）を正本とし、開発コマンドやリリース運用手順は [`DEVELOPMENT.md`](./DEVELOPMENT.md) を参照してください。
 
 ---
 

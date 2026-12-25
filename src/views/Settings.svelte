@@ -5,11 +5,9 @@
   import ImportMappingSection from "./SettingsImportMappingSection.svelte";
   import MenuLayoutSection from "./SettingsMenuLayoutSection.svelte";
   import PinLockSection from "./SettingsPinLockSection.svelte";
+  import { THEME_COLOR_PRESETS } from "../core/settingsStorage";
   import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
-  import {
-    settingsState,
-    THEME_COLOR_PRESETS,
-  } from "../states/settingsState.svelte";
+  import { settingsState } from "../states/settingsState.svelte";
 
   const themeModeOptions: readonly {
     value: ThemeModeSetting;

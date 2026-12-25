@@ -17,11 +17,8 @@ import {
   parseCategoryNameSpec,
 } from "../src/core/importMapping";
 import { previewRawEventImport } from "../src/core/reconciler";
-import {
-  DEFAULT_ACCOUNT_CATEGORY_IDS,
-  type ImportMappingRule,
-  type RawEvent,
-} from "../src/core/types";
+import type { ImportMappingRule, RawEvent } from "../src/core/types";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
 
 const NOW = "2026-12-10T09:00:00.000Z";
 

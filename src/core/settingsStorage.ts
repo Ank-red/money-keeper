@@ -1,5 +1,5 @@
 /**
- * アプリ設定状態管理の共通型・定数・ストレージ／環境判定ヘルパー
+ * アプリ設定の軽量ストレージキャッシュ・永続化アダプター契約・OS 環境判定モジュール
  */
 
 import { db, initializeDatabase } from "./db.ts";
@@ -12,14 +12,18 @@ import type {
 } from "./types.ts";
 import { DEFAULT_SETTINGS_ID } from "./types.ts";
 
-/** テーマモード初期描画ちらつき防止用の軽量キャッシュキー */
+/** テーマカラー初期描画ちらつき防止用の軽量キャッシュキー */
 export const CACHE_KEY_THEME_COLOR = "mk:theme-color";
+/** テーマモード初期描画ちらつき防止用の軽量キャッシュキー */
 export const CACHE_KEY_THEME_MODE = "mk:theme-mode";
+/** 動き軽減設定の軽量キャッシュキー */
 export const CACHE_KEY_REDUCED_MOTION = "mk:reduced-motion";
 /** PIN ロック有効時の起動直後チラつき防止用の軽量真偽値フラグキャッシュキー */
 export const CACHE_KEY_PIN_ENABLED = "mk:pin-enabled";
+/** カスタム CSS 注入用 `<style>` 要素の固定 ID */
 export const CUSTOM_CSS_STYLE_ELEMENT_ID = "mk-custom-css";
 
+/** 6 桁 HEX カラー文字列の検証パターン */
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** localStorage 互換の最小ストレージ抽象 */
@@ -43,6 +47,7 @@ export interface SettingsStateOptions {
   now?: () => number;
 }
 
+/** Dexie 標準データベースを使用する既定の設定永続化アダプター */
 export const DEFAULT_PERSISTENCE: SettingsPersistenceAdapter = {
   initializeDatabase: () => initializeDatabase(),
   getAppSettings: () => db.appSettings.get(DEFAULT_SETTINGS_ID),
@@ -157,5 +162,3 @@ export function getSystemReducedMotionPreference(): boolean {
   }
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
-
-/** テーマ・アクセシビリティ・カスタム CSS・メニュー・PIN ロックのリアクティブ状態クラス */

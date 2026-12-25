@@ -13,12 +13,9 @@ import {
   filterTransactionsByMonth,
 } from "../src/core/balance";
 import { createDefaultAccountCategories } from "../src/core/db";
+import type { Account, Budget, Category, Transaction } from "../src/core/types";
 import {
-  type Account,
-  type Budget,
-  type Category,
   DEFAULT_ACCOUNT_CATEGORY_IDS,
-  type Transaction,
   UNCATEGORIZED_CATEGORY_ID,
 } from "../src/core/types";
 
@@ -444,8 +441,10 @@ describe("balance: 日別収支集計と数式変数マップ構築", () => {
       extendedAccounts,
       sampleTransactions,
       sampleCategories,
-      "2026-04",
-      sampleAccountCategories,
+      {
+        yearMonth: "2026-04",
+        accountCategories: sampleAccountCategories,
+      },
     );
     expect(vars.get("総残高")).toBe(535_000);
     expect(vars.get("total_assets")).toBe(535_000);

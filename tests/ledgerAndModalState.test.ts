@@ -1,36 +1,34 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createMemoryStorage } from "@ankred/toolkit-dev/testing";
 import { serializeBackupJson } from "../src/core/backup";
+import type { MoneyKeeperDatabase } from "../src/core/db";
 import {
   createDefaultAccountCategories,
   createDefaultAccounts,
   createDefaultAppSettings,
   createDefaultCategories,
   createDefaultCustomPages,
-  type MoneyKeeperDatabase,
 } from "../src/core/db";
+import { reorderAccountList } from "../src/core/ledgerCatalog";
 import { createPinRecord } from "../src/core/pinLock";
-import {
-  type Account,
-  type AccountCategory,
-  type AppSettings,
-  type Budget,
-  type Category,
-  type CustomPage,
-  DEFAULT_ACCOUNT_CATEGORY_IDS,
-  type ImportMappingRule,
-  type RawEvent,
-  type Transaction,
+import type { SettingsPersistenceAdapter } from "../src/core/settingsStorage";
+import type {
+  Account,
+  AccountCategory,
+  AppSettings,
+  Budget,
+  Category,
+  CustomPage,
+  ImportMappingRule,
+  RawEvent,
+  Transaction,
 } from "../src/core/types";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
 import type {
   LedgerState as LedgerStateClass,
-  reorderAccountList as reorderAccountListFn,
   safeDeepClone as safeDeepCloneFn,
 } from "../src/states/ledgerState.svelte";
-import type {
-  SettingsPersistenceAdapter,
-  SettingsState as SettingsStateClass,
-} from "../src/states/settingsState.svelte";
+import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte";
 import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionDialogState.svelte";
 
 const NOW = "2026-12-08T00:00:00.000Z";
@@ -167,7 +165,6 @@ let SettingsStateCtor: typeof SettingsStateClass;
 let TransactionModalStateCtor: typeof TransactionModalStateClass;
 let sharedLedgerState: LedgerStateClass;
 let safeDeepClone: typeof safeDeepCloneFn;
-let reorderAccountList: typeof reorderAccountListFn;
 
 beforeAll(async () => {
   const settingsMod = await import("../src/states/settingsState.svelte");
@@ -178,7 +175,6 @@ beforeAll(async () => {
   LedgerStateCtor = ledgerMod.LedgerState;
   sharedLedgerState = ledgerMod.ledgerState;
   safeDeepClone = ledgerMod.safeDeepClone;
-  reorderAccountList = ledgerMod.reorderAccountList;
   TransactionModalStateCtor = modalMod.TransactionModalState;
 });
 
@@ -408,17 +404,17 @@ describe("[MK-11][MK-19] アーカイブ非表示時の口座並び替え・予�
       },
     ];
 
-    const movedUp = reorderAccountList(accounts, "a2", "up", true, NOW);
+    const movedUp = reorderAccountList(accounts, "a2", "up", {
+      visibleOnly: true,
+      now: NOW,
+    });
     expect(movedUp?.map((a) => a.id)).toEqual(["a2", "a-arch", "a1"]);
     expect(movedUp?.map((a) => a.sortOrder)).toEqual([0, 1, 2]);
 
-    const movedBackDown = reorderAccountList(
-      movedUp ?? [],
-      "a2",
-      "down",
-      true,
-      NOW,
-    );
+    const movedBackDown = reorderAccountList(movedUp ?? [], "a2", "down", {
+      visibleOnly: true,
+      now: NOW,
+    });
     expect(movedBackDown?.map((a) => a.id)).toEqual(["a1", "a-arch", "a2"]);
   });
 

@@ -1,5 +1,5 @@
 /**
- * MoneyKeeper 非破壊名寄せ・振替チェーン統合エンジン（公開エントリ＆8 段階オーケストレーター）
+ * MoneyKeeper 非破壊名寄せ・振替チェーン統合エンジン（8 段階オーケストレーター・手動分割／統合）
  *
  * 1. 同一決済の重複明細名寄せ（Step 1）
  * 2. 通過枠・名目マージ口座経由の 3 段チャージ統合（Step 2）
@@ -11,61 +11,44 @@
  * 8. 相手不在の単独 `振替=1` の片側振替化（Step 8）
  */
 
+import { runStep4PassthroughDiscounts } from "./reconcilerDiscount.ts";
+import {
+  pickRicherString,
+  rawEventToTransaction,
+} from "./reconcilerMatching.ts";
+import type {
+  ImportReconcilePreview,
+  MergeTransactionsOptions,
+  ReconcileContext,
+  ReconcileOptions,
+  ReconcileResult,
+  SplitTransactionOptions,
+} from "./reconcilerModel.ts";
+import {
+  buildSourceExternalIdKey,
+  collectActiveImportedRawEventKeys,
+  DEFAULT_TRANSFER_KEYWORDS,
+  sanitizeDescriptionAgainstPayee,
+} from "./reconcilerModel.ts";
+import {
+  runStep2PassthroughCharge,
+  runStep5MergeDetailChain,
+} from "./reconcilerPassthrough.ts";
+import {
+  runStep1Duplicates,
+  runStep3ExplicitTransferPairs,
+  runStep6KeywordTransferPairs,
+  runStep7MultiHopTransferChain,
+  runStep8OrphanSingleTransfers,
+} from "./reconcilerTransfer.ts";
 import type {
   Account,
   AccountCategory,
   RawEvent,
   Transaction,
 } from "./types.ts";
-import {
-  buildSourceExternalIdKey,
-  collectActiveImportedRawEventKeys,
-  DEFAULT_TRANSFER_KEYWORDS,
-  type ImportReconcilePreview,
-  type MergeTransactionsOptions,
-  type ReconcileContext,
-  type ReconcileOptions,
-  type ReconcileResult,
-  sanitizeDescriptionAgainstPayee,
-  type SplitTransactionOptions,
-} from "./reconcilerHelpers.ts";
-import {
-  runStep1Duplicates,
-  runStep2PassthroughCharge,
-  runStep3ExplicitTransferPairs,
-} from "./reconcilerStepsEarly.ts";
-import {
-  pickRicherString,
-  rawEventToTransaction,
-} from "./reconcilerMatching.ts";
-import { runStep4PassthroughDiscounts } from "./reconcilerStepsDiscount.ts";
-import {
-  runStep5MergeDetailChain,
-  runStep6KeywordTransferPairs,
-  runStep7MultiHopTransferChain,
-  runStep8OrphanSingleTransfers,
-} from "./reconcilerStepsLate.ts";
 
-export {
-  type ActiveImportedRawEventKeys,
-  buildSourceExternalIdKey,
-  collectActiveImportedRawEventKeys,
-  type ImportReconcilePreview,
-  isRawEventAlreadyImported,
-  type MergeTransactionsOptions,
-  type ReconcileOptions,
-  type ReconcileResult,
-  type SplitTransactionOptions,
-} from "./reconcilerHelpers.ts";
-export {
-  filterViaAccountsForDisplay,
-  findOrphanRawEvents,
-  rawEventToTransaction,
-} from "./reconcilerMatching.ts";
-
-/**
- * 取引一覧に対し、8 段階の名寄せ・割引相殺・デビット連鎖・振替統合を実行する（非破壊・純粋関数）
- */
+/** 取引一覧に対し、8 段階の名寄せ・割引相殺・デビット連鎖・振替統合を実行する（非破壊・純粋関数） */
 export function reconcileTransactions(
   inputTransactions: readonly Transaction[],
   rawEventsById: ReadonlyMap<string, RawEvent> = new Map(),
@@ -104,29 +87,20 @@ export function reconcileTransactions(
   working = s1.transactions;
   duplicatesMergedCount += s1.mergedCount;
 
-  const s2 = runStep2PassthroughCharge(working, ctx);
-  working = s2.transactions;
-  transferChainsMergedCount += s2.mergedCount;
+  const transferStages = [
+    runStep2PassthroughCharge,
+    runStep3ExplicitTransferPairs,
+    runStep4PassthroughDiscounts,
+    runStep5MergeDetailChain,
+    runStep6KeywordTransferPairs,
+    runStep7MultiHopTransferChain,
+  ] as const;
 
-  const s3 = runStep3ExplicitTransferPairs(working, ctx);
-  working = s3.transactions;
-  transferChainsMergedCount += s3.mergedCount;
-
-  const s4 = runStep4PassthroughDiscounts(working, ctx);
-  working = s4.transactions;
-  transferChainsMergedCount += s4.mergedCount;
-
-  const s5 = runStep5MergeDetailChain(working, ctx);
-  working = s5.transactions;
-  transferChainsMergedCount += s5.mergedCount;
-
-  const s6 = runStep6KeywordTransferPairs(working, ctx);
-  working = s6.transactions;
-  transferChainsMergedCount += s6.mergedCount;
-
-  const s7 = runStep7MultiHopTransferChain(working, ctx);
-  working = s7.transactions;
-  transferChainsMergedCount += s7.mergedCount;
+  for (const runStage of transferStages) {
+    const stageRes = runStage(working, ctx);
+    working = stageRes.transactions;
+    transferChainsMergedCount += stageRes.mergedCount;
+  }
 
   working = runStep8OrphanSingleTransfers(working, ctx);
 
@@ -137,18 +111,13 @@ export function reconcileTransactions(
   };
 }
 
-/**
- * 新規 `RawEvent` 群と既存台帳との差分・名寄せ候補をプレビュー計算する
- */
+/** 新規 `RawEvent` 群と既存台帳との差分・名寄せ候補をプレビュー計算する */
 export function previewRawEventImport(
   incomingRawEvents: readonly RawEvent[],
   existingTransactions: readonly Transaction[],
   existingRawEvents: readonly RawEvent[],
   options: ReconcileOptions = {},
 ): ImportReconcilePreview {
-  // 現在有効な取引（splitTransaction 後を含む）が参照している RawEvent ID とその [source, externalId] を重複スキップ対象にする
-  // これにより、ユーザーが手動編集した既存取引のカテゴリ・メモを保護しつつ、
-  // 取引が手動削除された後に残った孤立 RawEvent は再取り込み救済できる
   const { referencedRawEventIds, activeSourceExtKeys } =
     collectActiveImportedRawEventKeys(existingTransactions, existingRawEvents);
 
@@ -177,7 +146,6 @@ export function previewRawEventImport(
     acceptedRawEvents.push(raw);
   }
 
-  // 新規取り込み対象が 0 件なら既存台帳への再名寄せを行わず即座に空差分を返す
   if (acceptedRawEvents.length === 0) {
     return {
       transactionsToCreate: [],
@@ -191,12 +159,8 @@ export function previewRawEventImport(
   }
 
   const allRawEventsById = new Map<string, RawEvent>();
-  for (const r of existingRawEvents) {
-    allRawEventsById.set(r.id, r);
-  }
-  for (const r of acceptedRawEvents) {
-    allRawEventsById.set(r.id, r);
-  }
+  for (const r of existingRawEvents) allRawEventsById.set(r.id, r);
+  for (const r of acceptedRawEvents) allRawEventsById.set(r.id, r);
 
   const incomingTransactions = acceptedRawEvents.map((raw) =>
     rawEventToTransaction(raw, {
@@ -244,11 +208,7 @@ export function previewRawEventImport(
   };
 }
 
-/**
- * 統合された取引を手動解除し、元の各 `RawEvent` に基づく個別取引一覧へ分解する
- *
- * 元の `RawEvent` 自体は非破壊で保持され、分解後の取引には `skipAutoReconcile: true` が付与される。
- */
+/** 統合された取引を手動解除し、元の各 `RawEvent` に基づく個別取引一覧へ分解する */
 export function splitTransaction(
   transaction: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -260,19 +220,7 @@ export function splitTransaction(
     .map((id) => rawEventsById.get(id))
     .filter((ev): ev is RawEvent => ev !== undefined);
 
-  if (resolvedRawEvents.length <= 1) {
-    if (resolvedRawEvents.length === 1) {
-      const single = resolvedRawEvents[0];
-      return [
-        rawEventToTransaction(single, {
-          defaultAccountId: options.defaultAccountId ?? transaction.accountId,
-          categories: options.categories,
-          transactionId: transaction.id,
-          now,
-          skipAutoReconcile: true,
-        }),
-      ];
-    }
+  if (resolvedRawEvents.length === 0) {
     return [
       {
         ...transaction,
@@ -295,9 +243,7 @@ export function splitTransaction(
   );
 }
 
-/**
- * ユーザーが選択した複数取引を手動で 1 件の取引へ再統合する
- */
+/** ユーザーが選択した複数取引を手動で 1 件の取引へ再統合する */
 export function mergeTransactions(
   transactionsToMerge: readonly Transaction[],
   options: MergeTransactionsOptions = {},
@@ -322,9 +268,7 @@ export function mergeTransactions(
   let earliestDate = primary.date;
 
   for (const tx of transactionsToMerge) {
-    if (tx.date < earliestDate) {
-      earliestDate = tx.date;
-    }
+    if (tx.date < earliestDate) earliestDate = tx.date;
     mergedPayee = pickRicherString(mergedPayee, tx.payee);
     mergedDescription = pickRicherString(mergedDescription, tx.description);
     mergedCategoryId = mergedCategoryId ?? tx.categoryId;

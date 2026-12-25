@@ -170,7 +170,7 @@ function getFelicaProcessLabel(
       return "IC カードチャージ";
     case "refund":
       return "払い戻し・返金";
-    default:
+    case "other":
       return "IC カード利用";
   }
 }
@@ -363,6 +363,116 @@ async function sendRcS380Command(
   return extracted;
 }
 
+async function initializeRcS380AndPollIdm(
+  device: WebUsbDeviceLike,
+  outEndpoint: number,
+  inEndpoint: number,
+): Promise<Uint8Array> {
+  await device.transferOut(outEndpoint, RC_S380_ACK_FRAME);
+  await sendRcS380Command(
+    device,
+    outEndpoint,
+    inEndpoint,
+    new Uint8Array([0xd6, 0x2a, 0x01]),
+  );
+  await sendRcS380Command(
+    device,
+    outEndpoint,
+    inEndpoint,
+    new Uint8Array([0xd6, 0x00, 0x01, 0x01, 0x0f, 0x01]),
+  );
+  await sendRcS380Command(
+    device,
+    outEndpoint,
+    inEndpoint,
+    new Uint8Array([
+      0xd6, 0x02, 0x00, 0x18, 0x01, 0x01, 0x02, 0x01, 0x03, 0x00, 0x04, 0x00,
+      0x05, 0x00, 0x06, 0x00, 0x07, 0x08, 0x08, 0x00, 0x09, 0x00, 0x0a, 0x00,
+      0x0b, 0x00, 0x0c, 0x00, 0x0e, 0x04, 0x0f, 0x00, 0x10, 0x00, 0x11, 0x00,
+      0x12, 0x00, 0x13, 0x06,
+    ]),
+  );
+
+  const pollCmd = new Uint8Array([
+    0xd6,
+    0x04,
+    0x6e,
+    0x00,
+    0x06,
+    0x00,
+    CYBERNE_SYSTEM_CODE[0],
+    CYBERNE_SYSTEM_CODE[1],
+    0x01,
+    0x00,
+  ]);
+  const pollRes = await sendRcS380Command(
+    device,
+    outEndpoint,
+    inEndpoint,
+    pollCmd,
+  );
+  const pollIdx = pollRes.indexOf(0x01);
+  if (pollIdx < 0 || pollIdx + 9 > pollRes.length) {
+    throw new Error(
+      "カードリーダー上に交通系 IC カードが検出されませんでした。カードをかざした状態で再試行してください。",
+    );
+  }
+  return pollRes.slice(pollIdx + 1, pollIdx + 9);
+}
+
+async function readRcS380CyberneHistoryBlocks(
+  device: WebUsbDeviceLike,
+  outEndpoint: number,
+  inEndpoint: number,
+  idm: Uint8Array,
+): Promise<Uint8Array[]> {
+  const rawBlocks: Uint8Array[] = [];
+  for (let startBlock = 0; startBlock < MAX_HISTORY_BLOCKS; startBlock += 4) {
+    const count = Math.min(4, MAX_HISTORY_BLOCKS - startBlock);
+    const felicaFrame = new Uint8Array(14 + count * 2);
+    felicaFrame[0] = felicaFrame.length;
+    felicaFrame[1] = 0x06;
+    felicaFrame.set(idm, 2);
+    felicaFrame[10] = 0x01;
+    felicaFrame[11] = CYBERNE_HISTORY_SERVICE_CODE_LE[0];
+    felicaFrame[12] = CYBERNE_HISTORY_SERVICE_CODE_LE[1];
+    felicaFrame[13] = count;
+    for (let b = 0; b < count; b++) {
+      felicaFrame[14 + b * 2] = 0x80;
+      felicaFrame[15 + b * 2] = startBlock + b;
+    }
+
+    const cmd = new Uint8Array(4 + felicaFrame.length);
+    cmd[0] = 0xd6;
+    cmd[1] = 0x04;
+    cmd[2] = 0x6e;
+    cmd[3] = 0x00;
+    cmd.set(felicaFrame, 4);
+
+    const readRes = await sendRcS380Command(
+      device,
+      outEndpoint,
+      inEndpoint,
+      cmd,
+    );
+    const resCodeIdx = readRes.indexOf(0x07);
+    if (resCodeIdx < 0 || resCodeIdx + 12 > readRes.length) break;
+    if (readRes[resCodeIdx + 9] !== 0x00 || readRes[resCodeIdx + 10] !== 0x00) {
+      break;
+    }
+    const numBlocks = readRes[resCodeIdx + 11];
+    const dataStart = resCodeIdx + 12;
+    for (let b = 0; b < numBlocks; b++) {
+      const offset = dataStart + b * 16;
+      if (offset + 16 <= readRes.length) {
+        rawBlocks.push(readRes.slice(offset, offset + 16));
+      }
+    }
+    if (numBlocks < count) break;
+  }
+  return rawBlocks;
+}
+
 /**
  * WebUSB 経由で Sony PaSoRi RC-S380 に接続し、交通系 IC カードの平文履歴を読み取る
  */
@@ -400,114 +510,19 @@ export async function readFelicaViaWebUsb(
       throw new Error("USB 通信エンドポイントの取得に失敗しました。");
     }
 
-    // 1. ACK + SetCommandType (0x01) + InSetRF (FeliCa 212kbps) + InSetProtocol
-    await device.transferOut(outEp.endpointNumber, RC_S380_ACK_FRAME);
-    await sendRcS380Command(
+    const idm = await initializeRcS380AndPollIdm(
       device,
       outEp.endpointNumber,
       inEp.endpointNumber,
-      new Uint8Array([0xd6, 0x2a, 0x01]),
     );
-    await sendRcS380Command(
-      device,
-      outEp.endpointNumber,
-      inEp.endpointNumber,
-      new Uint8Array([0xd6, 0x00, 0x01, 0x01, 0x0f, 0x01]),
-    );
-    await sendRcS380Command(
-      device,
-      outEp.endpointNumber,
-      inEp.endpointNumber,
-      new Uint8Array([
-        0xd6, 0x02, 0x00, 0x18, 0x01, 0x01, 0x02, 0x01, 0x03, 0x00, 0x04, 0x00,
-        0x05, 0x00, 0x06, 0x00, 0x07, 0x08, 0x08, 0x00, 0x09, 0x00, 0x0a, 0x00,
-        0x0b, 0x00, 0x0c, 0x00, 0x0e, 0x04, 0x0f, 0x00, 0x10, 0x00, 0x11, 0x00,
-        0x12, 0x00, 0x13, 0x06,
-      ]),
-    );
-
-    // 2. Polling (0x00) for Cyberne System Code 0x0003
-    const pollCmd = new Uint8Array([
-      0xd6,
-      0x04,
-      0x6e,
-      0x00,
-      0x06,
-      0x00,
-      CYBERNE_SYSTEM_CODE[0],
-      CYBERNE_SYSTEM_CODE[1],
-      0x01,
-      0x00,
-    ]);
-    const pollRes = await sendRcS380Command(
-      device,
-      outEp.endpointNumber,
-      inEp.endpointNumber,
-      pollCmd,
-    );
-    // 応答の中から 0x01 (Polling response code) を探して 8 バイト IDm を抽出
-    const pollIdx = pollRes.indexOf(0x01);
-    if (pollIdx < 0 || pollIdx + 9 > pollRes.length) {
-      throw new Error(
-        "カードリーダー上に交通系 IC カードが検出されませんでした。カードをかざした状態で再試行してください。",
-      );
-    }
-    const idm = pollRes.slice(pollIdx + 1, pollIdx + 9);
     const cardKeyHash = await hashFelicaIdm(idm);
+    const rawBlocks = await readRcS380CyberneHistoryBlocks(
+      device,
+      outEp.endpointNumber,
+      inEp.endpointNumber,
+      idm,
+    );
 
-    // 3. Read Without Encryption (0x06) で履歴ブロックを 4 件ずつ最大 20 件取得
-    const rawBlocks: Uint8Array[] = [];
-    for (let startBlock = 0; startBlock < MAX_HISTORY_BLOCKS; startBlock += 4) {
-      const count = Math.min(4, MAX_HISTORY_BLOCKS - startBlock);
-      const felicaFrame = new Uint8Array(14 + count * 2);
-      felicaFrame[0] = felicaFrame.length;
-      felicaFrame[1] = 0x06; // Read Without Encryption
-      felicaFrame.set(idm, 2);
-      felicaFrame[10] = 0x01; // Service count = 1
-      felicaFrame[11] = CYBERNE_HISTORY_SERVICE_CODE_LE[0];
-      felicaFrame[12] = CYBERNE_HISTORY_SERVICE_CODE_LE[1];
-      felicaFrame[13] = count;
-      for (let b = 0; b < count; b++) {
-        felicaFrame[14 + b * 2] = 0x80; // 2-byte block list element
-        felicaFrame[15 + b * 2] = startBlock + b;
-      }
-
-      const cmd = new Uint8Array(4 + felicaFrame.length);
-      cmd[0] = 0xd6;
-      cmd[1] = 0x04;
-      cmd[2] = 0x6e;
-      cmd[3] = 0x00;
-      cmd.set(felicaFrame, 4);
-
-      const readRes = await sendRcS380Command(
-        device,
-        outEp.endpointNumber,
-        inEp.endpointNumber,
-        cmd,
-      );
-      const resCodeIdx = readRes.indexOf(0x07);
-      if (resCodeIdx < 0 || resCodeIdx + 12 > readRes.length) {
-        break;
-      }
-      const statusFlag1 = readRes[resCodeIdx + 9];
-      const statusFlag2 = readRes[resCodeIdx + 10];
-      if (statusFlag1 !== 0x00 || statusFlag2 !== 0x00) {
-        break;
-      }
-      const numBlocks = readRes[resCodeIdx + 11];
-      const dataStart = resCodeIdx + 12;
-      for (let b = 0; b < numBlocks; b++) {
-        const offset = dataStart + b * 16;
-        if (offset + 16 <= readRes.length) {
-          rawBlocks.push(readRes.slice(offset, offset + 16));
-        }
-      }
-      if (numBlocks < count) {
-        break;
-      }
-    }
-
-    // RF OFF
     await sendRcS380Command(
       device,
       outEp.endpointNumber,

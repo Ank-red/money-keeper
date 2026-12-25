@@ -7,13 +7,12 @@
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
   } from "../core/backup";
-  import {
-    CSV_PRESETS,
-    type CsvColumnMapping,
-    type CsvEncodingSetting,
-    type CsvPresetId,
-    csvImporter,
+  import type {
+    CsvColumnMapping,
+    CsvEncodingSetting,
+    CsvPresetId,
   } from "../core/importerCsv";
+  import { CSV_PRESETS, csvImporter } from "../core/importerCsv";
   import { emailImporter } from "../core/importerEmail";
   import type { ImporterResult } from "../core/importerTypes";
   import type { RawEvent } from "../core/types";

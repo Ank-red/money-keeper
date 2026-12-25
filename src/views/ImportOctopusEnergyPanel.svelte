@@ -4,10 +4,10 @@
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
   } from "../core/backup";
+  import type { OctopusEnergyDataset } from "../core/connectorOctopusEnergy";
   import {
     fetchOctopusEnergyDataset,
     loadOctopusLocalConfig,
-    type OctopusEnergyDataset,
     octopusEnergyConnector,
     parseOctopusJsonFallback,
     saveOctopusLocalConfig,

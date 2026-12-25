@@ -5,16 +5,24 @@
  * クリーンな単一スキーマと初回シード・締め出し防止正規化を提供する。
  */
 
-import Dexie, { type EntityTable } from "dexie";
+import type { EntityTable } from "dexie";
+import Dexie from "dexie";
 import { sanitizeCustomCss } from "./cssSanitizer";
 import { isValidPinIterations } from "./pinLock";
+import type {
+  Account,
+  AccountCategory,
+  AppSettings,
+  Budget,
+  Category,
+  CustomPage,
+  ImportMappingRule,
+  MenuLayoutConfig,
+  MenuLayoutItem,
+  RawEvent,
+  Transaction,
+} from "./types";
 import {
-  type Account,
-  type AccountCategory,
-  type AppSettings,
-  type Budget,
-  type Category,
-  type CustomPage,
   DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_ACCOUNT_IDS,
   DEFAULT_CATEGORY_IDS,
@@ -23,11 +31,6 @@ import {
   DEFAULT_MENU_LAYOUT_ITEMS,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
-  type ImportMappingRule,
-  type MenuLayoutConfig,
-  type MenuLayoutItem,
-  type RawEvent,
-  type Transaction,
 } from "./types";
 
 /** データベース名（新スキーマ用に分離し旧開発端末 DB との競合を防止） */
@@ -198,9 +201,59 @@ export function createDefaultMenuLayoutConfig(
   };
 }
 
+function normalizeRawMenuLayoutItems(
+  rawItems: readonly MenuLayoutItem[] | undefined,
+  baseById: ReadonlyMap<string, MenuLayoutItem>,
+): { normalizedItems: MenuLayoutItem[]; seenIds: Set<string> } {
+  const seenIds = new Set<string>();
+  const normalizedItems: MenuLayoutItem[] = [];
+  if (!Array.isArray(rawItems) || rawItems.length === 0) {
+    return { normalizedItems, seenIds };
+  }
+
+  for (const entry of rawItems) {
+    if (!entry || typeof entry.id !== "string" || seenIds.has(entry.id)) {
+      continue;
+    }
+    const base = baseById.get(entry.id);
+    if (!base) continue;
+
+    seenIds.add(entry.id);
+    const customLabel =
+      typeof entry.label === "string" && entry.label.trim().length > 0
+        ? entry.label.trim()
+        : base.label;
+    const customIcon =
+      typeof entry.icon === "string" && entry.icon.trim().length > 0
+        ? entry.icon.trim()
+        : base.icon;
+
+    normalizedItems.push({
+      id: base.id,
+      path: base.path,
+      label: base.isCustomPage ? base.label : customLabel,
+      icon: base.isCustomPage ? base.icon : customIcon,
+      showInTabBar:
+        typeof entry.showInTabBar === "boolean"
+          ? entry.showInTabBar
+          : base.showInTabBar,
+      showInLeftDrawer:
+        typeof entry.showInLeftDrawer === "boolean"
+          ? entry.showInLeftDrawer
+          : base.showInLeftDrawer,
+      showInRightDrawer:
+        typeof entry.showInRightDrawer === "boolean"
+          ? entry.showInRightDrawer
+          : base.showInRightDrawer,
+      sortOrder: normalizedItems.length,
+      isCustomPage: base.isCustomPage,
+    });
+  }
+  return { normalizedItems, seenIds };
+}
+
 /**
- * メニューレイアウト設定を標準項目＋カスタムページと整合させ、
- * 締め出し防止の不変条件を強制する純粋関数
+ * メニューレイアウトを検証・正規化する
  *
  * 不変条件 1: `enableTabBar` / `enableLeftDrawer` / `enableRightDrawer` のうち最低 1 つは `true`
  * 不変条件 2: 有効（`true`）な系統の中に `id === "settings"` が表示 ON の箇所が最低 1 つあること
@@ -215,65 +268,25 @@ export function validateAndNormalizeMenuLayout(
     typeof raw?.enableTabBar === "boolean"
       ? raw.enableTabBar
       : defaultConfig.enableTabBar;
-  let enableLeftDrawer =
+  const enableLeftDrawer =
     typeof raw?.enableLeftDrawer === "boolean"
       ? raw.enableLeftDrawer
       : defaultConfig.enableLeftDrawer;
-  let enableRightDrawer =
+  const enableRightDrawer =
     typeof raw?.enableRightDrawer === "boolean"
       ? raw.enableRightDrawer
       : defaultConfig.enableRightDrawer;
 
-  // 不変条件 1: 3 系統すべて OFF は禁止（下タブバーを安全側で ON に補正）
   if (!enableTabBar && !enableLeftDrawer && !enableRightDrawer) {
     enableTabBar = true;
   }
 
   const baseItems = buildDefaultMenuItemsForPages(customPages);
   const baseById = new Map(baseItems.map((item) => [item.id, item]));
-  const seenIds = new Set<string>();
-  const normalizedItems: MenuLayoutItem[] = [];
-
-  if (Array.isArray(raw?.items) && raw.items.length > 0) {
-    for (const entry of raw.items) {
-      if (!entry || typeof entry.id !== "string" || seenIds.has(entry.id)) {
-        continue;
-      }
-      const base = baseById.get(entry.id);
-      if (!base) {
-        continue;
-      }
-      seenIds.add(entry.id);
-      normalizedItems.push({
-        id: base.id,
-        path: base.path,
-        label: base.isCustomPage
-          ? base.label
-          : typeof entry.label === "string" && entry.label.trim().length > 0
-            ? entry.label.trim()
-            : base.label,
-        icon: base.isCustomPage
-          ? base.icon
-          : typeof entry.icon === "string" && entry.icon.trim().length > 0
-            ? entry.icon.trim()
-            : base.icon,
-        showInTabBar:
-          typeof entry.showInTabBar === "boolean"
-            ? entry.showInTabBar
-            : base.showInTabBar,
-        showInLeftDrawer:
-          typeof entry.showInLeftDrawer === "boolean"
-            ? entry.showInLeftDrawer
-            : base.showInLeftDrawer,
-        showInRightDrawer:
-          typeof entry.showInRightDrawer === "boolean"
-            ? entry.showInRightDrawer
-            : base.showInRightDrawer,
-        sortOrder: normalizedItems.length,
-        isCustomPage: base.isCustomPage,
-      });
-    }
-  }
+  const { normalizedItems, seenIds } = normalizeRawMenuLayoutItems(
+    raw?.items,
+    baseById,
+  );
 
   // 未登録の初期ホームは先頭、それ以外の不足項目・新規カスタムページは末尾へ補完
   const missingHead: MenuLayoutItem[] = [];
@@ -709,9 +722,7 @@ async function seedInitialData(
 
 let defaultDbInitPromise: Promise<void> | null = null;
 
-/**
- * データベースを初期化する（初期シードを実行）
- */
+/** データベースを初期化する（初期シードを実行） */
 export async function initializeDatabase(
   database: MoneyKeeperDatabase = db,
 ): Promise<void> {
@@ -724,13 +735,10 @@ export async function initializeDatabase(
     }
     return defaultDbInitPromise;
   }
-
   await seedInitialData(database);
 }
 
-/**
- * 同一 `(yearMonth, categoryId)` スコープに一致する既存予算を検索する
- */
+/** 同一 `(yearMonth, categoryId)` スコープに一致する既存予算を検索する */
 export function findMatchingBudget(
   budgets: readonly Budget[],
   categoryId: string | undefined,
@@ -745,9 +753,7 @@ export function findMatchingBudget(
   );
 }
 
-/**
- * 同一 `(yearMonth, categoryId)` の重複レコード作成を防ぎつつ予算を upsert 保存する
- */
+/** 同一 `(yearMonth, categoryId)` の重複レコード作成を防ぎつつ予算を upsert 保存する */
 export async function upsertBudgetRecord(
   database: MoneyKeeperDatabase,
   input: {
@@ -775,13 +781,7 @@ export async function upsertBudgetRecord(
     const removedDuplicateIds = sameScope
       .map((b) => b.id)
       .filter((id) => id !== targetId);
-
-    const saved: Budget = {
-      id: targetId,
-      categoryId,
-      yearMonth,
-      limitAmount,
-    };
+    const saved: Budget = { id: targetId, categoryId, yearMonth, limitAmount };
 
     if (removedDuplicateIds.length > 0) {
       await database.budgets.bulkDelete(removedDuplicateIds);
