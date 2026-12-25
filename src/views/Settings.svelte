@@ -5,11 +5,9 @@
   import ImportMappingSection from "./SettingsImportMappingSection.svelte";
   import MenuLayoutSection from "./SettingsMenuLayoutSection.svelte";
   import PinLockSection from "./SettingsPinLockSection.svelte";
+  import { THEME_COLOR_PRESETS } from "../core/settingsStorage";
   import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
-  import {
-    settingsState,
-    THEME_COLOR_PRESETS,
-  } from "../states/settingsState.svelte";
+  import { settingsState } from "../states/settingsState.svelte";
 
   const themeModeOptions: readonly {
     value: ThemeModeSetting;
@@ -100,7 +98,7 @@
   <h3 class="center-align no-margin">設定</h3>
 
   <article class="no-margin">
-    <h5>テーマカラー</h5>
+    <h4 class="small">テーマカラー</h4>
     <hr class="medium" />
     <div class="row wrap color-controls">
       <div class="color-picker-anchor" bind:this={pickerAnchorElement}>
@@ -144,7 +142,7 @@
   </article>
 
   <article class="no-margin">
-    <h5>テーマモード</h5>
+    <h4 class="small">テーマモード</h4>
     <hr class="medium" />
     <nav class="group connected" aria-label="テーマモード設定">
       {#each themeModeOptions as option (option.value)}
@@ -163,7 +161,7 @@
   </article>
 
   <article class="no-margin">
-    <h5>アクセシビリティ（動きの軽減）</h5>
+    <h4 class="small">アクセシビリティ（動きの軽減）</h4>
     <hr class="medium" />
     <nav class="group connected" aria-label="動きの軽減設定">
       {#each reducedMotionOptions as option (option.value)}
@@ -181,7 +179,7 @@
   </article>
 
   <article class="no-margin custom-css-section">
-    <h5>カスタム CSS</h5>
+    <h4 class="small">カスタム CSS</h4>
     <hr class="medium" />
     <p class="small-text">
       `@import`、`javascript:`、`expression(`、外部 `url(...)`

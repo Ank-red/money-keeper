@@ -2,8 +2,7 @@
  * Svelte 5 `$state` Proxy を想定した `structuredClone` トラップ検証テスト
  */
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { compileModule } from "svelte/compiler";
+import { createProxyTrapMock } from "@ankred/toolkit-dev/testing";
 import type {
   AccountMappingRule,
   CategoryMappingRule,
@@ -11,62 +10,17 @@ import type {
   ImportMappingRule,
   Transaction,
 } from "../src/core/types.ts";
-import type { safeDeepClone as safeDeepCloneFn } from "../src/states/ledgerHelpers.svelte.ts";
-
-const PLUGIN_GUARD_KEY = "__mkSvelteModulePluginRegistered";
-
-function ensureSvelteRuneModuleLoader(): void {
-  const globalRecord = globalThis as Record<string, unknown>;
-  if (globalRecord[PLUGIN_GUARD_KEY]) {
-    return;
-  }
-  globalRecord[PLUGIN_GUARD_KEY] = true;
-
-  const transpiler = new Bun.Transpiler({ loader: "ts" });
-  Bun.plugin({
-    name: "mk-svelte-rune-module-loader",
-    setup(build) {
-      build.onLoad({ filter: /\.svelte\.ts$/ }, (args) => {
-        const tsSource = readFileSync(args.path, "utf8");
-        const jsSource = transpiler.transformSync(tsSource);
-        const compiled = compileModule(jsSource, {
-          filename: args.path,
-          generate: "client",
-        });
-        return {
-          contents: compiled.js.code,
-          loader: "js",
-        };
-      });
-    },
-  });
-}
+import type { safeDeepClone as safeDeepCloneFn } from "../src/states/ledgerState.svelte.ts";
 
 let safeDeepClone: typeof safeDeepCloneFn;
 
 beforeAll(async () => {
-  ensureSvelteRuneModuleLoader();
-  const mod = await import("../src/states/ledgerHelpers.svelte.ts");
+  const mod = await import("../src/states/ledgerState.svelte.ts");
   safeDeepClone = mod.safeDeepClone;
 });
 
 /** 全階層を再帰的に Proxy でラップして `$state` Proxy と同等のクローン拒否を再現する */
-function deepProxy<T>(value: T): T {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-  if (Array.isArray(value)) {
-    return new Proxy(
-      value.map((item) => deepProxy(item)),
-      {},
-    ) as unknown as T;
-  }
-  const cloned: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    cloned[k] = deepProxy(v);
-  }
-  return new Proxy(cloned, {}) as T;
-}
+const deepProxy = createProxyTrapMock;
 
 describe("structuredClone Proxy トラップ防御（safeDeepClone）", () => {
   test("深く Proxy 化された Transaction 配列は素の structuredClone で失敗し、safeDeepClone 経由で通過する", () => {

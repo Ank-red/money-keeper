@@ -140,7 +140,7 @@ function decodeBytesWithCharset(bytes: Uint8Array, charset?: string): string {
 }
 
 /** RFC 2047 の encoded-word (`=?UTF-8?B?...?=`) を安全にデコードする */
-export function decodeMimeHeaderValue(raw: string): string {
+function decodeMimeHeaderValue(raw: string): string {
   return raw.replace(
     /=\?([^?]+)\?([BQbq])\?([^?]+)\?=/g,
     (_, charset: string, encoding: string, payload: string) => {
@@ -276,7 +276,7 @@ function collectTextParts(
 /**
  * `.eml` またはプレーンテキストのメールをパースする（HTML は非実行テキスト抽出のみ）
  */
-export function parseRawEmailMessage(rawInput: string): ParsedEmailMessage {
+function parseRawEmailMessage(rawInput: string): ParsedEmailMessage {
   const trimmed = rawInput.trim();
   const hasMailHeaders =
     /^(?:from|subject|date|content-type|mime-version|message-id|return-path|received):/im.test(
@@ -481,7 +481,7 @@ function buildEmailExternalId(
 /**
  * パース済みメールが決済明細かどうかを判定し、非決済メールを破棄または明細抽出を行う
  */
-export function evaluateParsedEmail(
+function evaluateParsedEmail(
   msg: ParsedEmailMessage,
   now: string = new Date().toISOString(),
 ): { ok: true; billing: ExtractedBilling } | { ok: false; reason: string } {
@@ -558,7 +558,7 @@ export function evaluateParsedEmail(
 }
 
 /** 非実行ローカル明細メールインポーターアダプター実装 */
-export class EmailImporterAdapter implements ImporterAdapter<
+class EmailImporterAdapter implements ImporterAdapter<
   string | readonly string[],
   EmailImportOptions
 > {

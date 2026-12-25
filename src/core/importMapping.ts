@@ -84,7 +84,7 @@ export function buildCsvCategorySourceKey(
 }
 
 /** `RawEvent` から CSV カテゴリマッピングキー（`大項目 > 中項目`）を抽出する */
-export function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
+function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   sourceKey: string;
   majorCategory: string;
   minorCategory: string;
@@ -184,7 +184,74 @@ export function isUncategorizedMajorCategoryDefault(name: string): boolean {
   );
 }
 
-/** 金融機関名から初期口座カテゴリ ID・アイコンを推定する */
+interface InstitutionCategoryRule {
+  readonly categoryId: string;
+  readonly icon: string;
+  readonly includes?: readonly string[];
+  readonly exact?: readonly string[];
+  readonly patterns?: readonly RegExp[];
+}
+
+const INSTITUTION_CATEGORY_RULES: readonly InstitutionCategoryRule[] = [
+  {
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
+    icon: "payments",
+    includes: ["財布", "現金", "cash"],
+  },
+  {
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
+    icon: "swap_horiz",
+    includes: ["デビット", "debit"],
+    exact: ["amazon", "amazon.co.jp", "アマゾン"],
+  },
+  {
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
+    icon: "contactless",
+    includes: [
+      "suica",
+      "icoca",
+      "pasmo",
+      "pitapa",
+      "nimoca",
+      "kitaca",
+      "manaca",
+      "sugoca",
+      "toica",
+      "ゆめか",
+      "kyash",
+      "pay",
+      "waon",
+      "nanaco",
+      "edy",
+      "quicpay",
+      "電子マネー",
+      "mobiry",
+    ],
+    patterns: [/(?:^|[\s(（・/])iD(?:$|[\s)）決済・/])/, /\bid\b/i],
+  },
+  {
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
+    icon: "credit_card",
+    includes: ["カード", "card", "visa", "master", "jcb", "amex", "vpass"],
+  },
+  {
+    categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.lockedSavings,
+    icon: "savings",
+    includes: ["定期", "積立", "nisa", "ideco", "証券"],
+  },
+];
+
+function matchesInstitutionRule(
+  rule: InstitutionCategoryRule,
+  normalized: string,
+  lower: string,
+): boolean {
+  if (rule.exact?.includes(lower)) return true;
+  if (rule.includes?.some((kw) => lower.includes(kw))) return true;
+  return rule.patterns?.some((re) => re.test(normalized)) ?? false;
+}
+
+/** 金融機関名から初期口座カテゴリ ID・アイコンを宣言的ルール表に基づき推定する */
 export function inferAccountCategoryFromInstitutionName(name: string): {
   categoryId: string;
   icon: string;
@@ -192,80 +259,10 @@ export function inferAccountCategoryFromInstitutionName(name: string): {
   const normalized = name.normalize("NFKC").trim();
   const lower = normalized.toLowerCase();
 
-  if (
-    lower.includes("財布") ||
-    lower.includes("現金") ||
-    lower.includes("cash")
-  ) {
-    return {
-      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
-      icon: "payments",
-    };
-  }
-  if (
-    lower.includes("デビット") ||
-    lower.includes("debit") ||
-    lower === "amazon" ||
-    lower === "amazon.co.jp" ||
-    lower === "アマゾン"
-  ) {
-    return {
-      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.passthrough,
-      icon: "swap_horiz",
-    };
-  }
-  if (
-    lower.includes("suica") ||
-    lower.includes("icoca") ||
-    lower.includes("pasmo") ||
-    lower.includes("pitapa") ||
-    lower.includes("nimoca") ||
-    lower.includes("kitaca") ||
-    lower.includes("manaca") ||
-    lower.includes("sugoca") ||
-    lower.includes("toica") ||
-    lower.includes("ゆめか") ||
-    lower.includes("kyash") ||
-    lower.includes("pay") ||
-    lower.includes("waon") ||
-    lower.includes("nanaco") ||
-    lower.includes("edy") ||
-    lower.includes("quicpay") ||
-    lower.includes("電子マネー") ||
-    lower.includes("mobiry") ||
-    /(?:^|[\s(（・/])iD(?:$|[\s)）決済・/])/.test(normalized) ||
-    /\bid\b/.test(lower)
-  ) {
-    return {
-      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.emoney,
-      icon: "contactless",
-    };
-  }
-  if (
-    lower.includes("カード") ||
-    lower.includes("card") ||
-    lower.includes("visa") ||
-    lower.includes("master") ||
-    lower.includes("jcb") ||
-    lower.includes("amex") ||
-    lower.includes("vpass")
-  ) {
-    return {
-      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.credit,
-      icon: "credit_card",
-    };
-  }
-  if (
-    lower.includes("定期") ||
-    lower.includes("積立") ||
-    lower.includes("nisa") ||
-    lower.includes("ideco") ||
-    lower.includes("証券")
-  ) {
-    return {
-      categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.lockedSavings,
-      icon: "savings",
-    };
+  for (const rule of INSTITUTION_CATEGORY_RULES) {
+    if (matchesInstitutionRule(rule, normalized, lower)) {
+      return { categoryId: rule.categoryId, icon: rule.icon };
+    }
   }
   return {
     categoryId: DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash,
@@ -273,7 +270,7 @@ export function inferAccountCategoryFromInstitutionName(name: string): {
   };
 }
 
-/** カテゴリー名から視認性の高い表示色を決定論的に選ぶ */
+/** カテゴリ自動生成用のパレットカラー一覧 */
 const SUGGESTED_CATEGORY_COLORS = [
   "#e57373",
   "#ffb74d",
@@ -289,6 +286,7 @@ const SUGGESTED_CATEGORY_COLORS = [
   "#ffd54f",
 ] as const;
 
+/** カテゴリ名から視認性の高い表示色を決定論的に選ぶ */
 export function pickCategoryColor(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -423,35 +421,32 @@ export function buildAccountMappingDrafts(
   return drafts;
 }
 
-/**
- * 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する
- */
-export function buildCategoryMappingDrafts(
-  events: readonly RawEvent[],
-  existingCategories: readonly Category[],
-  savedRules: readonly ImportMappingRule[],
-): CategoryMappingDraft[] {
-  const counts = new Map<
-    string,
-    {
-      sourceKey: string;
-      majorCategory: string;
-      minorCategory: string;
-      kind: CategoryKind;
-      count: number;
-    }
-  >();
+interface CategorySourceCountInfo {
+  sourceKey: string;
+  majorCategory: string;
+  minorCategory: string;
+  kind: CategoryKind;
+  count: number;
+}
 
+interface ExistingCategoryLookup {
+  categoryById: Map<string, Category>;
+  topCategoryByNormKey: Map<string, Category>;
+  childCategoryByNormKey: Map<string, Category>;
+  ruleByNormKey: Map<string, CategoryMappingRule>;
+}
+
+function collectCategorySourceCounts(
+  events: readonly RawEvent[],
+): Map<string, CategorySourceCountInfo> {
+  const counts = new Map<string, CategorySourceCountInfo>();
   for (const ev of events) {
-    const isTransfer =
-      ev.payload.isTransfer === true || ev.payload.isTransferHint === true;
-    if (isTransfer) {
+    if (ev.payload.isTransfer === true || ev.payload.isTransferHint === true) {
       continue;
     }
     const extracted = extractCsvCategorySourceKeyFromEvent(ev);
-    if (!extracted) {
-      continue;
-    }
+    if (!extracted) continue;
+
     const kind: CategoryKind = ev.amount < 0 ? "expense" : "income";
     const normKey = `${kind}:${normalizeMappingKey(extracted.sourceKey)}`;
     const existing = counts.get(normKey);
@@ -467,17 +462,22 @@ export function buildCategoryMappingDrafts(
       });
     }
   }
+  return counts;
+}
 
+function buildExistingCategoryLookup(
+  existingCategories: readonly Category[],
+  savedRules: readonly ImportMappingRule[],
+): ExistingCategoryLookup {
   const categoryById = new Map<string, Category>();
   const topCategoryByNormKey = new Map<string, Category>();
   const childCategoryByNormKey = new Map<string, Category>();
+
   for (const cat of existingCategories) {
     categoryById.set(cat.id, cat);
   }
   for (const cat of existingCategories) {
-    if (cat.archived) {
-      continue;
-    }
+    if (cat.archived) continue;
     if (!cat.parentId) {
       topCategoryByNormKey.set(
         `${cat.kind}:${normalizeMappingKey(cat.name)}`,
@@ -503,168 +503,174 @@ export function buildCategoryMappingDrafts(
       );
     }
   }
+  return {
+    categoryById,
+    topCategoryByNormKey,
+    childCategoryByNormKey,
+    ruleByNormKey,
+  };
+}
 
-  const drafts: CategoryMappingDraft[] = [];
-  for (const [normKey, info] of counts.entries()) {
-    const defaultCustomName = info.minorCategory
-      ? `${info.majorCategory} / ${info.minorCategory}`
-      : info.majorCategory;
-    const defaultColor = pickCategoryColor(info.majorCategory);
-    const defaultIcon = info.kind === "income" ? "payments" : "category";
-    const saved =
-      ruleByNormKey.get(normKey) ??
-      ruleByNormKey.get(
-        `${info.kind}:${normalizeMappingKey(info.majorCategory)}`,
-      );
+function resolveSavedCategoryDraft(
+  info: CategorySourceCountInfo,
+  saved: CategoryMappingRule,
+  categoryById: ReadonlyMap<string, Category>,
+  defaults: { customName: string; color: string; icon: string },
+): CategoryMappingDraft | null {
+  const base = {
+    sourceKey: info.sourceKey,
+    majorCategory: info.majorCategory,
+    minorCategory: info.minorCategory,
+    categoryKind: info.kind,
+    count: info.count,
+    isKnownRule: true,
+    color: saved.color ?? defaults.color,
+    icon: saved.icon ?? defaults.icon,
+  };
 
-    if (saved) {
-      if (saved.action === "uncategorized") {
-        drafts.push({
-          sourceKey: info.sourceKey,
-          majorCategory: info.majorCategory,
-          minorCategory: info.minorCategory,
-          categoryKind: info.kind,
-          count: info.count,
-          isKnownRule: true,
-          action: "uncategorized",
-          targetId: null,
-          customCategoryName: defaultCustomName,
-          color: saved.color ?? defaultColor,
-          icon: saved.icon ?? defaultIcon,
-        });
-        continue;
-      }
-      if (
-        saved.action === "merge" &&
-        saved.targetId &&
-        categoryById.has(saved.targetId)
-      ) {
-        drafts.push({
-          sourceKey: info.sourceKey,
-          majorCategory: info.majorCategory,
-          minorCategory: info.minorCategory,
-          categoryKind: info.kind,
-          count: info.count,
-          isKnownRule: true,
-          action: "merge",
-          targetId: saved.targetId,
-          customCategoryName: saved.customCategoryName ?? defaultCustomName,
-          color: saved.color ?? defaultColor,
-          icon: saved.icon ?? defaultIcon,
-        });
-        continue;
-      }
-      if (saved.action === "custom_name" && saved.customCategoryName) {
-        if (saved.targetId && categoryById.has(saved.targetId)) {
-          drafts.push({
-            sourceKey: info.sourceKey,
-            majorCategory: info.majorCategory,
-            minorCategory: info.minorCategory,
-            categoryKind: info.kind,
-            count: info.count,
-            isKnownRule: true,
-            action: "merge",
-            targetId: saved.targetId,
-            customCategoryName: saved.customCategoryName,
-            color: saved.color ?? defaultColor,
-            icon: saved.icon ?? defaultIcon,
-          });
-          continue;
-        }
-        drafts.push({
-          sourceKey: info.sourceKey,
-          majorCategory: info.majorCategory,
-          minorCategory: info.minorCategory,
-          categoryKind: info.kind,
-          count: info.count,
-          isKnownRule: true,
-          action: "custom_name",
-          targetId: null,
-          customCategoryName: saved.customCategoryName,
-          color: saved.color ?? defaultColor,
-          icon: saved.icon ?? defaultIcon,
-        });
-        continue;
-      }
+  if (saved.action === "uncategorized") {
+    return {
+      ...base,
+      action: "uncategorized",
+      targetId: null,
+      customCategoryName: defaults.customName,
+    };
+  }
+  if (
+    saved.action === "merge" &&
+    saved.targetId &&
+    categoryById.has(saved.targetId)
+  ) {
+    return {
+      ...base,
+      action: "merge",
+      targetId: saved.targetId,
+      customCategoryName: saved.customCategoryName ?? defaults.customName,
+    };
+  }
+  if (saved.action === "custom_name" && saved.customCategoryName) {
+    if (saved.targetId && categoryById.has(saved.targetId)) {
+      return {
+        ...base,
+        action: "merge",
+        targetId: saved.targetId,
+        customCategoryName: saved.customCategoryName,
+      };
     }
+    return {
+      ...base,
+      action: "custom_name",
+      targetId: null,
+      customCategoryName: saved.customCategoryName,
+    };
+  }
+  return null;
+}
 
-    if (isUncategorizedMajorCategoryDefault(info.majorCategory)) {
-      drafts.push({
-        sourceKey: info.sourceKey,
-        majorCategory: info.majorCategory,
-        minorCategory: info.minorCategory,
-        categoryKind: info.kind,
-        count: info.count,
-        isKnownRule: false,
-        action: "uncategorized",
-        targetId: null,
-        customCategoryName: defaultCustomName,
+function resolveSingleCategoryMappingDraft(
+  normKey: string,
+  info: CategorySourceCountInfo,
+  lookup: ExistingCategoryLookup,
+): CategoryMappingDraft {
+  const defaultCustomName = info.minorCategory
+    ? `${info.majorCategory} / ${info.minorCategory}`
+    : info.majorCategory;
+  const defaultColor = pickCategoryColor(info.majorCategory);
+  const defaultIcon = info.kind === "income" ? "payments" : "category";
+  const saved =
+    lookup.ruleByNormKey.get(normKey) ??
+    lookup.ruleByNormKey.get(
+      `${info.kind}:${normalizeMappingKey(info.majorCategory)}`,
+    );
+
+  if (saved) {
+    const resolvedSaved = resolveSavedCategoryDraft(
+      info,
+      saved,
+      lookup.categoryById,
+      {
+        customName: defaultCustomName,
         color: defaultColor,
         icon: defaultIcon,
-      });
-      continue;
-    }
+      },
+    );
+    if (resolvedSaved) return resolvedSaved;
+  }
 
-    // 1. `親 > 子` の既存小カテゴリ完全一致
-    if (info.minorCategory) {
-      const matchedChild = childCategoryByNormKey.get(
-        `${info.kind}:${normalizeMappingKey(info.majorCategory)}>${normalizeMappingKey(info.minorCategory)}`,
-      );
-      if (matchedChild) {
-        drafts.push({
-          sourceKey: info.sourceKey,
-          majorCategory: info.majorCategory,
-          minorCategory: info.minorCategory,
-          categoryKind: info.kind,
-          count: info.count,
-          isKnownRule: false,
-          action: "merge",
-          targetId: matchedChild.id,
-          customCategoryName: defaultCustomName,
-          color: matchedChild.color,
-          icon: matchedChild.icon,
-        });
-        continue;
-      }
-    }
+  const baseUnknown = {
+    sourceKey: info.sourceKey,
+    majorCategory: info.majorCategory,
+    minorCategory: info.minorCategory,
+    categoryKind: info.kind,
+    count: info.count,
+    isKnownRule: false,
+  };
 
-    // 2. 中項目なし（または中項目名単独）で既存親カテゴリ完全一致
-    if (!info.minorCategory) {
-      const matchedTop = topCategoryByNormKey.get(
-        `${info.kind}:${normalizeMappingKey(info.majorCategory)}`,
-      );
-      if (matchedTop) {
-        drafts.push({
-          sourceKey: info.sourceKey,
-          majorCategory: info.majorCategory,
-          minorCategory: info.minorCategory,
-          categoryKind: info.kind,
-          count: info.count,
-          isKnownRule: false,
-          action: "merge",
-          targetId: matchedTop.id,
-          customCategoryName: matchedTop.name,
-          color: matchedTop.color,
-          icon: matchedTop.icon,
-        });
-        continue;
-      }
-    }
-
-    // 3. 未知の組み合わせは文字列指定（同名既存や複数行同一指定は確定時に自動合流）
-    drafts.push({
-      sourceKey: info.sourceKey,
-      majorCategory: info.majorCategory,
-      minorCategory: info.minorCategory,
-      categoryKind: info.kind,
-      count: info.count,
-      isKnownRule: false,
-      action: "custom_name",
+  if (isUncategorizedMajorCategoryDefault(info.majorCategory)) {
+    return {
+      ...baseUnknown,
+      action: "uncategorized",
       targetId: null,
       customCategoryName: defaultCustomName,
       color: defaultColor,
       icon: defaultIcon,
-    });
+    };
+  }
+
+  if (info.minorCategory) {
+    const matchedChild = lookup.childCategoryByNormKey.get(
+      `${info.kind}:${normalizeMappingKey(info.majorCategory)}>${normalizeMappingKey(info.minorCategory)}`,
+    );
+    if (matchedChild) {
+      return {
+        ...baseUnknown,
+        action: "merge",
+        targetId: matchedChild.id,
+        customCategoryName: defaultCustomName,
+        color: matchedChild.color,
+        icon: matchedChild.icon,
+      };
+    }
+  } else {
+    const matchedTop = lookup.topCategoryByNormKey.get(
+      `${info.kind}:${normalizeMappingKey(info.majorCategory)}`,
+    );
+    if (matchedTop) {
+      return {
+        ...baseUnknown,
+        action: "merge",
+        targetId: matchedTop.id,
+        customCategoryName: matchedTop.name,
+        color: matchedTop.color,
+        icon: matchedTop.icon,
+      };
+    }
+  }
+
+  return {
+    ...baseUnknown,
+    action: "custom_name",
+    targetId: null,
+    customCategoryName: defaultCustomName,
+    color: defaultColor,
+    icon: defaultIcon,
+  };
+}
+
+/**
+ * 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する
+ */
+export function buildCategoryMappingDrafts(
+  events: readonly RawEvent[],
+  existingCategories: readonly Category[],
+  savedRules: readonly ImportMappingRule[],
+): CategoryMappingDraft[] {
+  const counts = collectCategorySourceCounts(events);
+  const lookup = buildExistingCategoryLookup(existingCategories, savedRules);
+  const drafts: CategoryMappingDraft[] = [];
+
+  for (const [normKey, info] of counts.entries()) {
+    drafts.push(resolveSingleCategoryMappingDraft(normKey, info, lookup));
   }
 
   drafts.sort((a, b) => {

@@ -6,11 +6,11 @@
  */
 
 import type { ImporterDiscardItem } from "./importerTypes";
-import {
-  type ImportReconcilePreview,
-  previewRawEventImport,
-  type ReconcileOptions,
-} from "./reconciler";
+import { previewRawEventImport } from "./reconciler";
+import type {
+  ImportReconcilePreview,
+  ReconcileOptions,
+} from "./reconcilerModel";
 import type {
   Account,
   Category,

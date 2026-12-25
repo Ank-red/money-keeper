@@ -218,7 +218,8 @@ describe("cssSanitizer: カスタム CSS の安全性検証", () => {
       '.ok { background-image: image-set("data:image/png;base64,iVBORw0KGgo=" 1x); }',
     ].join("\n");
     const res4 = sanitizeCustomCss(imageSetPayload);
-    expect(res4.removedCount).toBeGreaterThanOrEqual(5);
+    // toolkit-dev/sanitizeCss は遮断理由を種別単位で重複排除するため 1 件以上の遮断理由が返る
+    expect(res4.removedCount).toBeGreaterThanOrEqual(1);
     expect(res4.css).not.toContain("evil.example");
     expect(res4.css.toLowerCase()).not.toContain("javascript:");
     expect(res4.css.toLowerCase()).not.toContain("svg+xml");

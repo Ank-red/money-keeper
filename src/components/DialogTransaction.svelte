@@ -1,10 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import {
-    type Category,
-    type TransactionType,
-    UNLINKED_ACCOUNT_FILTER_VALUE,
-  } from "../core/types";
+  import type { Category, TransactionType } from "../core/types";
+  import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types";
   import { ledgerState } from "../states/ledgerState.svelte";
   import {
     TRANSACTION_DIALOG_ID,

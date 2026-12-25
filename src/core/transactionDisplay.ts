@@ -1,9 +1,9 @@
 /**
- * タイムライン表示用の純粋フォーマット・経由口座フィルタ補助関数群
+ * 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール
  */
 
-import { filterViaAccountsForDisplay } from "../core/reconciler.ts";
-import type { Transaction } from "../core/types.ts";
+import { filterViaAccountsForDisplay } from "./reconcilerMatching.ts";
+import type { Transaction } from "./types.ts";
 
 /** 名寄せ種別ごとのバッジ表示文言 */
 export const RECONCILIATION_BADGE: Record<string, string> = {

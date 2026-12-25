@@ -6,7 +6,7 @@
  */
 
 /** 入力式文字列の最大長 */
-export const MAX_FORMULA_LENGTH = 512;
+const MAX_FORMULA_LENGTH = 512;
 
 /** トークン数の上限 */
 export const MAX_FORMULA_TOKENS = 128;
@@ -15,23 +15,11 @@ export const MAX_FORMULA_TOKENS = 128;
 export const MAX_FORMULA_DEPTH = 32;
 
 /** 単一関数呼び出しの最大引数数 */
-export const MAX_FUNCTION_ARGS = 32;
+const MAX_FUNCTION_ARGS = 32;
 
 /** 数式評価の戻り値型 */
 export type FormulaEvaluationResult =
   { ok: true; value: number } | { ok: false; error: string };
-
-/** 許可済み関数名の一覧 */
-export const ALLOWED_FORMULA_FUNCTIONS: readonly string[] = [
-  "SUM",
-  "AVG",
-  "MIN",
-  "MAX",
-  "ABS",
-  "ROUND",
-  "FLOOR",
-  "CEIL",
-];
 
 /** プロトタイプ汚染やコード注入で悪用されうる危険識別子 */
 const FORBIDDEN_IDENTIFIERS = new Set<string>([
@@ -93,10 +81,43 @@ function isIdentifierPart(ch: string): boolean {
   return isIdentifierStart(ch) || isDigit(ch);
 }
 
+function scanNumberLiteral(
+  trimmed: string,
+  start: number,
+): { token: Token; nextIndex: number } {
+  let i = start;
+  let hasDot = false;
+  while (i < trimmed.length) {
+    const cur = trimmed[i];
+    if (isDigit(cur)) {
+      i += 1;
+      continue;
+    }
+    if (cur === "." && !hasDot) {
+      hasDot = true;
+      i += 1;
+      if (i >= trimmed.length || !isDigit(trimmed[i])) {
+        throw new Error(`小数点の記述が不正です（位置 ${start + 1}）。`);
+      }
+      continue;
+    }
+    break;
+  }
+  const numText = trimmed.slice(start, i);
+  const parsed = Number(numText);
+  if (!Number.isFinite(parsed)) {
+    throw new Error(`数値リテラルが不正です: ${numText}`);
+  }
+  return {
+    token: { type: "number", value: numText, position: start },
+    nextIndex: i,
+  };
+}
+
 /**
  * 数式文字列をトークン列へ分解する
  */
-export function tokenizeFormula(formula: string): Token[] {
+function tokenizeFormula(formula: string): Token[] {
   if (typeof formula !== "string") {
     throw new Error("数式が文字列ではありません。");
   }
@@ -125,28 +146,9 @@ export function tokenizeFormula(formula: string): Token[] {
     }
 
     if (isDigit(ch)) {
-      const start = i;
-      let hasDot = false;
-      while (i < trimmed.length) {
-        const cur = trimmed[i];
-        if (isDigit(cur)) {
-          i += 1;
-        } else if (cur === "." && !hasDot) {
-          hasDot = true;
-          i += 1;
-          if (i >= trimmed.length || !isDigit(trimmed[i])) {
-            throw new Error(`小数点の記述が不正です（位置 ${start + 1}）。`);
-          }
-        } else {
-          break;
-        }
-      }
-      const numText = trimmed.slice(start, i);
-      const parsed = Number(numText);
-      if (!Number.isFinite(parsed)) {
-        throw new Error(`数値リテラルが不正です: ${numText}`);
-      }
-      tokens.push({ type: "number", value: numText, position: start });
+      const scanned = scanNumberLiteral(trimmed, i);
+      tokens.push(scanned.token);
+      i = scanned.nextIndex;
       continue;
     }
 
@@ -484,38 +486,7 @@ class FormulaEvaluator {
       this.consume();
       const afterIdent = this.peek();
       if (afterIdent && afterIdent.type === "lparen") {
-        this.enterDepth();
-        try {
-          this.consume(); // '('
-          const args: number[] = [];
-          const maybeClose = this.peek();
-          if (!maybeClose || maybeClose.type !== "rparen") {
-            while (true) {
-              if (args.length >= MAX_FUNCTION_ARGS) {
-                throw new Error(
-                  `関数 '${token.value}' の引数が上限（${MAX_FUNCTION_ARGS}）を超えています。`,
-                );
-              }
-              args.push(this.parseExpression());
-              const sep = this.peek();
-              if (sep && sep.type === "comma") {
-                this.consume();
-                continue;
-              }
-              break;
-            }
-          }
-          const closeParen = this.peek();
-          if (!closeParen || closeParen.type !== "rparen") {
-            throw new Error(
-              `関数 '${token.value}' の閉じ括弧 ')' が不足しています。`,
-            );
-          }
-          this.consume();
-          return applyAllowedFunction(token.value, args);
-        } finally {
-          this.leaveDepth();
-        }
+        return this.parseFunctionCall(token.value);
       }
 
       if (!this.variables.has(token.value)) {
@@ -527,6 +498,39 @@ class FormulaEvaluator {
     throw new Error(
       `予期しないトークン '${token.value}' が現れました（位置 ${token.position + 1}）。`,
     );
+  }
+
+  private parseFunctionCall(funcName: string): number {
+    this.enterDepth();
+    try {
+      this.consume(); // '('
+      const args: number[] = [];
+      const maybeClose = this.peek();
+      if (!maybeClose || maybeClose.type !== "rparen") {
+        while (true) {
+          if (args.length >= MAX_FUNCTION_ARGS) {
+            throw new Error(
+              `関数 '${funcName}' の引数が上限（${MAX_FUNCTION_ARGS}）を超えています。`,
+            );
+          }
+          args.push(this.parseExpression());
+          const sep = this.peek();
+          if (sep && sep.type === "comma") {
+            this.consume();
+            continue;
+          }
+          break;
+        }
+      }
+      const closeParen = this.peek();
+      if (!closeParen || closeParen.type !== "rparen") {
+        throw new Error(`関数 '${funcName}' の閉じ括弧 ')' が不足しています。`);
+      }
+      this.consume();
+      return applyAllowedFunction(funcName, args);
+    } finally {
+      this.leaveDepth();
+    }
   }
 }
 

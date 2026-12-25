@@ -12,7 +12,7 @@ import type { ImporterDiscardItem } from "./importerTypes";
 import type { RawEvent } from "./types";
 
 /** 既定のゼロ知識 CORS プロキシパス */
-export const DEFAULT_OCTOPUS_PROXY_ENDPOINT = "/api/proxy/octopus";
+const DEFAULT_OCTOPUS_PROXY_ENDPOINT = "/api/proxy/octopus";
 
 /** 30分値電力使用量レコード */
 export interface OctopusHalfHourlyReading {
@@ -195,18 +195,26 @@ export function formatOctopusAuthHeader(token: string): string {
   return trimmed.startsWith("JWT ") ? trimmed : `JWT ${trimmed}`;
 }
 
+function toScalarString(value: unknown, fallback = ""): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "number" || typeof value === "boolean") {
+    return String(value);
+  }
+  return fallback;
+}
+
 async function postOctopusGraphQl<TData>(
   endpoint: string,
   query: string,
   variables: Record<string, unknown>,
-  token?: string,
-  fetcher: typeof fetch = fetch,
+  options: { token?: string; fetcher?: typeof fetch } = {},
 ): Promise<TData> {
+  const fetcher = options.fetcher ?? fetch;
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };
-  if (token) {
-    headers.Authorization = formatOctopusAuthHeader(token);
+  if (options.token) {
+    headers.Authorization = formatOctopusAuthHeader(options.token);
   }
 
   let response: Response;
@@ -372,13 +380,7 @@ export async function fetchOctopusEnergyDataset(
 
   const authData = await postOctopusGraphQl<{
     obtainKrakenToken?: { token?: string };
-  }>(
-    endpoint,
-    OBTAIN_TOKEN_MUTATION,
-    { input: tokenInput },
-    undefined,
-    fetcher,
-  );
+  }>(endpoint, OBTAIN_TOKEN_MUTATION, { input: tokenInput }, { fetcher });
 
   const token = authData.obtainKrakenToken?.token;
   if (!token) {
@@ -397,8 +399,7 @@ export async function fetchOctopusEnergyDataset(
       fromDatetime: fromDate.toISOString(),
       toDatetime: nowDate.toISOString(),
     },
-    token,
-    fetcher,
+    { token, fetcher },
   );
 
   // 請求クエリは別リクエストで実行し、失敗しても電力使用量取得は継続する
@@ -409,8 +410,7 @@ export async function fetchOctopusEnergyDataset(
       endpoint,
       FETCH_BILLS_QUERY,
       { accountNumber },
-      token,
-      fetcher,
+      { token, fetcher },
     );
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
@@ -438,7 +438,7 @@ export async function fetchOctopusEnergyDataset(
 }
 
 /** Kraken GraphQL レスポンスを `OctopusEnergyDataset` へ正規化する */
-export function normalizeKrakenAccountPayload(
+function normalizeKrakenAccountPayload(
   payload: RawKrakenAccountPayload,
   fallbackAccountNumber: string,
   unitPriceYenPerKwh: number = 31,
@@ -564,15 +564,19 @@ export function parseOctopusJsonFallback(
         .filter((item): item is Record<string, unknown> =>
           Boolean(item && typeof item === "object"),
         )
-        .map((item) => ({
-          startAt: String(item.startAt ?? ""),
-          endAt: String(item.endAt ?? item.startAt ?? ""),
-          kwh: Number(item.kwh ?? item.value ?? 0),
-          costYen:
-            item.costYen !== undefined && Number.isFinite(Number(item.costYen))
-              ? Number(item.costYen)
-              : undefined,
-        }))
+        .map((item) => {
+          const startAt = toScalarString(item.startAt);
+          return {
+            startAt,
+            endAt: toScalarString(item.endAt, startAt),
+            kwh: Number(item.kwh ?? item.value ?? 0),
+            costYen:
+              item.costYen !== undefined &&
+              Number.isFinite(Number(item.costYen))
+                ? Number(item.costYen)
+                : undefined,
+          };
+        })
         .filter(
           (r) => /^\d{4}-\d{2}-\d{2}/.test(r.startAt) && Number.isFinite(r.kwh),
         )
@@ -586,7 +590,7 @@ export function parseOctopusJsonFallback(
         .map((item) => {
           const totalKwh = Number(item.totalKwh ?? item.kwh ?? 0);
           return {
-            date: String(item.date ?? "").slice(0, 10),
+            date: toScalarString(item.date).slice(0, 10),
             totalKwh: Math.round(totalKwh * 100) / 100,
             readingCount: Number(item.readingCount ?? 48),
             estimatedYen:
@@ -612,8 +616,11 @@ export function parseOctopusJsonFallback(
           Boolean(item && typeof item === "object"),
         )
         .map((item, idx) => ({
-          id: String(item.id ?? `bill-${idx + 1}`),
-          issuedDate: String(item.issuedDate ?? item.date ?? "").slice(0, 10),
+          id: toScalarString(item.id, `bill-${idx + 1}`),
+          issuedDate: toScalarString(
+            item.issuedDate,
+            toScalarString(item.date),
+          ).slice(0, 10),
           fromDate:
             typeof item.fromDate === "string"
               ? item.fromDate.slice(0, 10)

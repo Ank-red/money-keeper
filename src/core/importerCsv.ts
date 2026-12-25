@@ -280,7 +280,7 @@ export function parseCsvAmount(raw: string): number | null {
 }
 
 /** ヘッダ行の内容から汎用 CSV の列マッピングを自動推定する */
-export function detectMappingFromHeader(
+function detectMappingFromHeader(
   headerRow: readonly string[],
   baseMapping: CsvColumnMapping,
 ): CsvColumnMapping {
@@ -367,19 +367,51 @@ export function detectMappingFromHeader(
   return mapping;
 }
 
-function buildDeterministicCsvExternalId(
-  presetId: CsvPresetId,
-  date: string,
-  amount: number,
-  payee: string,
-  rowIndex: number,
-): string {
-  const safePayee = payee.normalize("NFKC").replace(/\s+/g, "_").slice(0, 32);
-  return `csv:${presetId}:${date}:${amount}:${safePayee}:${rowIndex}`;
+function buildDeterministicCsvExternalId(params: {
+  presetId: CsvPresetId;
+  date: string;
+  amount: number;
+  payee: string;
+  rowIndex: number;
+}): string {
+  const safePayee = params.payee
+    .normalize("NFKC")
+    .replace(/\s+/g, "_")
+    .slice(0, 32);
+  return `csv:${params.presetId}:${params.date}:${params.amount}:${safePayee}:${params.rowIndex}`;
+}
+
+function extractCsvRowSignedAmount(
+  row: readonly string[],
+  mapping: CsvColumnMapping,
+): number | null {
+  if (
+    mapping.outflowColumn !== undefined ||
+    mapping.inflowColumn !== undefined
+  ) {
+    const outVal =
+      mapping.outflowColumn !== undefined
+        ? parseCsvAmount(row[mapping.outflowColumn] ?? "")
+        : null;
+    const inVal =
+      mapping.inflowColumn !== undefined
+        ? parseCsvAmount(row[mapping.inflowColumn] ?? "")
+        : null;
+    if (outVal !== null && outVal !== 0) return -Math.abs(outVal);
+    if (inVal !== null && inVal !== 0) return Math.abs(inVal);
+    return null;
+  }
+  if (mapping.amountColumn !== undefined) {
+    const parsedAmount = parseCsvAmount(row[mapping.amountColumn] ?? "");
+    if (parsedAmount !== null) {
+      return mapping.invertSign ? -parsedAmount : parsedAmount;
+    }
+  }
+  return null;
 }
 
 /** CSV 明細インポーターアダプター実装 */
-export class CsvImporterAdapter implements ImporterAdapter<
+class CsvImporterAdapter implements ImporterAdapter<
   string | Uint8Array,
   CsvImportOptions
 > {
@@ -426,7 +458,6 @@ export class CsvImporterAdapter implements ImporterAdapter<
 
     let startIndex = 0;
     if (mapping.hasHeader) {
-      // generic プリセットかつカスタム列未指定時はヘッダ名から列を自動推定する
       if (presetId === "generic" && !options.customMapping) {
         mapping = detectMappingFromHeader(rows[0], mapping);
       }
@@ -446,31 +477,7 @@ export class CsvImporterAdapter implements ImporterAdapter<
         continue;
       }
 
-      let amount: number | null = null;
-      if (
-        mapping.outflowColumn !== undefined ||
-        mapping.inflowColumn !== undefined
-      ) {
-        const outVal =
-          mapping.outflowColumn !== undefined
-            ? parseCsvAmount(row[mapping.outflowColumn] ?? "")
-            : null;
-        const inVal =
-          mapping.inflowColumn !== undefined
-            ? parseCsvAmount(row[mapping.inflowColumn] ?? "")
-            : null;
-        if (outVal !== null && outVal !== 0) {
-          amount = -Math.abs(outVal);
-        } else if (inVal !== null && inVal !== 0) {
-          amount = Math.abs(inVal);
-        }
-      } else if (mapping.amountColumn !== undefined) {
-        const parsedAmount = parseCsvAmount(row[mapping.amountColumn] ?? "");
-        if (parsedAmount !== null) {
-          amount = mapping.invertSign ? -parsedAmount : parsedAmount;
-        }
-      }
-
+      const amount = extractCsvRowSignedAmount(row, mapping);
       if (amount === null || amount === 0) {
         discarded.push({
           reason: "有効な金額が取得できないためスキップしました",
@@ -498,13 +505,13 @@ export class CsvImporterAdapter implements ImporterAdapter<
           : "";
       const externalId =
         rawExtId ||
-        buildDeterministicCsvExternalId(
+        buildDeterministicCsvExternalId({
           presetId,
-          occurredDate,
+          date: occurredDate,
           amount,
-          payee || description,
-          i,
-        );
+          payee: payee || description,
+          rowIndex: i,
+        });
 
       const effectiveDescription =
         description && description !== payee ? description : "";

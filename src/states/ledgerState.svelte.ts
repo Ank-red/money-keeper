@@ -1,16 +1,7 @@
-/**
- * 家計簿台帳の状態管理（Svelte 5 Runes）
- *
- * Dexie.js v2（`src/core/db.ts`）・残高集計エンジン（`src/core/balance.ts`）・
- * 名寄せエンジン（`src/core/reconciler.ts`）・バックアップ（`src/core/backup.ts`）を連携させ、
- * 口座・カテゴリ・取引・生ログ・予算・ウィジェット・カスタムページを一元的に提供する。
- */
+/** 家計簿台帳の状態管理（Svelte 5 Runes） */
 
-import {
-  type BackupSummaryCounts,
-  exportDatabaseBackup,
-  importDatabaseBackup,
-} from "../core/backup.ts";
+import type { BackupSummaryCounts } from "../core/backup.ts";
+import { exportDatabaseBackup, importDatabaseBackup } from "../core/backup.ts";
 import {
   buildFormulaVariables,
   calculateAllAccountBalances,
@@ -26,22 +17,58 @@ import type {
   ConnectorImportSummary,
   ConnectorResult,
 } from "../core/connectorContract.ts";
-import {
-  db,
-  initializeDatabase,
-  type MoneyKeeperDatabase,
-} from "../core/db.ts";
+import type { MoneyKeeperDatabase } from "../core/db.ts";
+import { db, initializeDatabase } from "../core/db.ts";
 import type {
   AccountMappingDraft,
   CategoryMappingDraft,
 } from "../core/importMapping.ts";
+import type {
+  ManualTransactionInput,
+  SaveAccountCategoryInput,
+  SaveAccountInput,
+  SaveBudgetInput,
+  SaveCategoryInput,
+  SaveCustomPageInput,
+} from "../core/ledgerCatalog.ts";
 import {
-  type ActiveImportedRawEventKeys,
-  collectActiveImportedRawEventKeys,
-  type ImportReconcilePreview,
-  previewRawEventImport,
-  type ReconcileOptions,
-} from "../core/reconciler.ts";
+  buildOrderedCategoriesByKind,
+  clonePlainValue,
+  compareTransactionsDesc,
+  ensureCategoryRecordByNameSpec,
+  getCurrentYearMonth,
+  persistAccountCategory,
+  persistAccountRecord,
+  persistBudgetRecord,
+  persistCategoryRecord,
+  persistCustomPageRecord,
+  persistMovedAccounts,
+  persistMovedCategories,
+  persistToggledAccountArchive,
+  persistToggledCategoryArchive,
+  removeAccountCategoryRecord,
+  removeAccountRecord,
+} from "../core/ledgerCatalog.ts";
+import {
+  commitAutoConnectorImport,
+  commitMappedConnectorImport,
+  commitRawEventsToDatabase,
+} from "../core/ledgerImportService.ts";
+import {
+  createManualTransactionRecord,
+  mergeTransactionRecords,
+  quickUpdateTransactionRecord,
+  reconcileAllTransactionRecords,
+  splitTransactionRecord,
+  updateTransactionRecord,
+} from "../core/ledgerTransactions.ts";
+import { previewRawEventImport } from "../core/reconciler.ts";
+import type {
+  ActiveImportedRawEventKeys,
+  ImportReconcilePreview,
+  ReconcileOptions,
+} from "../core/reconcilerModel.ts";
+import { collectActiveImportedRawEventKeys } from "../core/reconcilerModel.ts";
 import type {
   Account,
   AccountBalanceSummary,
@@ -59,67 +86,25 @@ import type {
   Transaction,
 } from "../core/types.ts";
 import { DEFAULT_HOME_PAGE_SLUG } from "../core/types.ts";
-import {
-  deleteAccountCategoryOp,
-  deleteAccountOp,
-  deleteBudgetOp,
-  deleteCustomPageOp,
-  ensureCategoryByNameSpecOp,
-  type LedgerEntityOpsContext,
-  moveAccountOp,
-  moveCategoryOp,
-  saveAccountCategoryOp,
-  saveAccountOp,
-  saveBudgetOp,
-  saveCategoryOp,
-  saveCustomPageOp,
-  toggleAccountArchivedOp,
-  toggleCategoryArchivedOp,
-} from "./ledgerEntityOps.ts";
-import {
-  buildOrderedCategoriesByKind,
-  compareTransactionsDesc,
-  getCurrentYearMonth,
-  type LedgerStateOptions,
-  type ManualTransactionInput,
-  safeDeepClone,
-  type SaveAccountCategoryInput,
-  type SaveAccountInput,
-  type SaveBudgetInput,
-  type SaveCategoryInput,
-  type SaveCustomPageInput,
-} from "./ledgerHelpers.svelte.ts";
-import {
-  commitConnectorResultOp,
-  commitImportedRawEventsOp,
-  commitMappedConnectorResultOp,
-  type LedgerImportOpsContext,
-} from "./ledgerImportOps.ts";
-import {
-  addManualTransactionOp,
-  deleteTransactionOp,
-  getRawEventsForTransactionOp,
-  type LedgerTransactionOpsContext,
-  mergeTransactionsByIdsOp,
-  quickUpdateTransactionOp,
-  reconcileExistingTransactionsOp,
-  splitTransactionByIdOp,
-  updateTransactionOp,
-} from "./ledgerTransactionOps.ts";
-import { type SettingsState, settingsState } from "./settingsState.svelte.ts";
+import type { SettingsState } from "./settingsState.svelte.ts";
+import { settingsState } from "./settingsState.svelte.ts";
 
-export {
-  type LedgerStateOptions,
-  type ManualTransactionInput,
-  reorderAccountList,
-  safeDeepClone,
-  type SaveAccountCategoryInput,
-  type SaveAccountInput,
-  type SaveBudgetInput,
-  type SaveCategoryInput,
-  type SaveCustomPageInput,
-} from "./ledgerHelpers.svelte.ts";
+/**
+ * Svelte 5 `$state` Proxy や任意の JS `Proxy` を渡しても `DataCloneError` を起こさず
+ * 安全にプレーン値へディープクローンする
+ */
+export function safeDeepClone<T>(value: T): T {
+  const snapped = $state.snapshot(value);
+  return clonePlainValue(snapped) as T;
+}
 
+/** LedgerState 生成時のオプショナル依存注入（ユニットテスト差し替え用） */
+export interface LedgerStateOptions {
+  database?: MoneyKeeperDatabase;
+  settings?: SettingsState;
+}
+
+/** 家計簿台帳全体のリアクティブ状態と永続化を束ねる状態クラス */
 export class LedgerState {
   private readonly database: MoneyKeeperDatabase;
   private readonly settings: SettingsState;
@@ -267,13 +252,10 @@ export class LedgerState {
 
   /** 数式ウィジェット・カスタムページ向けの集計変数マップ */
   readonly formulaVariables = $derived<Map<string, number>>(
-    buildFormulaVariables(
-      this.accounts,
-      this.transactions,
-      this.categories,
-      this.selectedYearMonth,
-      this.accountCategories,
-    ),
+    buildFormulaVariables(this.accounts, this.transactions, this.categories, {
+      yearMonth: this.selectedYearMonth,
+      accountCategories: this.accountCategories,
+    }),
   );
 
   /** 新しい順に並んだ全取引一覧 */
@@ -301,9 +283,7 @@ export class LedgerState {
     return "pages";
   }
 
-  /**
-   * データベースを初期化し、全マスター・取引データを読み込む
-   */
+  /** データベースを初期化し、全マスター・取引データを読み込む */
   async init(): Promise<void> {
     if (this.initialized || this.isLoading) {
       return;
@@ -356,151 +336,97 @@ export class LedgerState {
     this.selectedYearMonth = `${yyyy}-${mm}`;
   }
 
-  /**
-   * 手動入力の取引を 2 層データモデル（`RawEvent` + `Transaction`）として永続化する
-   */
-  private getOpsContext(): LedgerTransactionOpsContext &
-    LedgerImportOpsContext &
-    LedgerEntityOpsContext {
-    const self = this;
-    return {
-      database: this.database,
-      settings: this.settings,
-      get accounts() {
-        return self.accounts;
-      },
-      set accounts(v) {
-        self.accounts = v;
-      },
-      get sortedAccounts() {
-        return self.sortedAccounts;
-      },
-      get accountCategories() {
-        return self.accountCategories;
-      },
-      set accountCategories(v) {
-        self.accountCategories = v;
-      },
-      get accountCategoriesById() {
-        return self.accountCategoriesById;
-      },
-      get sortedAccountCategories() {
-        return self.sortedAccountCategories;
-      },
-      get categories() {
-        return self.categories;
-      },
-      set categories(v) {
-        self.categories = v;
-      },
-      get sortedCategories() {
-        return self.sortedCategories;
-      },
-      get rawEvents() {
-        return self.rawEvents;
-      },
-      set rawEvents(v) {
-        self.rawEvents = v;
-      },
-      get rawEventsById() {
-        return self.rawEventsById;
-      },
-      get transactions() {
-        return self.transactions;
-      },
-      set transactions(v) {
-        self.transactions = v;
-      },
-      get transactionsById() {
-        return self.transactionsById;
-      },
-      get budgets() {
-        return self.budgets;
-      },
-      set budgets(v) {
-        self.budgets = v;
-      },
-      get customPages() {
-        return self.customPages;
-      },
-      set customPages(v) {
-        self.customPages = v;
-      },
-      get sortedCustomPages() {
-        return self.sortedCustomPages;
-      },
-      get importMappingRules() {
-        return self.importMappingRules;
-      },
-      set importMappingRules(v) {
-        self.importMappingRules = v;
-      },
-      saveAccount: (input) => self.saveAccount(input),
-      saveCategory: (input) => self.saveCategory(input),
-      refresh: () => self.refresh(),
-    };
-  }
-
   async addManualTransaction(
     input: ManualTransactionInput,
   ): Promise<Transaction> {
-    return addManualTransactionOp(this.getOpsContext(), input);
+    const res = await createManualTransactionRecord(this.database, this, input);
+    this.rawEvents = res.rawEvents;
+    this.transactions = res.transactions;
+    return res.transaction;
   }
 
   async updateTransaction(
     transactionId: string,
     input: ManualTransactionInput,
   ): Promise<Transaction> {
-    return updateTransactionOp(this.getOpsContext(), transactionId, input);
+    const res = await updateTransactionRecord(
+      this.database,
+      this,
+      transactionId,
+      input,
+    );
+    this.transactions = res.transactions;
+    return res.transaction;
   }
 
   async quickUpdateTransaction(
     transactionId: string,
     patch: { categoryId?: string; description?: string },
   ): Promise<Transaction> {
-    return quickUpdateTransactionOp(this.getOpsContext(), transactionId, patch);
+    const res = await quickUpdateTransactionRecord(
+      this.database,
+      this,
+      transactionId,
+      patch,
+    );
+    this.transactions = res.transactions;
+    return res.transaction;
   }
 
   async deleteTransaction(transactionId: string): Promise<void> {
-    return deleteTransactionOp(this.getOpsContext(), transactionId);
+    await this.database.transactions.delete(transactionId);
+    this.transactions = this.transactions.filter(
+      (tx) => tx.id !== transactionId,
+    );
   }
 
   getRawEventsForTransaction(tx: Transaction): RawEvent[] {
-    return getRawEventsForTransactionOp(this.getOpsContext(), tx);
+    return tx.rawEventIds
+      .map((id) => this.rawEventsById.get(id))
+      .filter((ev): ev is RawEvent => ev !== undefined);
   }
 
   async splitTransactionById(transactionId: string): Promise<Transaction[]> {
-    return splitTransactionByIdOp(this.getOpsContext(), transactionId);
+    const res = await splitTransactionRecord(
+      this.database,
+      this,
+      transactionId,
+    );
+    this.transactions = res.transactions;
+    return res.splitted;
   }
 
   async mergeTransactionsByIds(
     transactionIds: readonly string[],
     asTransfer: boolean = false,
   ): Promise<Transaction> {
-    return mergeTransactionsByIdsOp(
-      this.getOpsContext(),
+    const res = await mergeTransactionRecords(
+      this.database,
+      this.transactions,
       transactionIds,
       asTransfer,
     );
+    this.transactions = res.transactions;
+    return res.merged;
   }
 
   async reconcileExistingTransactions(): Promise<{
     duplicatesMergedCount: number;
     transferChainsMergedCount: number;
   }> {
-    return reconcileExistingTransactionsOp(this.getOpsContext());
+    const res = await reconcileAllTransactionRecords(this.database, this);
+    this.transactions = res.transactions;
+    return {
+      duplicatesMergedCount: res.duplicatesMergedCount,
+      transferChainsMergedCount: res.transferChainsMergedCount,
+    };
   }
 
   getActiveImportedRawEventKeys(): ActiveImportedRawEventKeys {
     return collectActiveImportedRawEventKeys(this.transactions, this.rawEvents);
   }
 
-  /**
-   * インポート対象 `RawEvent` 群をプレビュー確認する（DB は変更しない）
-   *
-   * `this.transactions` / `this.rawEvents` は `$state.raw` かつ `previewRawEventImport` は非破壊の純粋関数のため、
-   * 不要なディープクローンを避けて大量明細でも高速にプレビュー算出する。
-   */
+  /** インポート対象 `RawEvent` 群をプレビュー確認する（DB は変更しない） */
   previewImport(
     incomingRawEvents: readonly RawEvent[],
     options: ReconcileOptions = {},
@@ -518,19 +444,20 @@ export class LedgerState {
     );
   }
 
-  /**
-   * 外部/ファイルインポート由来の `RawEvent` 群を名寄せ付きで Dexie へ一括保存する
-   */
-
+  /** 外部/ファイルインポート由来の `RawEvent` 群を名寄せ付きで Dexie へ一括保存する */
   async commitImportedRawEvents(
     incomingRawEvents: readonly RawEvent[],
     options: ReconcileOptions = {},
   ): Promise<ImportReconcilePreview> {
-    return commitImportedRawEventsOp(
-      this.getOpsContext(),
+    const res = await commitRawEventsToDatabase(
+      this.database,
+      this,
       incomingRawEvents,
       options,
     );
+    this.rawEvents = res.rawEvents;
+    this.transactions = res.transactions;
+    return res.preview;
   }
 
   async commitMappedConnectorResult(
@@ -542,7 +469,18 @@ export class LedgerState {
       selectedEventIds?: ReadonlySet<string>;
     },
   ): Promise<ConnectorImportSummary> {
-    return commitMappedConnectorResultOp(this.getOpsContext(), result, options);
+    const res = await commitMappedConnectorImport(
+      this.database,
+      this,
+      result,
+      options,
+    );
+    this.accounts = res.accounts;
+    this.categories = res.categories;
+    this.importMappingRules = res.importMappingRules;
+    this.rawEvents = res.rawEvents;
+    this.transactions = res.transactions;
+    return res.summary;
   }
 
   /** 保存済みインポートマッピングルールを更新する */
@@ -566,10 +504,7 @@ export class LedgerState {
     );
   }
 
-  /**
-   * コネクター出力結果を未登録口座・カテゴリーの自動補完込みで取り込む
-   */
-
+  /** コネクター出力結果を未登録口座・カテゴリーの自動補完込みで取り込む */
   async commitConnectorResult(
     result: ConnectorResult,
     options: {
@@ -578,7 +513,17 @@ export class LedgerState {
       selectedEventIds?: ReadonlySet<string>;
     } = {},
   ): Promise<ConnectorImportSummary> {
-    return commitConnectorResultOp(this.getOpsContext(), result, options);
+    const res = await commitAutoConnectorImport(
+      this.database,
+      this,
+      result,
+      options,
+    );
+    this.accounts = res.accounts;
+    this.categories = res.categories;
+    this.rawEvents = res.rawEvents;
+    this.transactions = res.transactions;
+    return res.summary;
   }
 
   /** 取引・生ログの全データを削除して初期化する（口座・カテゴリ・設定は保持） */
@@ -601,24 +546,34 @@ export class LedgerState {
     return { deletedTransactions, deletedRawEvents };
   }
 
-  // ===========================================================================
-  // 口座カテゴリ管理 CRUD
-  // ===========================================================================
-
   async saveAccountCategory(
     input: SaveAccountCategoryInput,
   ): Promise<AccountCategory> {
-    return saveAccountCategoryOp(this.getOpsContext(), input);
+    const res = await persistAccountCategory(
+      this.database,
+      this.accountCategories,
+      input,
+    );
+    this.accountCategories = res.accountCategories;
+    return res.record;
   }
 
   async deleteAccountCategory(
     categoryId: string,
   ): Promise<{ deleted: boolean; reason?: string }> {
-    return deleteAccountCategoryOp(this.getOpsContext(), categoryId);
+    const res = await removeAccountCategoryRecord(
+      this.database,
+      this,
+      categoryId,
+    );
+    if (res.deleted) this.accountCategories = res.accountCategories;
+    return { deleted: res.deleted, reason: res.reason };
   }
 
   async saveAccount(input: SaveAccountInput): Promise<Account> {
-    return saveAccountOp(this.getOpsContext(), input);
+    const res = await persistAccountRecord(this.database, this, input);
+    this.accounts = res.accounts;
+    return res.record;
   }
 
   async moveAccount(
@@ -626,21 +581,40 @@ export class LedgerState {
     direction: "up" | "down",
     options: { visibleOnly?: boolean } = {},
   ): Promise<void> {
-    return moveAccountOp(this.getOpsContext(), accountId, direction, options);
+    const updated = await persistMovedAccounts(
+      this.database,
+      this.sortedAccounts,
+      accountId,
+      { direction, visibleOnly: options.visibleOnly },
+    );
+    if (updated) this.accounts = updated;
   }
 
   async toggleAccountArchived(accountId: string): Promise<void> {
-    return toggleAccountArchivedOp(this.getOpsContext(), accountId);
+    const updated = await persistToggledAccountArchive(
+      this.database,
+      this.accounts,
+      accountId,
+    );
+    if (updated) this.accounts = updated;
   }
 
   async deleteAccount(
     accountId: string,
   ): Promise<{ deleted: boolean; reason?: string }> {
-    return deleteAccountOp(this.getOpsContext(), accountId);
+    const res = await removeAccountRecord(this.database, this, accountId);
+    if (res.deleted) this.accounts = res.accounts;
+    return { deleted: res.deleted, reason: res.reason };
   }
 
   async saveCategory(input: SaveCategoryInput): Promise<Category> {
-    return saveCategoryOp(this.getOpsContext(), input);
+    const res = await persistCategoryRecord(
+      this.database,
+      this.categories,
+      input,
+    );
+    this.categories = res.categories;
+    return res.record;
   }
 
   async ensureCategoryByNameSpec(
@@ -648,39 +622,64 @@ export class LedgerState {
     kind: CategoryKind,
     options: { parentId?: string | null; color?: string; icon?: string } = {},
   ): Promise<Category> {
-    return ensureCategoryByNameSpecOp(
-      this.getOpsContext(),
+    const res = await ensureCategoryRecordByNameSpec(
+      this.database,
+      this.categories,
       nameSpec,
-      kind,
-      options,
+      { kind, ...options },
     );
+    this.categories = res.categories;
+    return res.category;
   }
 
   async moveCategory(
     categoryId: string,
     direction: "up" | "down",
   ): Promise<void> {
-    return moveCategoryOp(this.getOpsContext(), categoryId, direction);
+    const updated = await persistMovedCategories(
+      this.database,
+      this,
+      categoryId,
+      direction,
+    );
+    if (updated) this.categories = updated;
   }
 
   async toggleCategoryArchived(categoryId: string): Promise<void> {
-    return toggleCategoryArchivedOp(this.getOpsContext(), categoryId);
+    const updated = await persistToggledCategoryArchive(
+      this.database,
+      this.categories,
+      categoryId,
+    );
+    if (updated) this.categories = updated;
   }
 
   async saveBudget(input: SaveBudgetInput): Promise<Budget> {
-    return saveBudgetOp(this.getOpsContext(), input);
+    const res = await persistBudgetRecord(this.database, this.budgets, input);
+    this.budgets = res.budgets;
+    return res.saved;
   }
 
   async deleteBudget(budgetId: string): Promise<void> {
-    return deleteBudgetOp(this.getOpsContext(), budgetId);
+    await this.database.budgets.delete(budgetId);
+    this.budgets = this.budgets.filter((b) => b.id !== budgetId);
   }
 
   async saveCustomPage(input: SaveCustomPageInput): Promise<CustomPage> {
-    return saveCustomPageOp(this.getOpsContext(), input);
+    const res = await persistCustomPageRecord(
+      this.database,
+      this.customPages,
+      input,
+    );
+    this.customPages = res.customPages;
+    await this.settings.syncMenuWithCustomPages(this.sortedCustomPages, true);
+    return res.record;
   }
 
   async deleteCustomPage(pageId: string): Promise<void> {
-    return deleteCustomPageOp(this.getOpsContext(), pageId);
+    await this.database.customPages.delete(pageId);
+    this.customPages = this.customPages.filter((p) => p.id !== pageId);
+    await this.settings.syncMenuWithCustomPages(this.sortedCustomPages, true);
   }
 
   /** 全テーブルデータを JSON バックアップ文字列として出力する */
@@ -688,11 +687,7 @@ export class LedgerState {
     return exportDatabaseBackup(this.database);
   }
 
-  /**
-   * JSON バックアップ文字列から全テーブルをアトミックに復元し、状態を再同期する
-   *
-   * 現在 PIN ロックが設定されている場合は、事前に現在の PIN を検証できた場合のみ復元を許可する。
-   */
+  /** JSON バックアップ文字列から全テーブルをアトミックに復元し、状態を再同期する */
   async restoreFromBackupJson(
     jsonText: string,
     options: { currentPin?: string } = {},
@@ -719,33 +714,20 @@ export class LedgerState {
 
   /** 口座 ID から表示名を取得する（O(1) Map ルックアップ） */
   getAccountName(accountId?: string | null): string {
-    if (accountId === null) {
-      return "口座なし";
-    }
-    if (!accountId) {
-      return "未設定";
-    }
+    if (accountId === null) return "口座なし";
+    if (!accountId) return "未設定";
     return this.accountsById.get(accountId)?.name ?? "不明";
   }
 
   /** 口座カテゴリ ID からオブジェクトを取得する（O(1) Map ルックアップ） */
   getAccountCategory(categoryId?: string): AccountCategory | undefined {
-    if (!categoryId) {
-      return undefined;
-    }
-    return this.accountCategoriesById.get(categoryId);
+    return categoryId ? this.accountCategoriesById.get(categoryId) : undefined;
   }
 
   /** カテゴリ ID から表示名（小カテゴリは `親 / 子`）を取得する */
   getCategoryName(categoryId?: string): string {
-    if (!categoryId) {
-      return "未分類";
-    }
-    const cat = this.categoriesById.get(categoryId);
-    if (!cat) {
-      return "未分類";
-    }
-    return formatCategoryDisplayName(cat, this.categoriesById);
+    const cat = categoryId ? this.categoriesById.get(categoryId) : undefined;
+    return cat ? formatCategoryDisplayName(cat, this.categoriesById) : "未分類";
   }
 
   /** 親カテゴリ→配下小カテゴリの順に整列した有効カテゴリ一覧を返す（`<select>` 用） */
@@ -757,17 +739,16 @@ export class LedgerState {
       this.sortedCategories,
       this.categoriesById,
       kind,
-      options.includeArchived ?? false,
-      formatCategoryDisplayName,
+      {
+        includeArchived: options.includeArchived ?? false,
+        formatName: formatCategoryDisplayName,
+      },
     );
   }
 
   /** カテゴリ ID からオブジェクトを取得する（O(1) Map ルックアップ） */
   getCategory(categoryId?: string): Category | undefined {
-    if (!categoryId) {
-      return undefined;
-    }
-    return this.categoriesById.get(categoryId);
+    return categoryId ? this.categoriesById.get(categoryId) : undefined;
   }
 
   private async loadAllTables(): Promise<void> {

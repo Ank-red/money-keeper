@@ -5,13 +5,13 @@
  * 新規登録・既存編集・削除確認、インラインバリデーションを一元管理する。
  */
 
-import {
-  type Account,
-  type Category,
-  type Transaction,
-  type TransactionType,
-  UNLINKED_ACCOUNT_FILTER_VALUE,
+import type {
+  Account,
+  Category,
+  Transaction,
+  TransactionType,
 } from "../core/types";
+import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types";
 import { ledgerState } from "./ledgerState.svelte";
 
 /** ダイアログ要素の固定 ID */
@@ -373,7 +373,7 @@ export class TransactionModalState {
 
   private toggleBeerDialog(): void {
     if (typeof ui === "function") {
-      ui(`#${TRANSACTION_DIALOG_ID}`);
+      void ui(`#${TRANSACTION_DIALOG_ID}`);
     }
   }
 }

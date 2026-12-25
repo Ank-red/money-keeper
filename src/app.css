@@ -17,7 +17,9 @@
 }
 
 :root {
-  --font: "Kananashi23", "Noto Sans JP", "Noto Color Emoji", sans-serif;
+  --font:
+    "Kananashi23", "Noto Sans JP Variable", "Noto Sans JP", "Noto Color Emoji",
+    sans-serif;
   font-style: normal;
 }
 
@@ -81,6 +83,12 @@ main.responsive {
 
 .app-bottom-spacer {
   block-size: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* キーボード操作時のフォーカスリングを明確に表示 */
+:is(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
 }
 
 /* View Transitions API 画面遷移アニメーション */

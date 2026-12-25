@@ -284,10 +284,6 @@ export interface CustomPage {
   updatedAt: string;
 }
 
-/** メニュー項目として登録可能な標準ルート ID */
-export type MenuRouteId =
-  "timeline" | "accounts" | "import" | "settings" | "about";
-
 /** 下タブバー・左ドロワー・右ドロワーの3系統に表示するメニュー項目設定 */
 export interface MenuLayoutItem {
   /** 識別 ID（標準ルート ID または `page:<customPageId>`） */

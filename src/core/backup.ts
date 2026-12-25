@@ -18,10 +18,8 @@ import {
   validateRawEvents,
   validateTransactions,
 } from "./backupValidation.ts";
-import {
-  createDefaultAccountCategories,
-  type MoneyKeeperDatabase,
-} from "./db.ts";
+import type { MoneyKeeperDatabase } from "./db.ts";
+import { createDefaultAccountCategories } from "./db.ts";
 import type {
   Account,
   AccountCategory,
@@ -41,9 +39,6 @@ export const BACKUP_SCHEMA_VERSION = 5;
 
 /** インポート・バックアップファイルの最大許可サイズ（16 MB） */
 export const MAX_IMPORT_FILE_BYTES = 16 * 1024 * 1024;
-
-/** バックアップファイルの最大許可サイズ（16 MB） */
-export const MAX_BACKUP_JSON_BYTES = MAX_IMPORT_FILE_BYTES;
 
 /** ファイルサイズが上限以内かを検証する（超過時はエラーメッセージを返す） */
 export function validateImportFileSize(
@@ -137,9 +132,9 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
   if (typeof jsonText !== "string" || jsonText.trim().length === 0) {
     throw new Error("バックアップ JSON が空です。");
   }
-  if (jsonText.length > MAX_BACKUP_JSON_BYTES) {
+  if (jsonText.length > MAX_IMPORT_FILE_BYTES) {
     throw new Error(
-      `バックアップファイルサイズが大きすぎます（上限: ${MAX_BACKUP_JSON_BYTES} bytes）。`,
+      `バックアップファイルサイズが大きすぎます（上限: ${MAX_IMPORT_FILE_BYTES} bytes）。`,
     );
   }
 

@@ -17,7 +17,12 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     let capturedUrl = "";
     let capturedAuth = "";
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      capturedUrl = String(input);
+      capturedUrl =
+        typeof input === "string"
+          ? input
+          : input instanceof URL
+            ? input.toString()
+            : input.url;
       const headers = new Headers(init?.headers);
       capturedAuth = headers.get("Authorization") ?? "";
       return new Response(JSON.stringify({ data: { ok: true } }), {
@@ -167,7 +172,8 @@ describe("connectors: オクトパスエナジー コネクター", () => {
     ) => {
       const headers = new Headers(init?.headers);
       capturedAuthHeaders.push(headers.get("Authorization"));
-      const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+      const bodyText = typeof init?.body === "string" ? init.body : "{}";
+      const parsed = JSON.parse(bodyText) as {
         query?: string;
       };
       const query = parsed.query ?? "";

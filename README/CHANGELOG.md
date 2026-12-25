@@ -1,5 +1,16 @@
 # 更新履歴
 
+## [1.0.0] - 2026-12-26
+
+### 🛠️ 変更・改善
+
+- オフライン環境でも日本語フォントが崩れず表示されるようアプリ内に書体を同梱 ([`8f2abfc`](https://github.com/Ank-red/money-keeper/commit/8f2abfc))
+- CI/リリース/配備を単一 ci.yml へ統合し release スクリプトを 1 行化 ([`e4dec48`](https://github.com/Ank-red/money-keeper/commit/e4dec48))
+
+### 🗑️ 削除
+
+- パスキーを使った外部アプリ向け家計サマリー連携機能を廃止 ([`ddb8b9b`](https://github.com/Ank-red/money-keeper/commit/ddb8b9b))
+
 ## [1.0.0-pre.5] - 2026-12-11
 
 ### ✨ 追加
@@ -36,21 +47,48 @@
 
 - 振替・デビット引き落とし連鎖とAmazon割引の自動統合に対応 ([`632ec8d`](https://github.com/Ank-red/money-keeper/commit/632ec8d))
 - CSV取り込み時の口座・カテゴリ割り当て記憶と口座なし管理に対応 ([`c02247f`](https://github.com/Ank-red/money-keeper/commit/c02247f))
-- 交通系ICカード読み取りとレシート・画面画像の文字認識取り込み機能を追加 ([`f1c784f`](https://github.com/Ank-red/money-keeper/commit/f1c784f))
-- オクトパスエナジーの電力使用量確認と電気代取り込み機能を追加 ([`057e54f`](https://github.com/Ank-red/money-keeper/commit/057e54f))
-- 家計簿明細ファイルの読み込みとフォルダ同期および取引データの初期化機能を追加 ([`46fecc9`](https://github.com/Ank-red/money-keeper/commit/46fecc9))
-- ANKRED Passkey と E2EE 財務サマリーブリッジ送信機能を実装 ([`b4e6d86`](https://github.com/Ank-red/money-keeper/commit/b4e6d86))
 
 ### 🛠️ 変更・改善
 
 - 大量明細時のタイムライン描画を高速化し割り当て確認画面を追加 ([`e61f030`](https://github.com/Ank-red/money-keeper/commit/e61f030))
+
+## [1.0.0-pre.1] - 2026-12-10
+
+### ✨ 追加
+
+- 交通系ICカード読み取りとレシート・画面画像の文字認識取り込み機能を追加 ([`f1c784f`](https://github.com/Ank-red/money-keeper/commit/f1c784f))
+- オクトパスエナジーの電力使用量確認と電気代取り込み機能を追加 ([`057e54f`](https://github.com/Ank-red/money-keeper/commit/057e54f))
+- 家計簿明細ファイルの読み込みとフォルダ同期および取引データの初期化機能を追加 ([`46fecc9`](https://github.com/Ank-red/money-keeper/commit/46fecc9))
+
+### 🛠️ 変更・改善
+
 - タイムラインの絞り込みと素早いカテゴリ・メモ編集およびカテゴリ整理を改善 ([`986fcb2`](https://github.com/Ank-red/money-keeper/commit/986fcb2))
 - 全画面表示と画面切り替えアニメーションおよびアプリ導入表示を改善 ([`f08a96c`](https://github.com/Ank-red/money-keeper/commit/f08a96c))
+
+## [0.1.5-pre.5] - 2026-12-10
 
 ### 🐛 修正
 
 - 各画面のカード内側余白が消えていた表示崩れと上部ナビゲーションの表示を修正 ([`0faba22`](https://github.com/Ank-red/money-keeper/commit/0faba22))
+
+## [0.1.5-pre.4] - 2026-12-10
+
+### 🐛 修正
+
 - アプリアイコン等の配信漏れを解消し安定版タグ連動の配備へ整備 ([`8f55b7f`](https://github.com/Ank-red/money-keeper/commit/8f55b7f))
+
+### 📝 その他
+
+- 開発者URLを変更 ([`66f8981`](https://github.com/Ank-red/money-keeper/commit/66f8981))
+
+## [0.1.5-pre.3] - 2026-12-08
+
+### ✨ 追加
+
+- ANKRED Passkey と E2EE 財務サマリーブリッジ送信機能を実装 ([`b4e6d86`](https://github.com/Ank-red/money-keeper/commit/b4e6d86))
+
+### 🐛 修正
+
 - index.html にローカル favicon 宣言を追加して 404 コンソールエラーを解消 ([`5f2c460`](https://github.com/Ank-red/money-keeper/commit/5f2c460))
 - BeerCSS v5 セレクト統一・モバイル下部ナビ調整・A11y・PIN 遅延ロードと内蔵ガイドを実装 ([`3cfe155`](https://github.com/Ank-red/money-keeper/commit/3cfe155))
 - 名寄せ・振替チェーン統合・CSV カテゴリ照合および状態層の Proxy 保護と編集維持不具合を修正 ([`f318424`](https://github.com/Ank-red/money-keeper/commit/f318424))
@@ -59,10 +97,6 @@
 ### 🗑️ 削除
 
 - 未使用の互換シム src/core/balanceEngine.ts を削除 ([`c20a4a2`](https://github.com/Ank-red/money-keeper/commit/c20a4a2))
-
-### 📝 その他
-
-- 開発者URLを変更 ([`66f8981`](https://github.com/Ank-red/money-keeper/commit/66f8981))
 
 ## [0.1.5-pre.2] - 2026-12-07
 
@@ -103,6 +137,7 @@
 - 実装すべき機能を更新 ([`1637468`](https://github.com/Ank-red/money-keeper/commit/1637468))
 - 活動名義変更に伴うAboutの変更 ([`5dd568b`](https://github.com/Ank-red/money-keeper/commit/5dd568b))
 - スペルをミスってるファイルがなぜか放置されていたのを削除 ([`c39f18c`](https://github.com/Ank-red/money-keeper/commit/c39f18c))
+- README関連ファイルのファイル名ミスを修正 ([`36924f7`](https://github.com/Ank-red/money-keeper/commit/36924f7))
 
 ## [0.1.4] - 2025-06-11
 
@@ -142,8 +177,9 @@
 
 - NPMパッケージアップデート ([`cc6a7b6`](https://github.com/Ank-red/money-keeper/commit/cc6a7b6))
 - ディレクトリの整理 ([`3a32fa6`](https://github.com/Ank-red/money-keeper/commit/3a32fa6))
-- README関連ファイルのファイル名ミスを修正 ([`36924f7`](https://github.com/Ank-red/money-keeper/commit/36924f7))
 - NPMパッケージアップデート ([`15697ce`](https://github.com/Ank-red/money-keeper/commit/15697ce))
+- Revert "test" ([`fe3bd80`](https://github.com/Ank-red/money-keeper/commit/fe3bd80))
+- test ([`caa186e`](https://github.com/Ank-red/money-keeper/commit/caa186e))
 
 ## [0.1.1] - 2025-05-25
 
@@ -188,11 +224,6 @@
 ### 🐛 修正
 
 - PWAが正常に動作しない不具合を修正 ([`1ce90ad`](https://github.com/Ank-red/money-keeper/commit/1ce90ad))
-
-### 📝 その他
-
-- Revert "test" ([`fe3bd80`](https://github.com/Ank-red/money-keeper/commit/fe3bd80))
-- test ([`caa186e`](https://github.com/Ank-red/money-keeper/commit/caa186e))
 
 ## [0.0.9] - 2025-05-07
 

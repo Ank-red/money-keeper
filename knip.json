@@ -1,0 +1,14 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": ["src/main.ts", "tests/**/*.test.ts"],
+  "project": ["src/**/*.{ts,svelte}", "tests/**/*.ts"],
+  "ignoreDependencies": [
+    "@typescript/native",
+    "svelte-dnd-action",
+    "svelte-check"
+  ],
+  "ignoreExportsUsedInFile": {
+    "interface": true,
+    "type": true
+  }
+}

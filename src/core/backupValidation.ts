@@ -3,6 +3,10 @@
  */
 
 import {
+  FORBIDDEN_OBJECT_KEYS,
+  isSafePlainRecord,
+} from "@ankred/toolkit-dev/security";
+import {
   createDefaultAccountCategories,
   createDefaultAppSettings,
   createDefaultCustomPages,
@@ -65,20 +69,12 @@ const VALID_WIDGET_SPANS = new Set<MarkdownWidgetSpan>([
 ]);
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
+/** プロトタイプ汚染キーを含まないプレーンなオブジェクトレコードかどうかを判定する */
 export function isPlainRecord(
   value: unknown,
 ): value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  for (const key of Object.keys(value)) {
-    if (DANGEROUS_KEYS.has(key)) {
-      return false;
-    }
-  }
-  return true;
+  return isSafePlainRecord(value);
 }
 
 function stripDangerousKeysDeep(value: unknown): unknown {
@@ -88,7 +84,7 @@ function stripDangerousKeysDeep(value: unknown): unknown {
   if (value && typeof value === "object") {
     const clean: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value)) {
-      if (DANGEROUS_KEYS.has(key)) {
+      if (FORBIDDEN_OBJECT_KEYS.has(key)) {
         continue;
       }
       clean[key] = stripDangerousKeysDeep(val);
@@ -112,7 +108,7 @@ function assertFiniteNumber(val: unknown, label: string): number {
   return val;
 }
 
-export function assertSafeMoneyAmount(val: unknown, label: string): number {
+function assertSafeMoneyAmount(val: unknown, label: string): number {
   const num = assertFiniteNumber(val, label);
   if (Math.abs(num) > MAX_SAFE_MONEY_AMOUNT) {
     throw new Error(
@@ -122,6 +118,7 @@ export function assertSafeMoneyAmount(val: unknown, label: string): number {
   return num;
 }
 
+/** バックアップ内の口座カテゴリ配列を検証・正規化する（未定義・空配列時は既定一覧を返す） */
 export function validateAccountCategories(rawList: unknown): AccountCategory[] {
   if (rawList === undefined) {
     return createDefaultAccountCategories();
@@ -159,6 +156,7 @@ export function validateAccountCategories(rawList: unknown): AccountCategory[] {
   });
 }
 
+/** バックアップ内の口座配列を検証・正規化する */
 export function validateAccounts(
   rawList: unknown,
   validCategoryIds: ReadonlySet<string>,
@@ -227,6 +225,7 @@ export function validateAccounts(
   });
 }
 
+/** バックアップ内の取引カテゴリ配列を検証・正規化する */
 export function validateCategories(rawList: unknown): Category[] {
   if (!Array.isArray(rawList)) {
     throw new Error("categories テーブルが配列ではありません。");
@@ -265,6 +264,7 @@ export function validateCategories(rawList: unknown): Category[] {
   });
 }
 
+/** バックアップ内の生ログ（RawEvent）配列を検証・サニタイズする */
 export function validateRawEvents(rawList: unknown): RawEvent[] {
   if (!Array.isArray(rawList)) {
     throw new Error("rawEvents テーブルが配列ではありません。");
@@ -321,6 +321,7 @@ export function validateRawEvents(rawList: unknown): RawEvent[] {
   });
 }
 
+/** バックアップ内の統合済み取引（Transaction）配列を検証・サニタイズする */
 export function validateTransactions(rawList: unknown): Transaction[] {
   if (!Array.isArray(rawList)) {
     throw new Error("transactions テーブルが配列ではありません。");
@@ -406,6 +407,7 @@ export function validateTransactions(rawList: unknown): Transaction[] {
   });
 }
 
+/** バックアップ内の予算配列を検証・正規化する */
 export function validateBudgets(rawList: unknown): Budget[] {
   if (rawList === undefined) {
     return [];
@@ -439,6 +441,7 @@ export function validateBudgets(rawList: unknown): Budget[] {
   });
 }
 
+/** バックアップ内のアプリ設定配列を検証・サニタイズする */
 export function validateAppSettings(
   rawList: unknown,
   customPages: readonly CustomPage[],
@@ -522,6 +525,7 @@ function validateMarkdownWidgets(
   });
 }
 
+/** バックアップ内のカスタムページ配列を検証・正規化する */
 export function validateCustomPages(
   rawList: unknown,
   now: string,
@@ -559,6 +563,7 @@ export function validateCustomPages(
   });
 }
 
+/** バックアップ内のインポートマッピングルール配列を検証・正規化する */
 export function validateImportMappingRules(
   rawList: unknown,
   now: string,

@@ -2,10 +2,8 @@
   /** Markdown ウィジェット式カスタムページ（初期画面「ホーム」含む）の表示・編集ビュー */
   import CustomPageEditor from "./CustomPageEditor.svelte";
   import { normalizeFormulaIdentifierKey } from "../core/balance.ts";
-  import {
-    type MarkdownBlockData,
-    renderSafeMarkdown,
-  } from "../core/markdown.ts";
+  import type { MarkdownBlockData } from "../core/markdown.ts";
+  import { renderSafeMarkdown } from "../core/markdown.ts";
   import type {
     CustomPage,
     MarkdownWidget,
@@ -388,7 +386,9 @@
           <div class={getSpanClass(widget.span)}>
             <article class="no-margin border widget-card">
               {#if widget.title}
-                <h6 class="no-margin widget-card-title">{widget.title}</h6>
+                <h4 class="small no-margin widget-card-title">
+                  {widget.title}
+                </h4>
                 <hr class="small" />
               {/if}
               <!-- renderSafeMarkdown は生 HTML エスケープ・危険 URL 遮断済み HTML のみ返す -->

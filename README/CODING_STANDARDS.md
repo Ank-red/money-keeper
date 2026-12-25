@@ -1,7 +1,7 @@
 # MoneyKeeper コーディング規約
 
 本ドキュメントは、MoneyKeeper 固有の設計基準・ディレクトリ責務・セキュリティ実装規約を定めます。
-全プロジェクト共通のルールは `../ankred-handler-one/standards/common.md` および `../ankred-handler-one/standards/stack-svelte-ts.md`（いずれもローカル並列配置時のみ参照）を参照してください。開発コマンドや PR・リリース運用手順は [`DEVELOPMENT.md`](./DEVELOPMENT.md) を参照してください。
+全プロジェクト共通のルールは `../ankred-handler-one/README/common.md` および `../ankred-handler-one/README/web-svelte.md`（いずれもローカル並列配置時のみ参照）を正本とし、開発コマンドやリリース運用手順は [`DEVELOPMENT.md`](./DEVELOPMENT.md) を参照してください。
 
 ---
 
@@ -30,16 +30,14 @@
 
 ---
 
-## 2. TypeScript・Svelte 5・UI コーディング規約
+## 2. 固有の実装・UI 規約
 
-- **Svelte 5 Runes と `$state.snapshot()` 必須化**: `$state`, `$derived`, `$derived.by`, `$effect`, `$props` を使用する。`$state` Proxy オブジェクト・配列を `structuredClone()` や Dexie（IndexedDB）へ渡す直前は必ず `$state.snapshot()` でプレーン値へ変換し、`DataCloneError` を防ぐ。
-- **Bun ランタイム固定（`bun --bun`）**: フロントエンドの Vite / `svelte-check` 実行は `bun --bun` 経由（`package.json` スクリプト準拠）で行い、外部の Linter / Formatter（ESLint / Biome / Prettier 等）は導入しない。
-- **厳格な型安全性**: `any` への逃避や `// @ts-ignore` を禁止する。未知データ（JSON バックアップ、CSV 行、旧ストレージ、E2EE エンベロープ）は `unknown` として受け取り、型ガードと数値上限・整合性チェックで検証する。
-- **ネイティブダイアログ禁止**: `alert()` / `confirm()` / `prompt()` は使用せず、BeerCSS v5 の `<dialog>` またはインライン確認 UI を用いる。
-- **`BASE_URL` 互換の維持**: 内部リンク・SPA ルーティングは必ず `routerState` / `use:routeLink` 経由で解決し、ハードコードされたルート絶対パス `/...` を書かない。
-- **BeerCSS v5 ＆ A11y 規約**:
-  - `<select>` には `.field.suffix` と `<i>arrow_drop_down</i>` を付与し、装飾アイコン `<i>` には `aria-hidden="true"` を付ける。
-  - アイコン単独ボタンや一覧チェックボックスには明確な `aria-label` を付与し、モーダル／ロック画面ではキーボードフォーカス管理を行う。
+- **未知データの厳格検証**: `any` や `// @ts-ignore` を禁止する。JSON バックアップ・CSV 行・旧ストレージ・E2EE エンベロープ等の未知データは `unknown` で受け取り、型ガード・数値上限・整合性チェックで検証する。
+- **`$state.snapshot()` 必須化**: `$state` Proxy を `structuredClone()` や Dexie（IndexedDB）へ渡す直前は必ず `$state.snapshot()` でプレーン値へ変換する。
+- **`BASE_URL` 互換の維持**: 内部リンク・SPA ルーティングは必ず `routerState` / `use:routeLink` 経由で解決し、ルート絶対パス `/...` をハードコードしない。
+- **BeerCSS v5 ＆ A11y**:
+  - ネイティブダイアログ（`alert()` / `confirm()` / `prompt()`）は使用せず、BeerCSS v5 の `<dialog>` またはインライン確認 UI を用いる。
+  - `<select>` には `.field.suffix` と `<i>arrow_drop_down</i>` を付与し、装飾アイコン `<i>` には `aria-hidden="true"`、アイコン単独ボタンや一覧チェックボックスには明確な `aria-label` を付与する。
   - ドラッグ並び替え等のアニメーション時間は `reducedMotion` 設定と連動させる。
 - **環境変数・ファイル管理**: `.env` / `.env.*` / `.dev.vars*` は `.gitignore` で除外し、公開メタ変数のテンプレートのみ `.env.example` に配置する。
 
@@ -61,12 +59,7 @@
 
 ---
 
-## 4. 検証ゲート・PR 運用
+## 4. 検証ゲート・ブランチ運用
 
-変更のコミット前および PR 提出前には、以下をすべてエラー・警告ゼロで通過させること。
-
-- 静的検証・フォーマット確認: `bun run check`（`bun --bun svelte-check` ＋ `bun check --no-script` ＋ `bun fmt`）
-- ユニットテスト: `bun test`
-- 本番ビルド: `bun run build`（`bun --bun vite build`）
-- **UI 変更時のブラウザ実測検収**: `chrome-devtools` MCP（`bunx` 構成・直列実行）で PC 幅（`1280×800`）・モバイル幅（`390×844`）のレイアウト崩れ・テーマ切替・主要操作・コンソールエラー 0 件を確認し、終了後にプレビューサーバーを停止する。
-- **PR・Worktree 原則**: `prime` への直コミット・直 push を禁止し、`.worktrees/<branch>` による物理分離と `1 変更 1 ブランチ 1 PR`（`gh pr create --base prime`）を遵守する（詳細は [`DEVELOPMENT.md`](./DEVELOPMENT.md) および [`../AGENTS.md`](../AGENTS.md) を参照）。
+- 変更のコミット前および PR 提出前に、`bun run check`・`bun test`・`bun run build`（UI 変更時は `chrome-devtools` MCP による PC `1280×800` / モバイル `390×844` の実測検収とサーバー停止）をエラー・警告ゼロで通過させる。
+- ブランチ運用は共通規約に準拠し、`prime` への直接コミット・直接 push を禁止する。変更は `develop` ブランチで統合・検証（並列作業時は `.worktrees/<branch>` で物理分離）し、完成後に `develop` → `prime` の PR（`gh pr create --base prime --head develop`）を発行する（詳細は [`DEVELOPMENT.md`](./DEVELOPMENT.md) および [`../AGENTS.md`](../AGENTS.md) を参照）。

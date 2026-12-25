@@ -305,7 +305,7 @@ function renderMarkdownBlockDirective(
 }
 
 /** HTML 特殊文字を完全にエスケープする */
-export function escapeHtml(raw: string): string {
+function escapeHtml(raw: string): string {
   return raw
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -322,7 +322,7 @@ function isExternalHttpUrl(url: string): boolean {
 /**
  * サブパス配信環境を考慮してローカル相対リンク URL を解決する
  */
-export function resolveMarkdownRelativeUrl(
+function resolveMarkdownRelativeUrl(
   safeUrl: string,
   basePath?: string,
 ): string {

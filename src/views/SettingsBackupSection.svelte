@@ -1,6 +1,6 @@
 <script lang="ts">
+  import type { BackupSummaryCounts } from "../core/backup";
   import {
-    type BackupSummaryCounts,
     MAX_IMPORT_FILE_BYTES,
     parseAndValidateBackup,
     summarizeBackupCounts,

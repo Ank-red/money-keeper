@@ -1,5 +1,5 @@
 /**
- * 非破壊名寄せエンジンの共通型・判定ヘルパー・生ログ変換ユーティリティ
+ * 非破壊名寄せエンジンの共通ドメイン契約・コンテキスト・日付／文字列類似度・生ログ識別モデル
  */
 
 import type {
@@ -20,6 +20,12 @@ export interface ReconcileContext {
   now: string;
   accountsById: ReadonlyMap<string, Account>;
   accountCategoriesById: ReadonlyMap<string, AccountCategory>;
+}
+
+/** 名寄せ各ステップの実行結果（更新後の取引一覧と統合件数） */
+export interface StepCountResult {
+  transactions: Transaction[];
+  mergedCount: number;
 }
 
 /** 振替・チャージ判定用キーワード一覧（正規化小文字） */
@@ -119,7 +125,10 @@ export interface MergeTransactionsOptions {
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** EC・通過枠明細の引き落としアンカー探索許容日数 */
 export const AMAZON_ANCHOR_WINDOW_DAYS = 5;
+/** 定期購入等の定率割引照合レート一覧 */
 export const SUBSCRIPTION_DISCOUNT_RATES: readonly number[] = [0.05, 0.1, 0.15];
 
 /** `YYYY-MM-DD` 文字列を UTC ミリ秒へ変換する（不正時は `NaN`） */
@@ -143,8 +152,7 @@ export function calculateDateDiffDays(dateA: string, dateB: string): number {
   return diffDaysFromMs(parseIsoDateMs(dateA), parseIsoDateMs(dateB));
 }
 
-/** 店舗名・摘要テキストを比較用に正規化する */
-export function normalizeMerchantText(raw: string): string {
+function normalizeMerchantText(raw: string): string {
   return raw
     .normalize("NFKC")
     .toLowerCase()
@@ -159,12 +167,8 @@ export function normalizeMerchantText(raw: string): string {
 export function calculateTextSimilarity(rawA: string, rawB: string): number {
   const a = normalizeMerchantText(rawA);
   const b = normalizeMerchantText(rawB);
-  if (!a || !b) {
-    return 0;
-  }
-  if (a === b) {
-    return 1;
-  }
+  if (!a || !b) return 0;
+  if (a === b) return 1;
   if (a.length >= 3 && b.includes(a)) {
     return Math.max(0.75, a.length / b.length);
   }
@@ -212,9 +216,7 @@ export interface ActiveImportedRawEventKeys {
   activeSourceExtKeys: Set<string>;
 }
 
-/**
- * 既存取引が参照している `RawEvent.id` および `[source, externalId]` キー集合を O(N) で構築する
- */
+/** 既存取引が参照している `RawEvent.id` および `[source, externalId]` キー集合を O(N) で構築する */
 export function collectActiveImportedRawEventKeys(
   existingTransactions: readonly Transaction[],
   existingRawEvents: readonly RawEvent[],
@@ -245,9 +247,7 @@ export function collectActiveImportedRawEventKeys(
   return { referencedRawEventIds, activeSourceExtKeys };
 }
 
-/**
- * 対象の `RawEvent` が既存台帳に取り込み済みかどうかを O(1) で判定する
- */
+/** 対象の `RawEvent` が既存台帳に取り込み済みかどうかを O(1) で判定する */
 export function isRawEventAlreadyImported(
   raw: Pick<RawEvent, "id" | "source" | "externalId">,
   keys: ActiveImportedRawEventKeys,
@@ -259,6 +259,7 @@ export function isRawEventAlreadyImported(
   return sourceExtKey !== null && keys.activeSourceExtKeys.has(sourceExtKey);
 }
 
+/** 取引の内容（payee）とメモ（description）から名寄せ比較用の店舗・摘要ラベルを組み立てる */
 export function getMerchantLabel(
   tx: Pick<Transaction, "payee" | "description">,
 ): string {
@@ -270,6 +271,7 @@ export function getMerchantLabel(
   return payee || desc;
 }
 
+/** メモが内容（payee）と同一文字列または空欄の場合に空文字列へ正規化し二重表記を防ぐ */
 export function sanitizeDescriptionAgainstPayee(
   payee: string,
   description: string,
@@ -282,6 +284,7 @@ export function sanitizeDescriptionAgainstPayee(
   return d;
 }
 
+/** 2 つの取引が同一の RawEvent ID または同一 `[source, externalId]` を共有しているか判定する */
 export function sharesRawEventOrExternalId(
   a: Transaction,
   b: Transaction,
@@ -304,26 +307,22 @@ export function sharesRawEventOrExternalId(
       extKeysA.add(key);
     }
   }
-  if (extKeysA.size > 0) {
-    for (const idB of b.rawEventIds) {
-      const rawB = rawEventsById.get(idB);
-      const key = rawB
-        ? buildSourceExternalIdKey(rawB.source, rawB.externalId)
-        : null;
-      if (key && extKeysA.has(key)) {
-        return true;
-      }
+  if (extKeysA.size === 0) {
+    return false;
+  }
+  for (const idB of b.rawEventIds) {
+    const rawB = rawEventsById.get(idB);
+    const key = rawB
+      ? buildSourceExternalIdKey(rawB.source, rawB.externalId)
+      : null;
+    if (key && extKeysA.has(key)) {
+      return true;
     }
   }
   return false;
 }
 
-/**
- * 双方の取引が同一 `source` かつ互いに異なる非空 `externalId` を持つ場合 `true` を返す
- *
- * 同一の確定ソース（例: MoneyForward CSV）内の別取引（往復バス運賃・連日コンビニ等）を
- * 重複と誤認してマージすることを防ぐ。
- */
+/** 双方の取引が同一 `source` かつ互いに異なる非空 `externalId` を持つ場合 `true` を返す */
 export function hasDistinctExternalIdsSameSource(
   a: Transaction,
   b: Transaction,
@@ -332,17 +331,10 @@ export function hasDistinctExternalIdsSameSource(
   const extIdsBySourceA = new Map<string, Set<string>>();
   for (const idA of a.rawEventIds) {
     const rawA = rawEventsById.get(idA);
-    if (
-      rawA &&
-      typeof rawA.externalId === "string" &&
-      rawA.externalId.length > 0
-    ) {
-      let set = extIdsBySourceA.get(rawA.source);
-      if (!set) {
-        set = new Set<string>();
-        extIdsBySourceA.set(rawA.source, set);
-      }
+    if (rawA && typeof rawA.externalId === "string" && rawA.externalId) {
+      const set = extIdsBySourceA.get(rawA.source) ?? new Set<string>();
       set.add(rawA.externalId);
+      extIdsBySourceA.set(rawA.source, set);
     }
   }
   if (extIdsBySourceA.size === 0) {
@@ -350,11 +342,7 @@ export function hasDistinctExternalIdsSameSource(
   }
   for (const idB of b.rawEventIds) {
     const rawB = rawEventsById.get(idB);
-    if (
-      rawB &&
-      typeof rawB.externalId === "string" &&
-      rawB.externalId.length > 0
-    ) {
+    if (rawB && typeof rawB.externalId === "string" && rawB.externalId) {
       const idsA = extIdsBySourceA.get(rawB.source);
       if (idsA && idsA.size > 0 && !idsA.has(rawB.externalId)) {
         return true;
@@ -364,7 +352,7 @@ export function hasDistinctExternalIdsSameSource(
   return false;
 }
 
-export function getRawEventsForTx(
+function getRawEventsForTx(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
 ): RawEvent[] {
@@ -378,21 +366,21 @@ export function getRawEventsForTx(
   return list;
 }
 
+/** 生ログイベントに明示的な振替フラグまたは振替ヒントが付与されているか判定する */
 export function isRawEventMfTransfer(ev: RawEvent): boolean {
   return ev.payload?.isTransfer === true || ev.payload?.isTransferHint === true;
 }
 
+/** 取引に紐づくすべての生ログが明示的振替（振替=1 等）であるか判定する */
 export function isMfTransferTx(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
 ): boolean {
   const raws = getRawEventsForTx(tx, rawEventsById);
-  if (raws.length === 0) {
-    return false;
-  }
-  return raws.every((ev) => isRawEventMfTransfer(ev));
+  return raws.length > 0 && raws.every((ev) => isRawEventMfTransfer(ev));
 }
 
+/** 取引またはその元生ログから入出金の符号付き金額を取得する */
 export function getTxSignedAmount(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -410,6 +398,7 @@ export function getTxSignedAmount(
   return raws.length > 0 ? raws[0].amount : -Math.abs(tx.amount);
 }
 
+/** 取引に紐づく口座の表示名（未登録時は生ログの口座名ヒント）を解決する */
 export function getTxAccountDisplayName(
   tx: Transaction,
   accountsById: ReadonlyMap<string, Account>,
@@ -417,12 +406,9 @@ export function getTxAccountDisplayName(
 ): string {
   if (tx.accountId) {
     const acc = accountsById.get(tx.accountId);
-    if (acc) {
-      return acc.name;
-    }
+    if (acc) return acc.name;
   }
-  const raws = getRawEventsForTx(tx, rawEventsById);
-  for (const ev of raws) {
+  for (const ev of getRawEventsForTx(tx, rawEventsById)) {
     const hint = ev.payload?.accountNameHint;
     if (typeof hint === "string" && hint.trim().length > 0) {
       return hint.trim();
@@ -431,6 +417,7 @@ export function getTxAccountDisplayName(
   return tx.accountId ?? "口座なし";
 }
 
+/** 名寄せ時の同一口座判定用に口座 ID または正規化済み口座名ヒントから識別キーを生成する */
 export function getTxAccountIdentityKey(
   tx: Transaction,
   rawEventsById: ReadonlyMap<string, RawEvent>,
@@ -438,8 +425,7 @@ export function getTxAccountIdentityKey(
   if (tx.accountId) {
     return `id:${tx.accountId}`;
   }
-  const raws = getRawEventsForTx(tx, rawEventsById);
-  for (const ev of raws) {
+  for (const ev of getRawEventsForTx(tx, rawEventsById)) {
     const hint = ev.payload?.accountNameHint;
     if (typeof hint === "string" && hint.trim().length > 0) {
       return `hint:${hint.normalize("NFKC").trim().toLowerCase()}`;
@@ -453,12 +439,8 @@ export function isPassthroughAccount(
   account: Account | undefined,
   accountCategoriesById: ReadonlyMap<string, AccountCategory>,
 ): boolean {
-  if (!account) {
-    return false;
-  }
-  if (account.linkBehavior === "merge_detail") {
-    return true;
-  }
+  if (!account) return false;
+  if (account.linkBehavior === "merge_detail") return true;
   const cat = accountCategoriesById.get(account.categoryId);
   return cat ? !cat.showBalance : false;
 }
@@ -469,18 +451,14 @@ export function isPassthroughDiscountTx(
   meta: TxStepMeta,
   rawEventsById: ReadonlyMap<string, RawEvent>,
 ): boolean {
-  if (tx.type !== "income" || tx.amount <= 0) {
-    return false;
-  }
-  if (!meta.isPassthrough) {
+  if (tx.type !== "income" || tx.amount <= 0 || !meta.isPassthrough) {
     return false;
   }
   const text = `${tx.payee} ${tx.description}`.normalize("NFKC").toLowerCase();
   if (/割引|セール|ポイント|ギフト券|クーポン|discount|point|gift/.test(text)) {
     return true;
   }
-  const raws = getRawEventsForTx(tx, rawEventsById);
-  for (const ev of raws) {
+  for (const ev of getRawEventsForTx(tx, rawEventsById)) {
     const major =
       typeof ev.payload?.majorCategory === "string"
         ? ev.payload.majorCategory
@@ -503,17 +481,11 @@ export function isPassthroughShippingTx(
   tx: Transaction,
   meta: TxStepMeta,
 ): boolean {
-  if (tx.type !== "expense" || tx.amount <= 0) {
-    return false;
-  }
-  if (meta.isMfTransfer || !meta.isPassthrough) {
-    return false;
-  }
+  if (tx.type !== "expense" || tx.amount <= 0) return false;
+  if (meta.isMfTransfer || !meta.isPassthrough) return false;
   const text = `${tx.payee} ${tx.description}`.normalize("NFKC").toLowerCase();
   return /配送料|送料|配送手数料|代引き手数料|shipping/.test(text);
 }
-
-/** ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース） */
 
 /** ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース） */
 export interface TxStepMeta {
