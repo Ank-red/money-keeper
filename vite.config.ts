@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { createAppDefines, extractAppMeta } from "@ankred/toolkit-dev/vite";
+import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
@@ -58,6 +59,7 @@ export default defineConfig(({ mode }) => {
       port: 3123,
     },
     plugins: [
+      beerCssFontSanitizerPlugin(),
       {
         name: "html-transform",
         transformIndexHtml: {
@@ -170,32 +172,19 @@ export default defineConfig(({ mode }) => {
           skipWaiting: true,
           inlineWorkboxRuntime: true,
           globPatterns: ["**/*.{js,css,html,svg,ico,png,webp,woff2}"],
+          globIgnores: ["**/noto-sans-jp-*.woff2"],
           runtimeCaching: [
             {
-              urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+              urlPattern: /\/assets\/.*\.woff2$/,
               handler: "CacheFirst",
               options: {
-                cacheName: "google-fonts-cache",
+                cacheName: "money-keeper-fonts",
                 expiration: {
-                  maxEntries: 10,
+                  maxEntries: 200,
                   maxAgeSeconds: 60 * 60 * 24 * 365,
                 },
                 cacheableResponse: {
-                  statuses: [0, 200],
-                },
-              },
-            },
-            {
-              urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
-              handler: "CacheFirst",
-              options: {
-                cacheName: "gstatic-fonts-cache",
-                expiration: {
-                  maxEntries: 10,
-                  maxAgeSeconds: 60 * 60 * 24 * 365,
-                },
-                cacheableResponse: {
-                  statuses: [0, 200],
+                  statuses: [200],
                 },
               },
             },

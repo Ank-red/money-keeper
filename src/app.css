@@ -17,7 +17,9 @@
 }
 
 :root {
-  --font: "Kananashi23", "Noto Sans JP", "Noto Color Emoji", sans-serif;
+  --font:
+    "Kananashi23", "Noto Sans JP Variable", "Noto Sans JP", "Noto Color Emoji",
+    sans-serif;
   font-style: normal;
 }
 
