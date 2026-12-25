@@ -68,111 +68,115 @@ flowchart LR
 
 ## 3. 公開型・Discriminated Union・Rust 型カタログ
 
-| 種別                  | 型名                            | ファイル                               | 説明                                                                                             |
-| :-------------------- | :------------------------------ | :------------------------------------- | :----------------------------------------------------------------------------------------------- |
-| `interface`           | `MoneyKeeperBackupData`         | `src/core/backup.ts`                   | バックアップ内の全テーブルデータ集合                                                             |
-| `interface`           | `MoneyKeeperBackup`             | `src/core/backup.ts`                   | スキーマバージョン付き JSON バックアップ構造                                                     |
-| `interface`           | `BackupSummaryCounts`           | `src/core/backup.ts`                   | バックアップ復元時の件数サマリ                                                                   |
-| `interface`           | `BuildFormulaVariablesOptions`  | `src/core/balance.ts`                  | `buildFormulaVariables` の集計対象月・口座カテゴリ指定オプション                                 |
-| `type`                | `ConnectorKind`                 | `src/core/connectorContract.ts`        | コネクター種別                                                                                   |
-| `interface`           | `SuggestedAccount`              | `src/core/connectorContract.ts`        | 未登録口座の自動補完候補                                                                         |
-| `interface`           | `SuggestedCategory`             | `src/core/connectorContract.ts`        | 未登録カテゴリーの自動補完候補                                                                   |
-| `interface`           | `ConnectorResult`               | `src/core/connectorContract.ts`        | コネクターによる変換結果                                                                         |
-| `interface`           | `ConnectorImportSummary`        | `src/core/connectorContract.ts`        | コネクター取り込み確定後の統一サマリ                                                             |
-| `interface`           | `DataConnector`                 | `src/core/connectorContract.ts`        | すべての外部連携コネクターが実装する共通インターフェース                                         |
-| `interface`           | `FelicaReadSnapshot`            | `src/core/connectorFelicaWebUsb.ts`    | 読み取り結果全体                                                                                 |
-| `interface`           | `FelicaConnectorOptions`        | `src/core/connectorFelicaWebUsb.ts`    | FeliCa コネクターオプション                                                                      |
-| `interface`           | `SyncDirectoryHandle`           | `src/core/connectorFolderSync.ts`      | フォルダ同期用の最小 FileSystemDirectoryHandle 互換型                                            |
-| `interface`           | `ScannedCsvFile`                | `src/core/connectorFolderSync.ts`      | フォルダ走査で読み込んだ CSV ファイル                                                            |
-| `type`                | `MoneyForwardCsvInput`          | `src/core/connectorMoneyForwardCsv.ts` | MoneyForward ME CSV の入力形式                                                                   |
-| `interface`           | `MoneyForwardCsvOptions`        | `src/core/connectorMoneyForwardCsv.ts` | MoneyForward ME CSV コネクターオプション                                                         |
-| `type`                | `OcrEngineMode`                 | `src/core/connectorOcrReceipt.ts`      | OCR エンジン種別                                                                                 |
-| `interface`           | `OcrDraftItem`                  | `src/core/connectorOcrReceipt.ts`      | ユーザーがプレビュー画面で確認・手直しするための明細ドラフト                                     |
-| `interface`           | `OcrExtractionOutput`           | `src/core/connectorOcrReceipt.ts`      | OCR 抽出結果                                                                                     |
-| `interface`           | `OcrConnectorOptions`           | `src/core/connectorOcrReceipt.ts`      | OCR コネクターオプション                                                                         |
-| `interface`           | `OctopusHalfHourlyReading`      | `src/core/connectorOctopusEnergy.ts`   | 30分値電力使用量レコード                                                                         |
-| `interface`           | `OctopusDailyUsage`             | `src/core/connectorOctopusEnergy.ts`   | 日次電力使用量サマリ                                                                             |
-| `interface`           | `OctopusBillRecord`             | `src/core/connectorOctopusEnergy.ts`   | 請求・決済レコード                                                                               |
-| `interface`           | `OctopusEnergyDataset`          | `src/core/connectorOctopusEnergy.ts`   | オクトパスエナジー解析済みデータセット                                                           |
-| `interface`           | `OctopusApiCredentials`         | `src/core/connectorOctopusEnergy.ts`   | 認証・API 取得パラメータ                                                                         |
-| `interface`           | `OctopusConnectorOptions`       | `src/core/connectorOctopusEnergy.ts`   | コネクター変換オプション                                                                         |
-| `interface`           | `OctopusSavedLocalConfig`       | `src/core/connectorOctopusEnergy.ts`   | 端末ローカル設定の保存用型（パスワード平文は明示的に許可された場合のみ保持）                     |
-| `interface`           | `CssSanitizeResult`             | `src/core/cssSanitizer.ts`             | サニタイズ処理の結果                                                                             |
-| `type`                | `FormulaEvaluationResult`       | `src/core/formulaParser.ts`            | 数式評価の戻り値型                                                                               |
-| `type`                | `CsvEncodingSetting`            | `src/core/importerCsv.ts`              | 対応する CSV 文字コード指定                                                                      |
-| `type`                | `CsvPresetId`                   | `src/core/importerCsv.ts`              | 定義済み CSV プリセット ID                                                                       |
-| `interface`           | `CsvColumnMapping`              | `src/core/importerCsv.ts`              | 列マッピング設定（0 始まりの列番号・未指定は `undefined`）                                       |
-| `interface`           | `CsvImportOptions`              | `src/core/importerCsv.ts`              | CSV インポートオプション                                                                         |
-| `interface`           | `CsvPresetDefinition`           | `src/core/importerCsv.ts`              | CSV プリセット定義                                                                               |
-| `interface`           | `EmailImportOptions`            | `src/core/importerEmail.ts`            | メール取り込みオプション                                                                         |
-| `interface`           | `ParsedEmailMessage`            | `src/core/importerEmail.ts`            | 解析済み MIME メール構造                                                                         |
-| `interface`           | `ImporterDiscardItem`           | `src/core/importerTypes.ts`            | 取り込み時に安全破棄されたデータの記録                                                           |
-| `interface`           | `ImporterResult`                | `src/core/importerTypes.ts`            | すべてのインポーターが返す統一結果                                                               |
-| `interface`           | `ImporterAdapter`               | `src/core/importerTypes.ts`            | インポーター共通アダプター契約                                                                   |
-| `type`                | `FelicaCardType`                | `src/core/importerTypes.ts`            | 対応予定の交通系 IC (FeliCa) カード種別                                                          |
-| `interface`           | `IcocaHistoryRecord`            | `src/core/importerTypes.ts`            | ICOCA / 交通系 IC カード履歴生レコード（予約型）                                                 |
-| `interface`           | `AccountMappingDraft`           | `src/core/importMapping.ts`            | 口座マッピングの確認ドラフト（UI 表示・編集用）                                                  |
-| `interface`           | `CategoryMappingDraft`          | `src/core/importMapping.ts`            | カテゴリマッピングの確認ドラフト（UI 表示・編集用）                                              |
-| `interface`           | `ManualTransactionInput`        | `src/core/ledgerCatalog.ts`            | 手動取引登録・編集の入力パラメータ                                                               |
-| `type`                | `SaveAccountCategoryInput`      | `src/core/ledgerCatalog.ts`            | 口座カテゴリ作成・編集の入力パラメータ（`AccountCategory` 由来）                                 |
-| `type`                | `SaveAccountInput`              | `src/core/ledgerCatalog.ts`            | 口座作成・編集の入力パラメータ（`Account` 由来）                                                 |
-| `type`                | `SaveCategoryInput`             | `src/core/ledgerCatalog.ts`            | カテゴリ作成・編集の入力パラメータ（`Category` 由来）                                            |
-| `type`                | `SaveBudgetInput`               | `src/core/ledgerCatalog.ts`            | 予算作成・編集の入力パラメータ（`Budget` 由来）                                                  |
-| `type`                | `SaveCustomPageInput`           | `src/core/ledgerCatalog.ts`            | カスタムページ作成・編集の入力パラメータ（`CustomPage` 由来）                                    |
-| `interface`           | `LedgerImportSnapshot`          | `src/core/ledgerImportService.ts`      | インポートコミット処理が参照する台帳状態スナップショット                                         |
-| `interface`           | `MarkdownBlockData`             | `src/core/markdown.ts`                 | 組み込み Markdown データブロック描画用の集約データ                                               |
-| `interface`           | `RenderMarkdownOptions`         | `src/core/markdown.ts`                 | Markdown 描画オプション                                                                          |
-| `interface`           | `PinCredentialRecord`           | `src/core/pinLock.ts`                  | 永続化用の PIN ハッシュレコード                                                                  |
-| `interface`           | `PinLockoutState`               | `src/core/pinLock.ts`                  | PIN 認証の試行回数・ロックアウト状態                                                             |
-| `interface`           | `DuplicatePairCheckOptions`     | `src/core/reconcilerMatching.ts`       | 重複ペア照合の判定パラメータ                                                                     |
-| `interface`           | `ReconcileContext`              | `src/core/reconcilerModel.ts`          | 名寄せ段階間で共有する実行コンテキスト                                                           |
-| `interface`           | `StepCountResult`               | `src/core/reconcilerModel.ts`          | 名寄せ各ステップの実行結果（更新後の取引一覧と統合件数）                                         |
-| `interface`           | `ReconcileOptions`              | `src/core/reconcilerModel.ts`          | 名寄せエンジンの動作オプション                                                                   |
-| `interface`           | `ReconcileResult`               | `src/core/reconcilerModel.ts`          | 名寄せ・統合処理の結果                                                                           |
-| `interface`           | `ImportReconcilePreview`        | `src/core/reconcilerModel.ts`          | インポートプレビュー結果                                                                         |
-| `interface`           | `SplitTransactionOptions`       | `src/core/reconcilerModel.ts`          | 手動解除（`splitTransaction`）のオプション                                                       |
-| `interface`           | `MergeTransactionsOptions`      | `src/core/reconcilerModel.ts`          | 手動統合（`mergeTransactions`）のオプション                                                      |
-| `interface`           | `ActiveImportedRawEventKeys`    | `src/core/reconcilerModel.ts`          | 有効取引が参照している既取り込み済みキー集合                                                     |
-| `interface`           | `TxStepMeta`                    | `src/core/reconcilerModel.ts`          | ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース）                       |
-| `interface`           | `SettingsStorageLike`           | `src/core/settingsStorage.ts`          | localStorage 互換の最小ストレージ抽象                                                            |
-| `interface`           | `SettingsPersistenceAdapter`    | `src/core/settingsStorage.ts`          | Dexie 設定永続化の最小アダプター（ユニットテストでの差し替え用）                                 |
-| `interface`           | `SettingsStateOptions`          | `src/core/settingsStorage.ts`          | SettingsState 生成時のオプショナル依存注入                                                       |
-| `interface`           | `ThemeColorPreset`              | `src/core/settingsStorage.ts`          | アプリ全体の設定プリセットカラー定義                                                             |
-| `interface`           | `PinVerificationActionResult`   | `src/core/settingsStorage.ts`          | 重要操作前の PIN 検証結果                                                                        |
-| `type`                | `AccountLinkBehavior`           | `src/core/types.ts`                    | 口座の連動ルール種別                                                                             |
-| `interface`           | `NamedEntityBase`               | `src/core/types.ts`                    | 口座カテゴリ・取引カテゴリ・口座の共通識別子および表示属性                                       |
-| `interface`           | `StyledEntityBase`              | `src/core/types.ts`                    | アイコン必須の表示エンティティ基底（`AccountCategory` / `Category`）                             |
-| `interface`           | `AccountCategory`               | `src/core/types.ts`                    | カスタム可能な口座カテゴリ（残高表示・総資産・使える残高の扱いを宣言）                           |
-| `interface`           | `Account`                       | `src/core/types.ts`                    | 口座情報                                                                                         |
-| `discriminated-union` | `CategoryKind`                  | `src/core/types.ts`                    | カテゴリの収支区分                                                                               |
-| `interface`           | `Category`                      | `src/core/types.ts`                    | 取引カテゴリ（親子階層対応）                                                                     |
-| `type`                | `RawEventSource`                | `src/core/types.ts`                    | 生ログの取り込みソース種別                                                                       |
-| `interface`           | `RawEvent`                      | `src/core/types.ts`                    | 2 層データモデルの 1 層目：生ログイベント                                                        |
-| `type`                | `TransactionType`               | `src/core/types.ts`                    | 統合済み取引の種別                                                                               |
-| `type`                | `ReconciliationKind`            | `src/core/types.ts`                    | 名寄せ統合の由来種別                                                                             |
-| `interface`           | `TransactionReconciliationMeta` | `src/core/types.ts`                    | 名寄せ統合の補助メタ情報                                                                         |
-| `interface`           | `Transaction`                   | `src/core/types.ts`                    | 2 層データモデルの 2 層目：統合済み取引                                                          |
-| `type`                | `AccountMappingAction`          | `src/core/types.ts`                    | CSV 口座マッピングの割り当て方式                                                                 |
-| `type`                | `CategoryMappingAction`         | `src/core/types.ts`                    | CSV カテゴリマッピングの割り当て方式                                                             |
-| `interface`           | `AccountMappingRule`            | `src/core/types.ts`                    | CSV インポート時の口座マッピング永続化ルール                                                     |
-| `interface`           | `CategoryMappingRule`           | `src/core/types.ts`                    | CSV インポート時のカテゴリマッピング永続化ルール                                                 |
-| `type`                | `ImportMappingRule`             | `src/core/types.ts`                    | CSV インポート時の口座・カテゴリマッピング永続化ルール（Discriminated Union）                    |
-| `interface`           | `Budget`                        | `src/core/types.ts`                    | 予算定義                                                                                         |
-| `type`                | `ThemeModeSetting`              | `src/core/types.ts`                    | テーマモード設定値                                                                               |
-| `type`                | `ReducedMotionSetting`          | `src/core/types.ts`                    | 動き軽減設定値                                                                                   |
-| `type`                | `MarkdownWidgetSpan`            | `src/core/types.ts`                    | Markdown ウィジェットのグリッド幅（BeerCSS `.grid` の `s12 m6 l4` / `s12 m6 l6` / `s12` に対応） |
-| `interface`           | `MarkdownWidget`                | `src/core/types.ts`                    | カスタムページ内に配置する Markdown ウィジェット定義                                             |
-| `interface`           | `CustomPage`                    | `src/core/types.ts`                    | Markdown ウィジェット式カスタムページ定義                                                        |
-| `interface`           | `MenuLayoutItem`                | `src/core/types.ts`                    | 下タブバー・左ドロワー・右ドロワーの3系統に表示するメニュー項目設定                              |
-| `interface`           | `MenuLayoutConfig`              | `src/core/types.ts`                    | メニューレイアウト全体設定（全画面共通3系統）                                                    |
-| `interface`           | `AppSettings`                   | `src/core/types.ts`                    | アプリ設定（Dexie のシングルトンレコード）                                                       |
-| `interface`           | `AccountBalanceSummary`         | `src/core/types.ts`                    | 口座ごとの現在残高および内訳サマリ                                                               |
-| `interface`           | `MonthlySummary`                | `src/core/types.ts`                    | 月次収支サマリ                                                                                   |
-| `interface`           | `DailyCashflowSummary`          | `src/core/types.ts`                    | 日別収支サマリ（カレンダー表示用）                                                               |
-| `interface`           | `CategoryExpenseSummary`        | `src/core/types.ts`                    | カテゴリ別支出集計結果                                                                           |
-| `interface`           | `BudgetProgress`                | `src/core/types.ts`                    | 予算消化率の算出結果                                                                             |
-| `interface`           | `LedgerStateOptions`            | `src/states/ledgerState.svelte.ts`     | LedgerState 生成時のオプショナル依存注入（ユニットテスト差し替え用）                             |
-| `interface`           | `NavigateOptions`               | `src/states/routerState.svelte.ts`     | ナビゲーション時のオプション                                                                     |
+| 種別                  | 型名                            | ファイル                                      | 説明                                                                                             |
+| :-------------------- | :------------------------------ | :-------------------------------------------- | :----------------------------------------------------------------------------------------------- |
+| `interface`           | `MoneyKeeperBackupData`         | `src/core/backup.ts`                          | バックアップ内の全テーブルデータ集合                                                             |
+| `interface`           | `MoneyKeeperBackup`             | `src/core/backup.ts`                          | スキーマバージョン付き JSON バックアップ構造                                                     |
+| `interface`           | `BackupSummaryCounts`           | `src/core/backup.ts`                          | バックアップ復元時の件数サマリ                                                                   |
+| `interface`           | `BuildFormulaVariablesOptions`  | `src/core/balance.ts`                         | `buildFormulaVariables` の集計対象月・口座カテゴリ指定オプション                                 |
+| `type`                | `ConnectorKind`                 | `src/core/connectorContract.ts`               | コネクター種別                                                                                   |
+| `interface`           | `SuggestedAccount`              | `src/core/connectorContract.ts`               | 未登録口座の自動補完候補                                                                         |
+| `interface`           | `SuggestedCategory`             | `src/core/connectorContract.ts`               | 未登録カテゴリーの自動補完候補                                                                   |
+| `interface`           | `ConnectorResult`               | `src/core/connectorContract.ts`               | コネクターによる変換結果                                                                         |
+| `interface`           | `ConnectorImportSummary`        | `src/core/connectorContract.ts`               | コネクター取り込み確定後の統一サマリ                                                             |
+| `interface`           | `DataConnector`                 | `src/core/connectorContract.ts`               | すべての外部連携コネクターが実装する共通インターフェース                                         |
+| `interface`           | `FelicaReadSnapshot`            | `src/core/connectorFelicaWebUsb.ts`           | 読み取り結果全体                                                                                 |
+| `interface`           | `FelicaConnectorOptions`        | `src/core/connectorFelicaWebUsb.ts`           | FeliCa コネクターオプション                                                                      |
+| `interface`           | `SyncDirectoryHandle`           | `src/core/connectorFolderSync.ts`             | フォルダ同期用の最小 FileSystemDirectoryHandle 互換型                                            |
+| `interface`           | `ScannedCsvFile`                | `src/core/connectorFolderSync.ts`             | フォルダ走査で読み込んだ CSV ファイル                                                            |
+| `type`                | `MoneyForwardCsvInput`          | `src/core/connectorMoneyForwardCsv.ts`        | MoneyForward ME CSV の入力形式                                                                   |
+| `interface`           | `MoneyForwardCsvOptions`        | `src/core/connectorMoneyForwardCsv.ts`        | MoneyForward ME CSV コネクターオプション                                                         |
+| `type`                | `OcrEngineMode`                 | `src/core/connectorOcrReceipt.ts`             | OCR エンジン種別                                                                                 |
+| `interface`           | `OcrDraftItem`                  | `src/core/connectorOcrReceipt.ts`             | ユーザーがプレビュー画面で確認・手直しするための明細ドラフト                                     |
+| `interface`           | `OcrExtractionOutput`           | `src/core/connectorOcrReceipt.ts`             | OCR 抽出結果                                                                                     |
+| `interface`           | `OcrConnectorOptions`           | `src/core/connectorOcrReceipt.ts`             | OCR コネクターオプション                                                                         |
+| `interface`           | `OctopusHalfHourlyReading`      | `src/core/connectorOctopusEnergy.ts`          | 30分値電力使用量レコード                                                                         |
+| `interface`           | `OctopusDailyUsage`             | `src/core/connectorOctopusEnergy.ts`          | 日次電力使用量サマリ                                                                             |
+| `interface`           | `OctopusBillRecord`             | `src/core/connectorOctopusEnergy.ts`          | 請求・決済レコード                                                                               |
+| `interface`           | `OctopusEnergyDataset`          | `src/core/connectorOctopusEnergy.ts`          | オクトパスエナジー解析済みデータセット                                                           |
+| `interface`           | `OctopusApiCredentials`         | `src/core/connectorOctopusEnergy.ts`          | 認証・API 取得パラメータ                                                                         |
+| `interface`           | `OctopusConnectorOptions`       | `src/core/connectorOctopusEnergy.ts`          | コネクター変換オプション                                                                         |
+| `interface`           | `OctopusSavedLocalConfig`       | `src/core/connectorOctopusEnergy.ts`          | 端末ローカル設定の保存用型（パスワード平文は明示的に許可された場合のみ保持）                     |
+| `interface`           | `CssSanitizeResult`             | `src/core/cssSanitizer.ts`                    | サニタイズ処理の結果                                                                             |
+| `class`               | `MoneyKeeperDatabase`           | `src/core/db.ts`                              | MoneyKeeper 用 Dexie データベースクラス（クリーン単一スキーマ）                                  |
+| `type`                | `FormulaEvaluationResult`       | `src/core/formulaParser.ts`                   | 数式評価の戻り値型                                                                               |
+| `type`                | `CsvEncodingSetting`            | `src/core/importerCsv.ts`                     | 対応する CSV 文字コード指定                                                                      |
+| `type`                | `CsvPresetId`                   | `src/core/importerCsv.ts`                     | 定義済み CSV プリセット ID                                                                       |
+| `interface`           | `CsvColumnMapping`              | `src/core/importerCsv.ts`                     | 列マッピング設定（0 始まりの列番号・未指定は `undefined`）                                       |
+| `interface`           | `CsvImportOptions`              | `src/core/importerCsv.ts`                     | CSV インポートオプション                                                                         |
+| `interface`           | `CsvPresetDefinition`           | `src/core/importerCsv.ts`                     | CSV プリセット定義                                                                               |
+| `interface`           | `EmailImportOptions`            | `src/core/importerEmail.ts`                   | メール取り込みオプション                                                                         |
+| `interface`           | `ParsedEmailMessage`            | `src/core/importerEmail.ts`                   | 解析済み MIME メール構造                                                                         |
+| `interface`           | `ImporterDiscardItem`           | `src/core/importerTypes.ts`                   | 取り込み時に安全破棄されたデータの記録                                                           |
+| `interface`           | `ImporterResult`                | `src/core/importerTypes.ts`                   | すべてのインポーターが返す統一結果                                                               |
+| `interface`           | `ImporterAdapter`               | `src/core/importerTypes.ts`                   | インポーター共通アダプター契約                                                                   |
+| `type`                | `FelicaCardType`                | `src/core/importerTypes.ts`                   | 対応予定の交通系 IC (FeliCa) カード種別                                                          |
+| `interface`           | `IcocaHistoryRecord`            | `src/core/importerTypes.ts`                   | ICOCA / 交通系 IC カード履歴生レコード（予約型）                                                 |
+| `interface`           | `AccountMappingDraft`           | `src/core/importMapping.ts`                   | 口座マッピングの確認ドラフト（UI 表示・編集用）                                                  |
+| `interface`           | `CategoryMappingDraft`          | `src/core/importMapping.ts`                   | カテゴリマッピングの確認ドラフト（UI 表示・編集用）                                              |
+| `interface`           | `ManualTransactionInput`        | `src/core/ledgerCatalog.ts`                   | 手動取引登録・編集の入力パラメータ                                                               |
+| `type`                | `SaveAccountCategoryInput`      | `src/core/ledgerCatalog.ts`                   | 口座カテゴリ作成・編集の入力パラメータ（`AccountCategory` 由来）                                 |
+| `type`                | `SaveAccountInput`              | `src/core/ledgerCatalog.ts`                   | 口座作成・編集の入力パラメータ（`Account` 由来）                                                 |
+| `type`                | `SaveCategoryInput`             | `src/core/ledgerCatalog.ts`                   | カテゴリ作成・編集の入力パラメータ（`Category` 由来）                                            |
+| `type`                | `SaveBudgetInput`               | `src/core/ledgerCatalog.ts`                   | 予算作成・編集の入力パラメータ（`Budget` 由来）                                                  |
+| `type`                | `SaveCustomPageInput`           | `src/core/ledgerCatalog.ts`                   | カスタムページ作成・編集の入力パラメータ（`CustomPage` 由来）                                    |
+| `interface`           | `LedgerImportSnapshot`          | `src/core/ledgerImportService.ts`             | インポートコミット処理が参照する台帳状態スナップショット                                         |
+| `interface`           | `MarkdownBlockData`             | `src/core/markdown.ts`                        | 組み込み Markdown データブロック描画用の集約データ                                               |
+| `interface`           | `RenderMarkdownOptions`         | `src/core/markdown.ts`                        | Markdown 描画オプション                                                                          |
+| `interface`           | `PinCredentialRecord`           | `src/core/pinLock.ts`                         | 永続化用の PIN ハッシュレコード                                                                  |
+| `interface`           | `PinLockoutState`               | `src/core/pinLock.ts`                         | PIN 認証の試行回数・ロックアウト状態                                                             |
+| `interface`           | `DuplicatePairCheckOptions`     | `src/core/reconcilerMatching.ts`              | 重複ペア照合の判定パラメータ                                                                     |
+| `interface`           | `ReconcileContext`              | `src/core/reconcilerModel.ts`                 | 名寄せ段階間で共有する実行コンテキスト                                                           |
+| `interface`           | `StepCountResult`               | `src/core/reconcilerModel.ts`                 | 名寄せ各ステップの実行結果（更新後の取引一覧と統合件数）                                         |
+| `interface`           | `ReconcileOptions`              | `src/core/reconcilerModel.ts`                 | 名寄せエンジンの動作オプション                                                                   |
+| `interface`           | `ReconcileResult`               | `src/core/reconcilerModel.ts`                 | 名寄せ・統合処理の結果                                                                           |
+| `interface`           | `ImportReconcilePreview`        | `src/core/reconcilerModel.ts`                 | インポートプレビュー結果                                                                         |
+| `interface`           | `SplitTransactionOptions`       | `src/core/reconcilerModel.ts`                 | 手動解除（`splitTransaction`）のオプション                                                       |
+| `interface`           | `MergeTransactionsOptions`      | `src/core/reconcilerModel.ts`                 | 手動統合（`mergeTransactions`）のオプション                                                      |
+| `interface`           | `ActiveImportedRawEventKeys`    | `src/core/reconcilerModel.ts`                 | 有効取引が参照している既取り込み済みキー集合                                                     |
+| `interface`           | `TxStepMeta`                    | `src/core/reconcilerModel.ts`                 | ループ高速化用の事前計算済み取引メタ情報（口座カテゴリ＆連動ルールベース）                       |
+| `interface`           | `SettingsStorageLike`           | `src/core/settingsStorage.ts`                 | localStorage 互換の最小ストレージ抽象                                                            |
+| `interface`           | `SettingsPersistenceAdapter`    | `src/core/settingsStorage.ts`                 | Dexie 設定永続化の最小アダプター（ユニットテストでの差し替え用）                                 |
+| `interface`           | `SettingsStateOptions`          | `src/core/settingsStorage.ts`                 | SettingsState 生成時のオプショナル依存注入                                                       |
+| `interface`           | `ThemeColorPreset`              | `src/core/settingsStorage.ts`                 | アプリ全体の設定プリセットカラー定義                                                             |
+| `interface`           | `PinVerificationActionResult`   | `src/core/settingsStorage.ts`                 | 重要操作前の PIN 検証結果                                                                        |
+| `type`                | `AccountLinkBehavior`           | `src/core/types.ts`                           | 口座の連動ルール種別                                                                             |
+| `interface`           | `NamedEntityBase`               | `src/core/types.ts`                           | 口座カテゴリ・取引カテゴリ・口座の共通識別子および表示属性                                       |
+| `interface`           | `StyledEntityBase`              | `src/core/types.ts`                           | アイコン必須の表示エンティティ基底（`AccountCategory` / `Category`）                             |
+| `interface`           | `AccountCategory`               | `src/core/types.ts`                           | カスタム可能な口座カテゴリ（残高表示・総資産・使える残高の扱いを宣言）                           |
+| `interface`           | `Account`                       | `src/core/types.ts`                           | 口座情報                                                                                         |
+| `discriminated-union` | `CategoryKind`                  | `src/core/types.ts`                           | カテゴリの収支区分                                                                               |
+| `interface`           | `Category`                      | `src/core/types.ts`                           | 取引カテゴリ（親子階層対応）                                                                     |
+| `type`                | `RawEventSource`                | `src/core/types.ts`                           | 生ログの取り込みソース種別                                                                       |
+| `interface`           | `RawEvent`                      | `src/core/types.ts`                           | 2 層データモデルの 1 層目：生ログイベント                                                        |
+| `type`                | `TransactionType`               | `src/core/types.ts`                           | 統合済み取引の種別                                                                               |
+| `type`                | `ReconciliationKind`            | `src/core/types.ts`                           | 名寄せ統合の由来種別                                                                             |
+| `interface`           | `TransactionReconciliationMeta` | `src/core/types.ts`                           | 名寄せ統合の補助メタ情報                                                                         |
+| `interface`           | `Transaction`                   | `src/core/types.ts`                           | 2 層データモデルの 2 層目：統合済み取引                                                          |
+| `type`                | `AccountMappingAction`          | `src/core/types.ts`                           | CSV 口座マッピングの割り当て方式                                                                 |
+| `type`                | `CategoryMappingAction`         | `src/core/types.ts`                           | CSV カテゴリマッピングの割り当て方式                                                             |
+| `interface`           | `AccountMappingRule`            | `src/core/types.ts`                           | CSV インポート時の口座マッピング永続化ルール                                                     |
+| `interface`           | `CategoryMappingRule`           | `src/core/types.ts`                           | CSV インポート時のカテゴリマッピング永続化ルール                                                 |
+| `type`                | `ImportMappingRule`             | `src/core/types.ts`                           | CSV インポート時の口座・カテゴリマッピング永続化ルール（Discriminated Union）                    |
+| `interface`           | `Budget`                        | `src/core/types.ts`                           | 予算定義                                                                                         |
+| `type`                | `ThemeModeSetting`              | `src/core/types.ts`                           | テーマモード設定値                                                                               |
+| `type`                | `ReducedMotionSetting`          | `src/core/types.ts`                           | 動き軽減設定値                                                                                   |
+| `type`                | `MarkdownWidgetSpan`            | `src/core/types.ts`                           | Markdown ウィジェットのグリッド幅（BeerCSS `.grid` の `s12 m6 l4` / `s12 m6 l6` / `s12` に対応） |
+| `interface`           | `MarkdownWidget`                | `src/core/types.ts`                           | カスタムページ内に配置する Markdown ウィジェット定義                                             |
+| `interface`           | `CustomPage`                    | `src/core/types.ts`                           | Markdown ウィジェット式カスタムページ定義                                                        |
+| `interface`           | `MenuLayoutItem`                | `src/core/types.ts`                           | 下タブバー・左ドロワー・右ドロワーの3系統に表示するメニュー項目設定                              |
+| `interface`           | `MenuLayoutConfig`              | `src/core/types.ts`                           | メニューレイアウト全体設定（全画面共通3系統）                                                    |
+| `interface`           | `AppSettings`                   | `src/core/types.ts`                           | アプリ設定（Dexie のシングルトンレコード）                                                       |
+| `interface`           | `AccountBalanceSummary`         | `src/core/types.ts`                           | 口座ごとの現在残高および内訳サマリ                                                               |
+| `interface`           | `MonthlySummary`                | `src/core/types.ts`                           | 月次収支サマリ                                                                                   |
+| `interface`           | `DailyCashflowSummary`          | `src/core/types.ts`                           | 日別収支サマリ（カレンダー表示用）                                                               |
+| `interface`           | `CategoryExpenseSummary`        | `src/core/types.ts`                           | カテゴリ別支出集計結果                                                                           |
+| `interface`           | `BudgetProgress`                | `src/core/types.ts`                           | 予算消化率の算出結果                                                                             |
+| `interface`           | `LedgerStateOptions`            | `src/states/ledgerState.svelte.ts`            | LedgerState 生成時のオプショナル依存注入（ユニットテスト差し替え用）                             |
+| `class`               | `LedgerState`                   | `src/states/ledgerState.svelte.ts`            | 家計簿台帳全体のリアクティブ状態と永続化を束ねる状態クラス                                       |
+| `interface`           | `NavigateOptions`               | `src/states/routerState.svelte.ts`            | ナビゲーション時のオプション                                                                     |
+| `class`               | `SettingsState`                 | `src/states/settingsState.svelte.ts`          | テーマ・アクセシビリティ・カスタム CSS・メニュー・PIN ロックのリアクティブ状態クラス             |
+| `class`               | `TransactionModalState`         | `src/states/transactionDialogState.svelte.ts` | 取引追加・編集ダイアログのリアクティブ状態クラス                                                 |
 
 ## 4. 公開関数・Tauri コマンド仕様一覧
 
