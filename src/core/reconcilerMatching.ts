@@ -319,7 +319,7 @@ export function findDiscountSubsetMatchingSum(
  *
  * 曖昧な部分一致推測は行わず、明示的なマッピングまたは完全一致のみを採用する。
  */
-export function resolveCategoryIdFromHint(
+function resolveCategoryIdFromHint(
   categoryHint: string | undefined,
   txType: TransactionType,
   categories: readonly Category[] | undefined,

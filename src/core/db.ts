@@ -31,13 +31,13 @@ import {
 } from "./types";
 
 /** データベース名（新スキーマ用に分離し旧開発端末 DB との競合を防止） */
-export const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v3";
+const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v3";
 
 /** HEX カラー文字列の妥当性検証パターン */
 const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
 /** カスタムページ用メニュー項目 ID を生成する */
-export function buildCustomPageMenuItemId(pageId: string): string {
+function buildCustomPageMenuItemId(pageId: string): string {
   return `page:${pageId}`;
 }
 
@@ -664,7 +664,7 @@ export function createDefaultCategories(): Category[] {
 /**
  * 初回起動時のみ固定 ID で初期口座・基本カテゴリ・初期「ホーム」ページ・既定設定をシードする
  */
-export async function seedInitialData(
+async function seedInitialData(
   database: MoneyKeeperDatabase = db,
 ): Promise<void> {
   const now = new Date().toISOString();

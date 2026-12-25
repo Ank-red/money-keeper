@@ -75,7 +75,7 @@ import {
   saveCustomPageOp,
   toggleAccountArchivedOp,
   toggleCategoryArchivedOp,
-} from "./ledgerEntityOps.ts";
+} from "../core/ledgerEntityOps.ts";
 import {
   buildOrderedCategoriesByKind,
   compareTransactionsDesc,
@@ -94,7 +94,7 @@ import {
   commitImportedRawEventsOp,
   commitMappedConnectorResultOp,
   type LedgerImportOpsContext,
-} from "./ledgerImportOps.ts";
+} from "../core/ledgerImportOps.ts";
 import {
   addManualTransactionOp,
   deleteTransactionOp,
@@ -105,7 +105,7 @@ import {
   reconcileExistingTransactionsOp,
   splitTransactionByIdOp,
   updateTransactionOp,
-} from "./ledgerTransactionOps.ts";
+} from "../core/ledgerTransactionOps.ts";
 import { type SettingsState, settingsState } from "./settingsState.svelte.ts";
 
 export {

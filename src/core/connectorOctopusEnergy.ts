@@ -12,7 +12,7 @@ import type { ImporterDiscardItem } from "./importerTypes";
 import type { RawEvent } from "./types";
 
 /** 既定のゼロ知識 CORS プロキシパス */
-export const DEFAULT_OCTOPUS_PROXY_ENDPOINT = "/api/proxy/octopus";
+const DEFAULT_OCTOPUS_PROXY_ENDPOINT = "/api/proxy/octopus";
 
 /** 30分値電力使用量レコード */
 export interface OctopusHalfHourlyReading {
@@ -438,7 +438,7 @@ export async function fetchOctopusEnergyDataset(
 }
 
 /** Kraken GraphQL レスポンスを `OctopusEnergyDataset` へ正規化する */
-export function normalizeKrakenAccountPayload(
+function normalizeKrakenAccountPayload(
   payload: RawKrakenAccountPayload,
   fallbackAccountNumber: string,
   unitPriceYenPerKwh: number = 31,

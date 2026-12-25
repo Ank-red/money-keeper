@@ -6,7 +6,7 @@
  */
 
 /** 入力式文字列の最大長 */
-export const MAX_FORMULA_LENGTH = 512;
+const MAX_FORMULA_LENGTH = 512;
 
 /** トークン数の上限 */
 export const MAX_FORMULA_TOKENS = 128;
@@ -15,23 +15,11 @@ export const MAX_FORMULA_TOKENS = 128;
 export const MAX_FORMULA_DEPTH = 32;
 
 /** 単一関数呼び出しの最大引数数 */
-export const MAX_FUNCTION_ARGS = 32;
+const MAX_FUNCTION_ARGS = 32;
 
 /** 数式評価の戻り値型 */
 export type FormulaEvaluationResult =
   { ok: true; value: number } | { ok: false; error: string };
-
-/** 許可済み関数名の一覧 */
-export const ALLOWED_FORMULA_FUNCTIONS: readonly string[] = [
-  "SUM",
-  "AVG",
-  "MIN",
-  "MAX",
-  "ABS",
-  "ROUND",
-  "FLOOR",
-  "CEIL",
-];
 
 /** プロトタイプ汚染やコード注入で悪用されうる危険識別子 */
 const FORBIDDEN_IDENTIFIERS = new Set<string>([
@@ -96,7 +84,7 @@ function isIdentifierPart(ch: string): boolean {
 /**
  * 数式文字列をトークン列へ分解する
  */
-export function tokenizeFormula(formula: string): Token[] {
+function tokenizeFormula(formula: string): Token[] {
   if (typeof formula !== "string") {
     throw new Error("数式が文字列ではありません。");
   }

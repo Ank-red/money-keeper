@@ -2,12 +2,12 @@
  * 家計簿台帳の口座カテゴリ・口座・取引カテゴリ・予算・カスタムページ CRUD 操作モジュール
  */
 
-import { type MoneyKeeperDatabase, upsertBudgetRecord } from "../core/db.ts";
+import { type MoneyKeeperDatabase, upsertBudgetRecord } from "./db.ts";
 import {
   normalizeMappingKey,
   parseCategoryNameSpec,
   pickCategoryColor,
-} from "../core/importMapping.ts";
+} from "./importMapping.ts";
 import type {
   Account,
   AccountCategory,
@@ -18,23 +18,27 @@ import type {
   CustomPage,
   MarkdownWidget,
   Transaction,
-} from "../core/types.ts";
-import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../core/types.ts";
+} from "./types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "./types.ts";
 import {
+  clonePlainValue,
   reorderAccountList,
-  safeDeepClone,
   type SaveAccountCategoryInput,
   type SaveAccountInput,
   type SaveBudgetInput,
   type SaveCategoryInput,
   type SaveCustomPageInput,
-} from "./ledgerHelpers.svelte.ts";
-import type { SettingsState } from "./settingsState.svelte.ts";
+} from "./ledgerHelpers.ts";
 
 /** エンティティ CRUD 操作に必要な状態アクセス契約 */
 export interface LedgerEntityOpsContext {
   database: MoneyKeeperDatabase;
-  settings: SettingsState;
+  settings: {
+    syncMenuWithCustomPages(
+      pages: CustomPage[],
+      persist?: boolean,
+    ): Promise<void>;
+  };
   accounts: Account[];
   readonly sortedAccounts: Account[];
   accountCategories: AccountCategory[];
@@ -64,7 +68,7 @@ export async function saveAccountCategoryOp(
 
   const record: AccountCategory = existing
     ? {
-        ...safeDeepClone(existing),
+        ...clonePlainValue(existing),
         name: trimmedName,
         icon: input.icon?.trim() || existing.icon,
         showBalance: input.showBalance,
@@ -96,7 +100,7 @@ export async function saveAccountCategoryOp(
           ) + 1,
       };
 
-  await ctx.database.accountCategories.put(safeDeepClone(record));
+  await ctx.database.accountCategories.put(clonePlainValue(record));
   if (existing) {
     ctx.accountCategories = ctx.accountCategories.map((c) =>
       c.id === record.id ? record : c,
@@ -171,7 +175,7 @@ export async function saveAccountOp(
 
   const record: Account = existing
     ? {
-        ...safeDeepClone(existing),
+        ...clonePlainValue(existing),
         name: trimmedName,
         categoryId: resolvedCategoryId,
         initialBalance: Math.round(input.initialBalance),
@@ -198,7 +202,7 @@ export async function saveAccountOp(
         updatedAt: now,
       };
 
-  await ctx.database.accounts.put(safeDeepClone(record));
+  await ctx.database.accounts.put(clonePlainValue(record));
   if (existing) {
     ctx.accounts = ctx.accounts.map((a) => (a.id === record.id ? record : a));
   } else {
@@ -224,7 +228,7 @@ export async function moveAccountOp(
     return;
   }
 
-  await ctx.database.accounts.bulkPut(safeDeepClone(updated));
+  await ctx.database.accounts.bulkPut(clonePlainValue(updated));
   ctx.accounts = updated;
 }
 
@@ -238,11 +242,11 @@ export async function toggleAccountArchivedOp(
     return;
   }
   const updated: Account = {
-    ...safeDeepClone(existing),
+    ...clonePlainValue(existing),
     archived: !existing.archived,
     updatedAt: new Date().toISOString(),
   };
-  await ctx.database.accounts.put(safeDeepClone(updated));
+  await ctx.database.accounts.put(clonePlainValue(updated));
   ctx.accounts = ctx.accounts.map((a) => (a.id === accountId ? updated : a));
 }
 
@@ -304,7 +308,7 @@ export async function saveCategoryOp(
 
   const record: Category = existing
     ? {
-        ...safeDeepClone(existing),
+        ...clonePlainValue(existing),
         name: trimmedName,
         kind: input.kind,
         parentId: resolvedParentId,
@@ -326,7 +330,7 @@ export async function saveCategoryOp(
         archived: input.archived ?? false,
       };
 
-  await ctx.database.categories.put(safeDeepClone(record));
+  await ctx.database.categories.put(clonePlainValue(record));
   if (existing) {
     ctx.categories = ctx.categories.map((c) =>
       c.id === record.id ? record : c,
@@ -420,11 +424,11 @@ export async function moveCategoryOp(
 
   const baseOffset = target.kind === "income" ? 100 : 0;
   const updatedSameKind = nextSameKind.map((cat, index) => ({
-    ...safeDeepClone(cat),
+    ...clonePlainValue(cat),
     sortOrder: baseOffset + index,
   }));
 
-  await ctx.database.categories.bulkPut(safeDeepClone(updatedSameKind));
+  await ctx.database.categories.bulkPut(clonePlainValue(updatedSameKind));
   const updatedMap = new Map(updatedSameKind.map((c) => [c.id, c]));
   ctx.categories = ctx.categories.map((c) => updatedMap.get(c.id) ?? c);
 }
@@ -439,10 +443,10 @@ export async function toggleCategoryArchivedOp(
     return;
   }
   const updated: Category = {
-    ...safeDeepClone(existing),
+    ...clonePlainValue(existing),
     archived: !existing.archived,
   };
-  await ctx.database.categories.put(safeDeepClone(updated));
+  await ctx.database.categories.put(clonePlainValue(updated));
   ctx.categories = ctx.categories.map((c) =>
     c.id === categoryId ? updated : c,
   );
@@ -506,21 +510,21 @@ export async function saveCustomPageOp(
     throw new Error(`スラッグ '${cleanSlug}' は既に使用されています。`);
   }
 
-  const normalizedWidgets: MarkdownWidget[] = safeDeepClone(input.widgets).map(
-    (widget, index) => ({
-      id: widget.id?.trim() || crypto.randomUUID(),
-      title: widget.title.trim(),
-      span:
-        widget.span === "third" ||
-        widget.span === "half" ||
-        widget.span === "full"
-          ? widget.span
-          : "full",
-      markdown: widget.markdown,
-      sortOrder: index,
-      enabled: widget.enabled !== false,
-    }),
-  );
+  const normalizedWidgets: MarkdownWidget[] = clonePlainValue(
+    input.widgets,
+  ).map((widget, index) => ({
+    id: widget.id?.trim() || crypto.randomUUID(),
+    title: widget.title.trim(),
+    span:
+      widget.span === "third" ||
+      widget.span === "half" ||
+      widget.span === "full"
+        ? widget.span
+        : "full",
+    markdown: widget.markdown,
+    sortOrder: index,
+    enabled: widget.enabled !== false,
+  }));
 
   const now = new Date().toISOString();
   const existing = input.id
@@ -529,7 +533,7 @@ export async function saveCustomPageOp(
 
   const record: CustomPage = existing
     ? {
-        ...safeDeepClone(existing),
+        ...clonePlainValue(existing),
         slug: cleanSlug,
         title,
         icon: input.icon.trim() || "article",
@@ -549,7 +553,7 @@ export async function saveCustomPageOp(
         updatedAt: now,
       };
 
-  await ctx.database.customPages.put(safeDeepClone(record));
+  await ctx.database.customPages.put(clonePlainValue(record));
   if (existing) {
     ctx.customPages = ctx.customPages.map((p) =>
       p.id === record.id ? record : p,

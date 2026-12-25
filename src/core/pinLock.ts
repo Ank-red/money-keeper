@@ -6,13 +6,20 @@
  * ローカル環境での端末ロック安全性を担保する。
  */
 
+import {
+  bytesToBase64,
+  constantTimeEqual,
+  derivePbkdf2Bytes,
+} from "@ankred/toolkit-dev/crypto";
 import { DEFAULT_PIN_ITERATIONS } from "./types";
+
+export { constantTimeEqual };
 
 /** ランダムソルト長（16 バイト = 128 bit） */
 export const PIN_SALT_BYTES = 16;
 
 /** PBKDF2 導出鍵長（32 バイト = 256 bit） */
-export const PIN_DERIVED_BYTES = 32;
+const PIN_DERIVED_BYTES = 32;
 
 /** 既定の PBKDF2 反復回数 */
 export const PIN_PBKDF2_ITERATIONS = DEFAULT_PIN_ITERATIONS;
@@ -24,20 +31,20 @@ export const PIN_MIN_ITERATIONS = 100_000;
 export const PIN_MAX_ITERATIONS = 600_000;
 
 /** ロックアウトを発動する連続失敗回数閾値 */
-export const PIN_LOCKOUT_THRESHOLD = 5;
+const PIN_LOCKOUT_THRESHOLD = 5;
 
 /** 初回ロックアウトの待機秒数（30 秒） */
-export const PIN_LOCKOUT_BASE_SECONDS = 30;
+const PIN_LOCKOUT_BASE_SECONDS = 30;
 
 /** 段階的ロックアウトの最大待機秒数（15 分） */
-export const PIN_LOCKOUT_MAX_SECONDS = 900;
+const PIN_LOCKOUT_MAX_SECONDS = 900;
 
 /** localStorage へ失敗回数・ロック解除時刻を保存するキー */
 export const CACHE_KEY_PIN_LOCKOUT = "mk:pin-lockout";
 
 /** PIN の最小・最大文字数 */
-export const PIN_MIN_LENGTH = 4;
-export const PIN_MAX_LENGTH = 32;
+const PIN_MIN_LENGTH = 4;
+const PIN_MAX_LENGTH = 32;
 
 /** 永続化用の PIN ハッシュレコード */
 export interface PinCredentialRecord {
@@ -94,7 +101,7 @@ export function createEmptyPinLockoutState(): PinLockoutState {
 }
 
 /** 現在時刻に対するロックアウト残時間（ミリ秒・未ロック時は `0`）を返す */
-export function getPinLockoutRemainingMs(
+function getPinLockoutRemainingMs(
   state: PinLockoutState,
   nowMs: number = Date.now(),
 ): number {
@@ -170,15 +177,6 @@ export function serializePinLockoutState(state: PinLockoutState): string {
   });
 }
 
-/** Uint8Array を Base64 文字列へ変換する */
-export function bytesToBase64(bytes: Uint8Array): string {
-  let binary = "";
-  for (let i = 0; i < bytes.length; i++) {
-    binary += String.fromCharCode(bytes[i]);
-  }
-  return btoa(binary);
-}
-
 /** Base64 文字列を Uint8Array へ変換する（不正入力時は `null`） */
 export function base64ToBytes(base64: string): Uint8Array | null {
   if (typeof base64 !== "string" || base64.length === 0) {
@@ -200,22 +198,6 @@ export function base64ToBytes(base64: string): Uint8Array | null {
 }
 
 /**
- * 2 つのバイト列を定数時間で比較する
- *
- * 長さが異なる場合も早期リターンせず、ダミー比較を行ってタイミング差を抑える。
- */
-export function constantTimeEqual(a: Uint8Array, b: Uint8Array): boolean {
-  const maxLen = Math.max(a.length, b.length);
-  let diff = a.length ^ b.length;
-  for (let i = 0; i < maxLen; i++) {
-    const byteA = i < a.length ? a[i] : 0;
-    const byteB = i < b.length ? b[i] : 0;
-    diff |= byteA ^ byteB;
-  }
-  return diff === 0;
-}
-
-/**
  * PIN 入力形式の妥当性を検証する（問題なければ `null`、不備があればエラーメッセージ）
  */
 export function validatePinFormat(pin: string): string | null {
@@ -234,47 +216,15 @@ export function validatePinFormat(pin: string): string | null {
   return null;
 }
 
-function getSubtleCrypto(): SubtleCrypto {
-  if (typeof globalThis.crypto === "undefined" || !globalThis.crypto.subtle) {
-    throw new Error("Web Crypto API (SubtleCrypto) が利用できない環境です。");
-  }
-  return globalThis.crypto.subtle;
-}
-
-function toArrayBufferView(bytes: Uint8Array): Uint8Array<ArrayBuffer> {
-  const buffer = new ArrayBuffer(bytes.byteLength);
-  const copy = new Uint8Array(buffer);
-  copy.set(bytes);
-  return copy;
-}
-
 async function derivePinHashBytes(
   pin: string,
   salt: Uint8Array,
   iterations: number,
 ): Promise<Uint8Array> {
-  const subtle = getSubtleCrypto();
-  const encoder = new TextEncoder();
-  const keyMaterial = await subtle.importKey(
-    "raw",
-    toArrayBufferView(encoder.encode(pin)),
-    { name: "PBKDF2" },
-    false,
-    ["deriveBits"],
-  );
-
-  const derivedBits = await subtle.deriveBits(
-    {
-      name: "PBKDF2",
-      salt: toArrayBufferView(salt),
-      iterations,
-      hash: "SHA-256",
-    },
-    keyMaterial,
-    PIN_DERIVED_BYTES * 8,
-  );
-
-  return new Uint8Array(derivedBits);
+  return derivePbkdf2Bytes(pin, salt, {
+    iterations,
+    lengthBits: 256,
+  });
 }
 
 /**

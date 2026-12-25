@@ -49,14 +49,10 @@ import {
 export {
   type ActiveImportedRawEventKeys,
   buildSourceExternalIdKey,
-  calculateDateDiffDays,
-  calculateTextSimilarity,
   collectActiveImportedRawEventKeys,
-  DEFAULT_TRANSFER_KEYWORDS,
   type ImportReconcilePreview,
   isRawEventAlreadyImported,
   type MergeTransactionsOptions,
-  normalizeMerchantText,
   type ReconcileOptions,
   type ReconcileResult,
   type SplitTransactionOptions,
@@ -65,7 +61,6 @@ export {
   filterViaAccountsForDisplay,
   findOrphanRawEvents,
   rawEventToTransaction,
-  resolveCategoryIdFromHint,
 } from "./reconcilerMatching.ts";
 
 /**

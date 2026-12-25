@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { compileModule } from "svelte/compiler";
+import { createMemoryStorage as createBaseMemoryStorage } from "@ankred/toolkit-dev/testing";
 import { createDefaultAppSettings } from "../src/core/db";
 import { createPinRecord } from "../src/core/pinLock";
 import type { AppSettings } from "../src/core/types";
@@ -10,48 +9,25 @@ import type {
   SettingsStorageLike,
 } from "../src/states/settingsState.svelte";
 
-const PLUGIN_GUARD_KEY = "__mkSvelteModulePluginRegistered";
-
-function ensureSvelteRuneModuleLoader(): void {
-  const globalRecord = globalThis as Record<string, unknown>;
-  if (globalRecord[PLUGIN_GUARD_KEY]) {
-    return;
-  }
-  globalRecord[PLUGIN_GUARD_KEY] = true;
-
-  const transpiler = new Bun.Transpiler({ loader: "ts" });
-  Bun.plugin({
-    name: "mk-svelte-rune-module-loader",
-    setup(build) {
-      build.onLoad({ filter: /\.svelte\.ts$/ }, (args) => {
-        const tsSource = readFileSync(args.path, "utf8");
-        const jsSource = transpiler.transformSync(tsSource);
-        const compiled = compileModule(jsSource, {
-          filename: args.path,
-          generate: "client",
-        });
-        return {
-          contents: compiled.js.code,
-          loader: "js",
-        };
-      });
-    },
-  });
-}
-
 function createMemoryStorage(
   initial: Record<string, string> = {},
 ): SettingsStorageLike & { dump(): Record<string, string> } {
-  const store = new Map<string, string>(Object.entries(initial));
+  const storage = createBaseMemoryStorage();
+  for (const [k, v] of Object.entries(initial)) {
+    storage.setItem(k, v);
+  }
   return {
-    getItem(key: string): string | null {
-      return store.get(key) ?? null;
-    },
-    setItem(key: string, value: string): void {
-      store.set(key, value);
-    },
+    getItem: (key: string) => storage.getItem(key),
+    setItem: (key: string, value: string) => storage.setItem(key, value),
     dump(): Record<string, string> {
-      return Object.fromEntries(store.entries());
+      const out: Record<string, string> = {};
+      for (let i = 0; i < storage.length; i += 1) {
+        const key = storage.key(i);
+        if (key !== null) {
+          out[key] = storage.getItem(key) ?? "";
+        }
+      }
+      return out;
     },
   };
 }
@@ -92,7 +68,6 @@ let SettingsStateCtor: typeof SettingsStateClass;
 let CACHE_KEY_PIN_ENABLED_VALUE: string;
 
 beforeAll(async () => {
-  ensureSvelteRuneModuleLoader();
   const mod = await import("../src/states/settingsState.svelte");
   SettingsStateCtor = mod.SettingsState;
   CACHE_KEY_PIN_ENABLED_VALUE = mod.CACHE_KEY_PIN_ENABLED;

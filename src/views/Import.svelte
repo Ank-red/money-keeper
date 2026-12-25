@@ -364,7 +364,7 @@
     <MoneyForwardCsvPanel defaultAccountId={selectedAccountId} />
   {:else if activeTab === "csv"}
     <article class="no-margin border import-panel">
-      <h5>CSV 明細インポート</h5>
+      <h4 class="small">CSV 明細インポート</h4>
       <div class="grid">
         <div class="s12 m6">
           <div class="field label suffix border no-margin">

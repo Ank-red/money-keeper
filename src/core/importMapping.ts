@@ -84,7 +84,7 @@ export function buildCsvCategorySourceKey(
 }
 
 /** `RawEvent` から CSV カテゴリマッピングキー（`大項目 > 中項目`）を抽出する */
-export function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
+function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   sourceKey: string;
   majorCategory: string;
   minorCategory: string;

@@ -56,7 +56,7 @@ import {
   type SettingsStateOptions,
   type SettingsStorageLike,
   writeSafeStorage,
-} from "./settingsHelpers.ts";
+} from "../core/settingsHelpers.ts";
 
 export {
   CACHE_KEY_PIN_ENABLED,
@@ -65,8 +65,7 @@ export {
   type SettingsStateOptions,
   type SettingsStorageLike,
   THEME_COLOR_PRESETS,
-  type ThemeColorPreset,
-} from "./settingsHelpers.ts";
+} from "../core/settingsHelpers.ts";
 
 export class SettingsState {
   themeColor = $state<string>(DEFAULT_THEME_COLOR);

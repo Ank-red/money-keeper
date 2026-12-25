@@ -77,7 +77,7 @@ function openHandleDatabase(): Promise<IDBDatabase> {
 }
 
 /** 指定キーで `FileSystemDirectoryHandle` を IndexedDB に永続化する */
-export async function saveDirectoryHandle(
+async function saveDirectoryHandle(
   key: string,
   handle: SyncDirectoryHandle,
 ): Promise<void> {
@@ -159,7 +159,7 @@ export async function pickAndSaveSyncDirectory(
 /**
  * 保持しているフォルダハンドルに対する読み取り権限を確認・要求する
  */
-export async function ensureDirectoryReadPermission(
+async function ensureDirectoryReadPermission(
   handle: SyncDirectoryHandle,
 ): Promise<boolean> {
   const opts = { mode: "read" as const };

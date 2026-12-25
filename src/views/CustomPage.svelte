@@ -388,7 +388,9 @@
           <div class={getSpanClass(widget.span)}>
             <article class="no-margin border widget-card">
               {#if widget.title}
-                <h6 class="no-margin widget-card-title">{widget.title}</h6>
+                <h4 class="small no-margin widget-card-title">
+                  {widget.title}
+                </h4>
                 <hr class="small" />
               {/if}
               <!-- renderSafeMarkdown は生 HTML エスケープ・危険 URL 遮断済み HTML のみ返す -->

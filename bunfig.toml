@@ -1,2 +1,5 @@
 [fmt]
-ignorePatterns = [".svelte-check/**"]
+ignorePatterns = ["node_modules/**", "dist*/**", "README/CHANGELOG.md"]
+
+[test]
+preload = ["./tests/setup.ts"]

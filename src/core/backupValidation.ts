@@ -3,6 +3,10 @@
  */
 
 import {
+  FORBIDDEN_OBJECT_KEYS,
+  isSafePlainRecord,
+} from "@ankred/toolkit-dev/security";
+import {
   createDefaultAccountCategories,
   createDefaultAppSettings,
   createDefaultCustomPages,
@@ -65,21 +69,12 @@ const VALID_WIDGET_SPANS = new Set<MarkdownWidgetSpan>([
 ]);
 
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
 
 /** プロトタイプ汚染キーを含まないプレーンなオブジェクトレコードかどうかを判定する */
 export function isPlainRecord(
   value: unknown,
 ): value is Record<string, unknown> {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
-    return false;
-  }
-  for (const key of Object.keys(value)) {
-    if (DANGEROUS_KEYS.has(key)) {
-      return false;
-    }
-  }
-  return true;
+  return isSafePlainRecord(value);
 }
 
 function stripDangerousKeysDeep(value: unknown): unknown {
@@ -89,7 +84,7 @@ function stripDangerousKeysDeep(value: unknown): unknown {
   if (value && typeof value === "object") {
     const clean: Record<string, unknown> = {};
     for (const [key, val] of Object.entries(value)) {
-      if (DANGEROUS_KEYS.has(key)) {
+      if (FORBIDDEN_OBJECT_KEYS.has(key)) {
         continue;
       }
       clean[key] = stripDangerousKeysDeep(val);

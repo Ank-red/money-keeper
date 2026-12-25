@@ -2,15 +2,15 @@
  * アプリ設定状態管理の共通型・定数・ストレージ／環境判定ヘルパー
  */
 
-import { db, initializeDatabase } from "../core/db.ts";
-import { isValidPinIterations } from "../core/pinLock.ts";
+import { db, initializeDatabase } from "./db.ts";
+import { isValidPinIterations } from "./pinLock.ts";
 import type {
   AppSettings,
   CustomPage,
   ReducedMotionSetting,
   ThemeModeSetting,
-} from "../core/types.ts";
-import { DEFAULT_SETTINGS_ID } from "../core/types.ts";
+} from "./types.ts";
+import { DEFAULT_SETTINGS_ID } from "./types.ts";
 
 /** テーマモード初期描画ちらつき防止用の軽量キャッシュキー */
 export const CACHE_KEY_THEME_COLOR = "mk:theme-color";

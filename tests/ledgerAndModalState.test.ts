@@ -1,6 +1,5 @@
 import { beforeAll, describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { compileModule } from "svelte/compiler";
+import { createMemoryStorage } from "@ankred/toolkit-dev/testing";
 import { serializeBackupJson } from "../src/core/backup";
 import {
   createDefaultAccountCategories,
@@ -31,39 +30,10 @@ import type {
 import type {
   SettingsPersistenceAdapter,
   SettingsState as SettingsStateClass,
-  SettingsStorageLike,
 } from "../src/states/settingsState.svelte";
 import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionDialogState.svelte";
 
-const PLUGIN_GUARD_KEY = "__mkSvelteModulePluginRegistered";
 const NOW = "2026-12-08T00:00:00.000Z";
-
-function ensureSvelteRuneModuleLoader(): void {
-  const globalRecord = globalThis as Record<string, unknown>;
-  if (globalRecord[PLUGIN_GUARD_KEY]) {
-    return;
-  }
-  globalRecord[PLUGIN_GUARD_KEY] = true;
-
-  const transpiler = new Bun.Transpiler({ loader: "ts" });
-  Bun.plugin({
-    name: "mk-svelte-rune-module-loader",
-    setup(build) {
-      build.onLoad({ filter: /\.svelte\.ts$/ }, (args) => {
-        const tsSource = readFileSync(args.path, "utf8");
-        const jsSource = transpiler.transformSync(tsSource);
-        const compiled = compileModule(jsSource, {
-          filename: args.path,
-          generate: "client",
-        });
-        return {
-          contents: compiled.js.code,
-          loader: "js",
-        };
-      });
-    },
-  });
-}
 
 /** IndexedDB の構造化クローン（Proxy で例外送出）を忠実に再現するインメモリ偽テーブル */
 function createInMemoryTable<T extends { id: string }>(initial: T[] = []) {
@@ -171,16 +141,6 @@ function createMockDatabase(seed?: {
   return dbObj as unknown as MoneyKeeperDatabase;
 }
 
-function createMemoryStorage(): SettingsStorageLike {
-  const store = new Map<string, string>();
-  return {
-    getItem: (key) => store.get(key) ?? null,
-    setItem: (key, val) => {
-      store.set(key, val);
-    },
-  };
-}
-
 function createSettingsForMockDb(
   mockDb: MoneyKeeperDatabase,
 ): SettingsStateClass {
@@ -210,7 +170,6 @@ let safeDeepClone: typeof safeDeepCloneFn;
 let reorderAccountList: typeof reorderAccountListFn;
 
 beforeAll(async () => {
-  ensureSvelteRuneModuleLoader();
   const settingsMod = await import("../src/states/settingsState.svelte");
   const ledgerMod = await import("../src/states/ledgerState.svelte");
   const modalMod = await import("../src/states/transactionDialogState.svelte");

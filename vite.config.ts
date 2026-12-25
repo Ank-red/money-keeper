@@ -1,5 +1,9 @@
 import { resolve } from "node:path";
-import { createAppDefines, extractAppMeta } from "@ankred/toolkit-dev/vite";
+import {
+  appHtmlPlaceholdersPlugin,
+  createAppDefines,
+  extractAppMeta,
+} from "@ankred/toolkit-dev/vite";
 import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig, loadEnv } from "vite";
@@ -60,17 +64,10 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       beerCssFontSanitizerPlugin(),
-      {
-        name: "html-transform",
-        transformIndexHtml: {
-          order: "pre" as const,
-          handler: (html: string): string =>
-            html.replace(
-              /\{(.*?)\}/g,
-              (match, p1: string) => legacyMeta[p1] ?? match,
-            ),
-        },
-      },
+      appHtmlPlaceholdersPlugin({
+        meta: baseMeta,
+        replacements: legacyMeta,
+      }),
       svelte({
         configFile: resolve(import.meta.dirname, "svelte.config.ts"),
       }),

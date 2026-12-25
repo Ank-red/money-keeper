@@ -144,7 +144,7 @@ export function calculateDateDiffDays(dateA: string, dateB: string): number {
 }
 
 /** 店舗名・摘要テキストを比較用に正規化する */
-export function normalizeMerchantText(raw: string): string {
+function normalizeMerchantText(raw: string): string {
   return raw
     .normalize("NFKC")
     .toLowerCase()

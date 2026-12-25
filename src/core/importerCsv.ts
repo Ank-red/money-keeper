@@ -280,7 +280,7 @@ export function parseCsvAmount(raw: string): number | null {
 }
 
 /** ヘッダ行の内容から汎用 CSV の列マッピングを自動推定する */
-export function detectMappingFromHeader(
+function detectMappingFromHeader(
   headerRow: readonly string[],
   baseMapping: CsvColumnMapping,
 ): CsvColumnMapping {
@@ -379,7 +379,7 @@ function buildDeterministicCsvExternalId(
 }
 
 /** CSV 明細インポーターアダプター実装 */
-export class CsvImporterAdapter implements ImporterAdapter<
+class CsvImporterAdapter implements ImporterAdapter<
   string | Uint8Array,
   CsvImportOptions
 > {

@@ -2,23 +2,23 @@
  * 家計簿台帳の取引登録・編集・削除・手動分割／統合・再名寄せ処理モジュール
  */
 
-import type { MoneyKeeperDatabase } from "../core/db.ts";
+import type { MoneyKeeperDatabase } from "./db.ts";
 import {
   mergeTransactions,
   reconcileTransactions,
   splitTransaction,
-} from "../core/reconciler.ts";
+} from "./reconciler.ts";
 import type {
   Account,
   AccountCategory,
   Category,
   RawEvent,
   Transaction,
-} from "../core/types.ts";
+} from "./types.ts";
 import {
+  clonePlainValue,
   type ManualTransactionInput,
-  safeDeepClone,
-} from "./ledgerHelpers.svelte.ts";
+} from "./ledgerHelpers.ts";
 
 /** 取引操作に必要な状態アクセス契約 */
 export interface LedgerTransactionOpsContext {
@@ -106,7 +106,7 @@ export async function updateTransactionOp(
 
   const now = new Date().toISOString();
   const updated: Transaction = {
-    ...safeDeepClone(existing),
+    ...clonePlainValue(existing),
     date: input.date,
     type: input.type,
     amount: Math.abs(input.amount),
@@ -119,7 +119,7 @@ export async function updateTransactionOp(
     updatedAt: now,
   };
 
-  await ctx.database.transactions.put(safeDeepClone(updated));
+  await ctx.database.transactions.put(clonePlainValue(updated));
   const idx = ctx.transactions.findIndex((tx) => tx.id === transactionId);
   if (idx >= 0) {
     const next = ctx.transactions.slice();
@@ -143,7 +143,7 @@ export async function quickUpdateTransactionOp(
   }
   const now = new Date().toISOString();
   const updated: Transaction = {
-    ...safeDeepClone(existing),
+    ...clonePlainValue(existing),
     categoryId:
       existing.type === "transfer"
         ? undefined
@@ -157,7 +157,7 @@ export async function quickUpdateTransactionOp(
     userEdited: true,
     updatedAt: now,
   };
-  await ctx.database.transactions.put(safeDeepClone(updated));
+  await ctx.database.transactions.put(clonePlainValue(updated));
   const idx = ctx.transactions.findIndex((tx) => tx.id === transactionId);
   if (idx >= 0) {
     const next = ctx.transactions.slice();
@@ -199,13 +199,13 @@ export async function splitTransactionByIdOp(
     throw new Error("分割対象の取引が見つかりません。");
   }
 
-  const snapshotTx = safeDeepClone(target);
+  const snapshotTx = clonePlainValue(target);
   const snapshotRawMap = new Map(
-    ctx.rawEvents.map((ev) => [ev.id, safeDeepClone(ev)]),
+    ctx.rawEvents.map((ev) => [ev.id, clonePlainValue(ev)]),
   );
 
   const splitted = splitTransaction(snapshotTx, snapshotRawMap, {
-    categories: safeDeepClone(ctx.categories),
+    categories: clonePlainValue(ctx.categories),
   });
 
   await ctx.database.transaction(
@@ -213,7 +213,7 @@ export async function splitTransactionByIdOp(
     [ctx.database.transactions],
     async () => {
       await ctx.database.transactions.delete(transactionId);
-      await ctx.database.transactions.bulkPut(safeDeepClone(splitted));
+      await ctx.database.transactions.bulkPut(clonePlainValue(splitted));
     },
   );
 
@@ -235,7 +235,7 @@ export async function mergeTransactionsByIdsOp(
   const idSet = new Set(transactionIds);
   const targets = ctx.transactions
     .filter((tx) => idSet.has(tx.id))
-    .map((tx) => safeDeepClone(tx));
+    .map((tx) => clonePlainValue(tx));
 
   if (targets.length < 2) {
     throw new Error("統合するには 2 件以上の取引を選択してください。");
@@ -251,7 +251,7 @@ export async function mergeTransactionsByIdsOp(
       if (removeIds.length > 0) {
         await ctx.database.transactions.bulkDelete(removeIds);
       }
-      await ctx.database.transactions.put(safeDeepClone(merged));
+      await ctx.database.transactions.put(clonePlainValue(merged));
     },
   );
 
@@ -271,11 +271,13 @@ export async function reconcileExistingTransactionsOp(
   duplicatesMergedCount: number;
   transferChainsMergedCount: number;
 }> {
-  const snapshotTxs = safeDeepClone(ctx.transactions);
-  const snapshotAccounts = safeDeepClone(ctx.accounts);
-  const snapshotAccountCategories = safeDeepClone(ctx.accountCategories);
-  const snapshotCategories = safeDeepClone(ctx.categories);
-  const rawMap = new Map(ctx.rawEvents.map((ev) => [ev.id, safeDeepClone(ev)]));
+  const snapshotTxs = clonePlainValue(ctx.transactions);
+  const snapshotAccounts = clonePlainValue(ctx.accounts);
+  const snapshotAccountCategories = clonePlainValue(ctx.accountCategories);
+  const snapshotCategories = clonePlainValue(ctx.categories);
+  const rawMap = new Map(
+    ctx.rawEvents.map((ev) => [ev.id, clonePlainValue(ev)]),
+  );
 
   const result = reconcileTransactions(snapshotTxs, rawMap, {
     accounts: snapshotAccounts,
@@ -290,7 +292,7 @@ export async function reconcileExistingTransactionsOp(
       await ctx.database.transactions.clear();
       if (result.transactions.length > 0) {
         await ctx.database.transactions.bulkPut(
-          safeDeepClone(result.transactions),
+          clonePlainValue(result.transactions),
         );
       }
     },

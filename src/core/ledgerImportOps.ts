@@ -7,8 +7,8 @@ import {
   type ConnectorResult,
   filterMissingSuggestedAccounts,
   filterMissingSuggestedCategories,
-} from "../core/connectorContract.ts";
-import type { MoneyKeeperDatabase } from "../core/db.ts";
+} from "./connectorContract.ts";
+import type { MoneyKeeperDatabase } from "./db.ts";
 import {
   type AccountMappingDraft,
   applyMappingsToRawEvents,
@@ -18,12 +18,12 @@ import {
   normalizeMappingKey,
   parseCategoryNameSpec,
   pickCategoryColor,
-} from "../core/importMapping.ts";
+} from "./importMapping.ts";
 import {
   type ImportReconcilePreview,
   previewRawEventImport,
   type ReconcileOptions,
-} from "../core/reconciler.ts";
+} from "./reconciler.ts";
 import type {
   Account,
   AccountCategory,
@@ -32,13 +32,13 @@ import type {
   ImportMappingRule,
   RawEvent,
   Transaction,
-} from "../core/types.ts";
-import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../core/types.ts";
+} from "./types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "./types.ts";
 import {
-  safeDeepClone,
+  clonePlainValue,
   type SaveAccountInput,
   type SaveCategoryInput,
-} from "./ledgerHelpers.svelte.ts";
+} from "./ledgerHelpers.ts";
 
 /** インポートコミット操作に必要な状態アクセス契約 */
 export interface LedgerImportOpsContext {
@@ -62,15 +62,15 @@ export async function commitImportedRawEventsOp(
   incomingRawEvents: readonly RawEvent[],
   options: ReconcileOptions = {},
 ): Promise<ImportReconcilePreview> {
-  const cleanIncoming = safeDeepClone(incomingRawEvents);
+  const cleanIncoming = clonePlainValue(incomingRawEvents);
   const preview = previewRawEventImport(
     cleanIncoming,
-    safeDeepClone(ctx.transactions),
-    safeDeepClone(ctx.rawEvents),
+    clonePlainValue(ctx.transactions),
+    clonePlainValue(ctx.rawEvents),
     {
-      accounts: safeDeepClone(ctx.accounts),
-      accountCategories: safeDeepClone(ctx.accountCategories),
-      categories: safeDeepClone(ctx.categories),
+      accounts: clonePlainValue(ctx.accounts),
+      accountCategories: clonePlainValue(ctx.accountCategories),
+      categories: clonePlainValue(ctx.categories),
       ...options,
     },
   );
@@ -79,8 +79,8 @@ export async function commitImportedRawEventsOp(
     ...preview.transactionsToUpdate,
     ...preview.transactionsToCreate,
   ];
-  const cleanAcceptedRaws = safeDeepClone(preview.acceptedRawEvents);
-  const cleanUpserts = safeDeepClone(upsertList);
+  const cleanAcceptedRaws = clonePlainValue(preview.acceptedRawEvents);
+  const cleanUpserts = clonePlainValue(upsertList);
 
   await ctx.database.transaction(
     "rw",
@@ -416,17 +416,17 @@ export async function commitMappedConnectorResultOp(
       async () => {
         if (newAccountsToPersist.length > 0) {
           await ctx.database.accounts.bulkPut(
-            safeDeepClone(newAccountsToPersist),
+            clonePlainValue(newAccountsToPersist),
           );
         }
         if (newCategoriesToPersist.length > 0) {
           await ctx.database.categories.bulkPut(
-            safeDeepClone(newCategoriesToPersist),
+            clonePlainValue(newCategoriesToPersist),
           );
         }
         if (rulesToPersist.length > 0) {
           await ctx.database.importMappingRules.bulkPut(
-            safeDeepClone(rulesToPersist),
+            clonePlainValue(rulesToPersist),
           );
         }
       },
@@ -529,7 +529,7 @@ export async function commitConnectorResultOp(
       ? result.events.filter((ev) => options.selectedEventIds?.has(ev.id))
       : result.events
   ).map((ev) => {
-    const cloned = safeDeepClone(ev);
+    const cloned = clonePlainValue(ev);
     const hint =
       typeof cloned.payload.accountNameHint === "string"
         ? cloned.payload.accountNameHint.trim().toLowerCase()

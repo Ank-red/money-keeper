@@ -17,7 +17,7 @@ import type {
 import type { RawEvent } from "./types";
 
 /** Sony PaSoRi 代表デバイスの WebUSB フィルタ */
-export const FELICA_WEBUSB_FILTERS: ReadonlyArray<{
+const FELICA_WEBUSB_FILTERS: ReadonlyArray<{
   vendorId: number;
   productId: number;
 }> = [
@@ -158,7 +158,7 @@ function classifyCyberneProcess(
 }
 
 /** 処理種別に対応する日本語ラベルを返す */
-export function getFelicaProcessLabel(
+function getFelicaProcessLabel(
   processType: IcocaHistoryRecord["processType"],
 ): string {
   switch (processType) {
@@ -178,7 +178,7 @@ export function getFelicaProcessLabel(
 /**
  * FeliCa サイバネ規格の 16 バイト履歴ブロック 1 件をパースする
  */
-export function parseFelicaCyberneHistoryBlock(
+function parseFelicaCyberneHistoryBlock(
   block: Uint8Array,
   cardKeyHash: string,
 ): Omit<IcocaHistoryRecord, "amountDelta"> | null {
