@@ -85,13 +85,12 @@ export class SettingsState {
   private readonly nowProvider: () => number;
 
   /** 実際に画面へ適用されているテーマモード（`light` または `dark`） */
-  readonly resolvedThemeMode = $derived<"light" | "dark">(
-    this.themeMode === "auto"
-      ? this.systemPrefersDark
-        ? "dark"
-        : "light"
-      : this.themeMode,
-  );
+  readonly resolvedThemeMode = $derived.by<"light" | "dark">(() => {
+    if (this.themeMode === "auto") {
+      return this.systemPrefersDark ? "dark" : "light";
+    }
+    return this.themeMode;
+  });
 
   /** 実際に画面へ適用されている動き軽減の有効状態 */
   readonly resolvedReducedMotion = $derived<boolean>(
@@ -660,7 +659,7 @@ export class SettingsState {
     }
     void ui("mode", this.resolvedThemeMode);
     await ui("theme", this.themeColor);
-    this.updateMetaThemeColor();
+    syncDocumentMetaThemeColor();
   }
 
   private applyReducedMotionToDom(): void {
@@ -690,22 +689,6 @@ export class SettingsState {
     }
     // innerHTML は使わず textContent で安全に CSS のみを注入する
     styleEl.textContent = this.customCss;
-  }
-
-  private updateMetaThemeColor(): void {
-    if (typeof document === "undefined") {
-      return;
-    }
-    const meta = document.querySelector("meta[name=theme-color]");
-    if (!meta) {
-      return;
-    }
-    const surfaceContainer = getComputedStyle(document.body)
-      .getPropertyValue("--surface-container")
-      .trim();
-    if (surfaceContainer) {
-      meta.setAttribute("content", surfaceContainer);
-    }
   }
 
   private syncLightweightCache(): void {
@@ -750,6 +733,22 @@ export class SettingsState {
       updatedAt: new Date().toISOString(),
     };
     await this.persistence.putAppSettings(payload);
+  }
+}
+
+function syncDocumentMetaThemeColor(): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const meta = document.querySelector("meta[name=theme-color]");
+  if (!meta) {
+    return;
+  }
+  const surfaceContainer = getComputedStyle(document.body)
+    .getPropertyValue("--surface-container")
+    .trim();
+  if (surfaceContainer) {
+    meta.setAttribute("content", surfaceContainer);
   }
 }
 

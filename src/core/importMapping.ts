@@ -83,27 +83,36 @@ export function buildCsvCategorySourceKey(
   return `${major} > ${minor}`;
 }
 
+function pickNormalizedPayloadText(
+  primary: unknown,
+  secondary: unknown,
+): string {
+  if (typeof primary === "string") {
+    return primary.normalize("NFKC").trim();
+  }
+  if (typeof secondary === "string") {
+    return secondary.normalize("NFKC").trim();
+  }
+  return "";
+}
+
 /** `RawEvent` から CSV カテゴリマッピングキー（`大項目 > 中項目`）を抽出する */
 function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   sourceKey: string;
   majorCategory: string;
   minorCategory: string;
 } | null {
-  const rawMajor =
-    typeof ev.payload.majorCategory === "string"
-      ? ev.payload.majorCategory.normalize("NFKC").trim()
-      : typeof ev.payload.categoryHint === "string"
-        ? ev.payload.categoryHint.normalize("NFKC").trim()
-        : "";
+  const rawMajor = pickNormalizedPayloadText(
+    ev.payload.majorCategory,
+    ev.payload.categoryHint,
+  );
   if (!rawMajor) {
     return null;
   }
-  const rawMinor =
-    typeof ev.payload.minorCategory === "string"
-      ? ev.payload.minorCategory.normalize("NFKC").trim()
-      : typeof ev.payload.rawMinorCategory === "string"
-        ? ev.payload.rawMinorCategory.normalize("NFKC").trim()
-        : "";
+  const rawMinor = pickNormalizedPayloadText(
+    ev.payload.minorCategory,
+    ev.payload.rawMinorCategory,
+  );
   const effectiveMinor =
     rawMinor && rawMinor !== "未分類" && rawMinor !== rawMajor ? rawMinor : "";
   const sourceKey = buildCsvCategorySourceKey(rawMajor, effectiveMinor);
@@ -295,6 +304,83 @@ export function pickCategoryColor(name: string): string {
   return SUGGESTED_CATEGORY_COLORS[hash % SUGGESTED_CATEGORY_COLORS.length];
 }
 
+function resolveSingleAccountMappingDraft(
+  normKey: string,
+  info: { display: string; count: number },
+  maps: {
+    accountByNormName: ReadonlyMap<string, Account>;
+    accountById: ReadonlyMap<string, Account>;
+    ruleByNormKey: ReadonlyMap<string, AccountMappingRule>;
+  },
+): AccountMappingDraft {
+  const inferred = inferAccountCategoryFromInstitutionName(info.display);
+  const saved = maps.ruleByNormKey.get(normKey);
+
+  if (saved) {
+    if (saved.action === "unlinked") {
+      return {
+        sourceKey: info.display,
+        count: info.count,
+        isKnownRule: true,
+        action: "unlinked",
+        targetId: null,
+        accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
+        icon: saved.icon ?? inferred.icon,
+      };
+    }
+    if (
+      (saved.action === "merge" || saved.action === "create") &&
+      saved.targetId &&
+      maps.accountById.has(saved.targetId)
+    ) {
+      return {
+        sourceKey: info.display,
+        count: info.count,
+        isKnownRule: true,
+        action: "merge",
+        targetId: saved.targetId,
+        accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
+        icon: saved.icon ?? inferred.icon,
+      };
+    }
+  }
+
+  if (isUnlinkedInstitutionDefault(info.display)) {
+    return {
+      sourceKey: info.display,
+      count: info.count,
+      isKnownRule: false,
+      action: "unlinked",
+      targetId: null,
+      accountCategoryId: inferred.categoryId,
+      icon: inferred.icon,
+    };
+  }
+
+  const matchedExisting = maps.accountByNormName.get(normKey);
+  if (matchedExisting) {
+    return {
+      sourceKey: info.display,
+      count: info.count,
+      isKnownRule: false,
+      action: "merge",
+      targetId: matchedExisting.id,
+      accountCategoryId: matchedExisting.categoryId,
+      icon: matchedExisting.icon ?? inferred.icon,
+    };
+  }
+
+  return {
+    sourceKey: info.display,
+    count: info.count,
+    isKnownRule: false,
+    action: "create",
+    targetId: null,
+    accountCategoryId: inferred.categoryId,
+    icon: inferred.icon,
+  };
+}
+
 /**
  * 取り込み予定の `RawEvent` 群から口座マッピングドラフト一覧を構築する
  */
@@ -336,78 +422,9 @@ export function buildAccountMappingDrafts(
   }
 
   const drafts: AccountMappingDraft[] = [];
+  const maps = { accountByNormName, accountById, ruleByNormKey };
   for (const [normKey, info] of counts.entries()) {
-    const inferred = inferAccountCategoryFromInstitutionName(info.display);
-    const saved = ruleByNormKey.get(normKey);
-
-    if (saved) {
-      if (saved.action === "unlinked") {
-        drafts.push({
-          sourceKey: info.display,
-          count: info.count,
-          isKnownRule: true,
-          action: "unlinked",
-          targetId: null,
-          accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
-          icon: saved.icon ?? inferred.icon,
-        });
-        continue;
-      }
-      if (
-        (saved.action === "merge" || saved.action === "create") &&
-        saved.targetId &&
-        accountById.has(saved.targetId)
-      ) {
-        drafts.push({
-          sourceKey: info.display,
-          count: info.count,
-          isKnownRule: true,
-          action: "merge",
-          targetId: saved.targetId,
-          accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
-          icon: saved.icon ?? inferred.icon,
-        });
-        continue;
-      }
-    }
-
-    // 未知の口座名: 自動推定
-    if (isUnlinkedInstitutionDefault(info.display)) {
-      drafts.push({
-        sourceKey: info.display,
-        count: info.count,
-        isKnownRule: false,
-        action: "unlinked",
-        targetId: null,
-        accountCategoryId: inferred.categoryId,
-        icon: inferred.icon,
-      });
-      continue;
-    }
-
-    const matchedExisting = accountByNormName.get(normKey);
-    if (matchedExisting) {
-      drafts.push({
-        sourceKey: info.display,
-        count: info.count,
-        isKnownRule: false,
-        action: "merge",
-        targetId: matchedExisting.id,
-        accountCategoryId: matchedExisting.categoryId,
-        icon: matchedExisting.icon ?? inferred.icon,
-      });
-      continue;
-    }
-
-    drafts.push({
-      sourceKey: info.display,
-      count: info.count,
-      isKnownRule: false,
-      action: "create",
-      targetId: null,
-      accountCategoryId: inferred.categoryId,
-      icon: inferred.icon,
-    });
+    drafts.push(resolveSingleAccountMappingDraft(normKey, info, maps));
   }
 
   // 未知の口座を先頭、その後出現件数降順で並べる
@@ -720,11 +737,12 @@ export function applyMappingsToRawEvents(
         const kind: CategoryKind = ev.amount < 0 ? "expense" : "income";
         const fullKey = `${kind}:${normalizeMappingKey(extracted.sourceKey)}`;
         const majorOnlyKey = `${kind}:${normalizeMappingKey(extracted.majorCategory)}`;
-        const matchedKey = categoryMap.has(fullKey)
-          ? fullKey
-          : categoryMap.has(majorOnlyKey)
-            ? majorOnlyKey
-            : null;
+        let matchedKey: string | null = null;
+        if (categoryMap.has(fullKey)) {
+          matchedKey = fullKey;
+        } else if (categoryMap.has(majorOnlyKey)) {
+          matchedKey = majorOnlyKey;
+        }
         if (matchedKey) {
           const resolvedCatId = categoryMap.get(matchedKey);
           if (resolvedCatId) {

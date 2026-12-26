@@ -140,14 +140,16 @@ export async function quickUpdateTransactionRecord(
     throw new Error("更新対象の取引が見つかりません。");
   }
   const now = new Date().toISOString();
+  let nextCategoryId: string | undefined;
+  if (existing.type !== "transfer") {
+    nextCategoryId =
+      patch.categoryId !== undefined
+        ? patch.categoryId || undefined
+        : existing.categoryId;
+  }
   const updated: Transaction = {
     ...clonePlainValue(existing),
-    categoryId:
-      existing.type === "transfer"
-        ? undefined
-        : patch.categoryId !== undefined
-          ? patch.categoryId || undefined
-          : existing.categoryId,
+    categoryId: nextCategoryId,
     description:
       patch.description !== undefined
         ? patch.description.trim()

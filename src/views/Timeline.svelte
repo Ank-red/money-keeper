@@ -53,6 +53,43 @@
     ),
   );
 
+  function matchesTimelineAccountFilter(
+    tx: Transaction,
+    targetAccountId: string,
+  ): boolean {
+    if (!targetAccountId) return true;
+    if (targetAccountId === UNLINKED_ACCOUNT_FILTER_VALUE) {
+      return tx.accountId === null || tx.toAccountId === null;
+    }
+    return (
+      tx.accountId === targetAccountId || tx.toAccountId === targetAccountId
+    );
+  }
+
+  function matchesTimelineSearchQuery(tx: Transaction, query: string): boolean {
+    if (!query) return true;
+    const rawEvents = ledgerState.getRawEventsForTransaction(tx);
+    const haystack = [
+      tx.payee,
+      tx.description,
+      tx.subCategory ?? "",
+      ledgerState.getAccountName(tx.accountId),
+      tx.toAccountId !== undefined
+        ? ledgerState.getAccountName(tx.toAccountId)
+        : "",
+      tx.categoryId ? ledgerState.getCategoryName(tx.categoryId) : "",
+      String(tx.amount),
+      ...(tx.reconciliationMeta?.viaAccounts ?? []),
+      ...rawEvents.map(
+        (ev) =>
+          `${ev.payee ?? ""} ${ev.description} ${ev.source} ${ev.externalId ?? ""}`,
+      ),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(query);
+  }
+
   const filteredTransactions = $derived.by<Transaction[]>(() => {
     const query = searchQuery.trim().toLowerCase();
     return ledgerState.sortedTransactions.filter((tx) => {
@@ -68,45 +105,13 @@
       if (filterType !== "all" && tx.type !== filterType) {
         return false;
       }
-      if (filterAccountId === UNLINKED_ACCOUNT_FILTER_VALUE) {
-        if (tx.accountId !== null && tx.toAccountId !== null) {
-          return false;
-        }
-      } else if (
-        filterAccountId &&
-        tx.accountId !== filterAccountId &&
-        tx.toAccountId !== filterAccountId
-      ) {
+      if (!matchesTimelineAccountFilter(tx, filterAccountId)) {
         return false;
       }
       if (filterCategoryId && tx.categoryId !== filterCategoryId) {
         return false;
       }
-      if (query) {
-        const rawEvents = ledgerState.getRawEventsForTransaction(tx);
-        const haystack = [
-          tx.payee,
-          tx.description,
-          tx.subCategory ?? "",
-          ledgerState.getAccountName(tx.accountId),
-          tx.toAccountId !== undefined
-            ? ledgerState.getAccountName(tx.toAccountId)
-            : "",
-          tx.categoryId ? ledgerState.getCategoryName(tx.categoryId) : "",
-          String(tx.amount),
-          ...(tx.reconciliationMeta?.viaAccounts ?? []),
-          ...rawEvents.map(
-            (ev) =>
-              `${ev.payee ?? ""} ${ev.description} ${ev.source} ${ev.externalId ?? ""}`,
-          ),
-        ]
-          .join(" ")
-          .toLowerCase();
-        if (!haystack.includes(query)) {
-          return false;
-        }
-      }
-      return true;
+      return matchesTimelineSearchQuery(tx, query);
     });
   });
 

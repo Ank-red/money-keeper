@@ -463,12 +463,12 @@ export function isPassthroughDiscountTx(
       typeof ev.payload?.majorCategory === "string"
         ? ev.payload.majorCategory
         : "";
-    const minor =
-      typeof ev.payload?.rawMinorCategory === "string"
-        ? ev.payload.rawMinorCategory
-        : typeof ev.payload?.minorCategory === "string"
-          ? ev.payload.minorCategory
-          : "";
+    let minor = "";
+    if (typeof ev.payload?.rawMinorCategory === "string") {
+      minor = ev.payload.rawMinorCategory;
+    } else if (typeof ev.payload?.minorCategory === "string") {
+      minor = ev.payload.minorCategory;
+    }
     if (/ポイント|割引/.test(minor) || major === "収入") {
       return true;
     }

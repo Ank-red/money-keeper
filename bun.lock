@@ -12,7 +12,7 @@
         "tesseract.js": "^7.0.0",
       },
       "devDependencies": {
-        "@ankred/toolkit-dev": "^1.5.0",
+        "@ankred/toolkit-dev": "^1.5.1",
         "@sveltejs/vite-plugin-svelte": "^7.4.0",
         "@tsconfig/svelte": "^5.0.9",
         "@types/bun": "^1.5.0",
@@ -30,7 +30,7 @@
     },
   },
   "packages": {
-    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.5.0", "", { "bin": { "ank-dev": "cli.ts", "ank-fmt": "src/fmt.ts", "ank-check": "src/check.ts", "ank-files": "src/files.ts", "ank-verify": "src/verify.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-architecture": "src/architecture.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-UcohVP3Q+M4h00fm57JI2HQOm1YgwHWjTvp36Itux2pD4YJd0Ep4JSb/IfqJP6UlueghjmCmOi1M/v9xeh/Cqg=="],
+    "@ankred/toolkit-dev": ["@ankred/toolkit-dev@1.5.1", "", { "bin": { "ank-dev": "cli.ts", "ank-fmt": "src/fmt.ts", "ank-check": "src/check.ts", "ank-files": "src/files.ts", "ank-verify": "src/verify.ts", "ank-context": "src/context.ts", "ank-release": "src/release.ts", "toolkit-dev": "cli.ts", "ank-changelog": "src/changelog.ts", "ank-ci-release": "src/ciRelease.ts", "ank-architecture": "src/architecture.ts", "ank-release-notes": "src/releaseNotes.ts" } }, "sha512-TDE/r0IXG4CE9G2qEMUDwi2qFizPr1AcZZ1A49rUED/zdMfMaZzGCQqfl78nUXGC8tgaM6ORBmQTglCIWQFIPg=="],
 
     "@ankred/toolkit-ui": ["@ankred/toolkit-ui@1.3.0", "", { "peerDependencies": { "@tauri-apps/api": "^2.0.0", "beercss": "^5.0.0", "svelte": "^5.0.0" }, "optionalPeers": ["@tauri-apps/api"] }, "sha512-OpHQ8995dbgXnkw88eGi0zjK06bfiVGt0swAoo8wqv17BBVkAdF2zpr4FL9Sas23HIVjxa3RmyaQ1k0DCuHWXg=="],
 

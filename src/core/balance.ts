@@ -430,12 +430,23 @@ export interface BuildFormulaVariablesOptions {
   readonly accountCategories?: readonly AccountCategory[];
 }
 
-function registerCategoryExpenseVariables(
+function setMonthlyCategoryVarAliases(
   vars: Map<string, number>,
+  key: string,
+  amount: number,
+): void {
+  vars.set(key, amount);
+  vars.set(`今月使った${key}`, amount);
+  vars.set(`今月の${key}`, amount);
+}
+
+function buildCategoryExpenseMaps(
   categories: readonly Category[],
   categoryExpenses: readonly CategoryExpenseSummary[],
-): void {
-  const categoriesById = new Map(categories.map((c) => [c.id, c]));
+): {
+  directExpenseByCategoryId: Map<string, number>;
+  rolledUpExpenseByCategoryId: Map<string, number>;
+} {
   const directExpenseByCategoryId = new Map<string, number>();
   for (const item of categoryExpenses) {
     directExpenseByCategoryId.set(item.categoryId, item.amount);
@@ -444,52 +455,52 @@ function registerCategoryExpenseVariables(
     directExpenseByCategoryId,
   );
   for (const cat of categories) {
-    if (cat.parentId) {
-      const childAmount = directExpenseByCategoryId.get(cat.id) ?? 0;
-      if (childAmount > 0) {
-        rolledUpExpenseByCategoryId.set(
-          cat.parentId,
-          (rolledUpExpenseByCategoryId.get(cat.parentId) ?? 0) + childAmount,
+    if (!cat.parentId) continue;
+    const childAmount = directExpenseByCategoryId.get(cat.id) ?? 0;
+    if (childAmount > 0) {
+      rolledUpExpenseByCategoryId.set(
+        cat.parentId,
+        (rolledUpExpenseByCategoryId.get(cat.parentId) ?? 0) + childAmount,
+      );
+    }
+  }
+  return { directExpenseByCategoryId, rolledUpExpenseByCategoryId };
+}
+
+function registerCategoryExpenseVariables(
+  vars: Map<string, number>,
+  categories: readonly Category[],
+  categoryExpenses: readonly CategoryExpenseSummary[],
+): void {
+  const categoriesById = new Map(categories.map((c) => [c.id, c]));
+  const { directExpenseByCategoryId, rolledUpExpenseByCategoryId } =
+    buildCategoryExpenseMaps(categories, categoryExpenses);
+
+  for (const category of categories) {
+    if (category.archived || category.kind !== "expense") {
+      continue;
+    }
+    if (!category.parentId) {
+      const safeName = normalizeFormulaIdentifierKey(category.name);
+      if (safeName) {
+        setMonthlyCategoryVarAliases(
+          vars,
+          safeName,
+          rolledUpExpenseByCategoryId.get(category.id) ?? 0,
         );
       }
-    }
-  }
-
-  for (const category of categories) {
-    if (category.archived || category.kind !== "expense" || category.parentId) {
       continue;
     }
-    const safeName = normalizeFormulaIdentifierKey(category.name);
-    const amount = rolledUpExpenseByCategoryId.get(category.id) ?? 0;
-    if (safeName) {
-      vars.set(safeName, amount);
-      vars.set(`今月使った${safeName}`, amount);
-      vars.set(`今月の${safeName}`, amount);
-    }
-  }
 
-  for (const category of categories) {
-    if (
-      category.archived ||
-      category.kind !== "expense" ||
-      !category.parentId
-    ) {
-      continue;
-    }
     const parent = categoriesById.get(category.parentId);
     const amount = directExpenseByCategoryId.get(category.id) ?? 0;
     const childKey = normalizeFormulaIdentifierKey(category.name);
     const parentKey = parent ? normalizeFormulaIdentifierKey(parent.name) : "";
     if (parentKey && childKey) {
-      const fullKey = `${parentKey}_${childKey}`;
-      vars.set(fullKey, amount);
-      vars.set(`今月使った${fullKey}`, amount);
-      vars.set(`今月の${fullKey}`, amount);
+      setMonthlyCategoryVarAliases(vars, `${parentKey}_${childKey}`, amount);
     }
     if (childKey && !vars.has(childKey)) {
-      vars.set(childKey, amount);
-      vars.set(`今月使った${childKey}`, amount);
-      vars.set(`今月の${childKey}`, amount);
+      setMonthlyCategoryVarAliases(vars, childKey, amount);
     }
   }
 }

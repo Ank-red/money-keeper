@@ -5,8 +5,8 @@
 ## 1. 戦区サマリー & レイヤー別モジュール一覧
 
 - 解析対象モジュール数: **40**
-- 総行数: **16,889** 行
-- 800 行超ファイル数: **0**
+- 総行数: **17,161** 行
+- 800 行超ファイル数: **1**
 - doc 未記載の公開要素数: **0**
 
 | レイヤー     | ファイル                                      | 行数 | 要約                                                                                               |
@@ -14,41 +14,41 @@
 | `functions`  | `functions/api/proxy/octopus.ts`              |  140 | オクトパスエナジー日本（Kraken GraphQL API）向けゼロ知識 CORS パススルー中継                       |
 | `src`        | `src/app.d.ts`                                |   23 | —                                                                                                  |
 | `src/core`   | `src/core/backup.ts`                          |  346 | MoneyKeeper 全件 JSON バックアップ＆バリデーション付きアトミック復元                               |
-| `src/core`   | `src/core/backupValidation.ts`                |  656 | JSON バックアップ復元時の各テーブル厳格バリデーション・プロトタイプ汚染防御モジュール              |
-| `src/core`   | `src/core/balance.ts`                         |  586 | 残高・月次収支・日別収支・カテゴリ別支出・予算消化率の純粋集計エンジン                             |
+| `src/core`   | `src/core/backupValidation.ts`                |  644 | JSON バックアップ復元時の各テーブル厳格バリデーション・プロトタイプ汚染防御モジュール              |
+| `src/core`   | `src/core/balance.ts`                         |  597 | 残高・月次収支・日別収支・カテゴリ別支出・予算消化率の純粋集計エンジン                             |
 | `src/core`   | `src/core/connectorContract.ts`               |  175 | MoneyKeeper 共通コネクター契約・取り込みパイプライン型定義                                         |
-| `src/core`   | `src/core/connectorFelicaWebUsb.ts`           |  652 | PC 向け FeliCa（WebUSB）先行コネクター                                                             |
+| `src/core`   | `src/core/connectorFelicaWebUsb.ts`           |  634 | PC 向け FeliCa（WebUSB）先行コネクター                                                             |
 | `src/core`   | `src/core/connectorFolderSync.ts`             |  234 | File System Access API によるローカル CSV フォルダ同期モジュール                                   |
-| `src/core`   | `src/core/connectorMoneyForwardCsv.ts`        |  533 | MoneyForward ME 標準 CSV コネクター                                                                |
+| `src/core`   | `src/core/connectorMoneyForwardCsv.ts`        |  562 | MoneyForward ME 標準 CSV コネクター                                                                |
 | `src/core`   | `src/core/connectorOcrReceipt.ts`             |  517 | レシート・決済履歴スクショ OCR コネクター                                                          |
-| `src/core`   | `src/core/connectorOctopusEnergy.ts`          |  772 | オクトパスエナジー（Kraken GraphQL API）コネクター                                                 |
+| `src/core`   | `src/core/connectorOctopusEnergy.ts`          |  799 | オクトパスエナジー（Kraken GraphQL API）コネクター                                                 |
 | `src/core`   | `src/core/cssSanitizer.ts`                    |   44 | カスタム CSS サニタイザ                                                                            |
-| `src/core`   | `src/core/db.ts`                              |  793 | MoneyKeeper IndexedDB (Dexie.js) 永続化基盤                                                        |
-| `src/core`   | `src/core/formulaParser.ts`                   |  557 | 安全な再帰下降数式パーサー＆評価器                                                                 |
-| `src/core`   | `src/core/importerCsv.ts`                     |  550 | CSV 明細インポーター                                                                               |
+| `src/core`   | `src/core/db.ts`                              |  814 | MoneyKeeper IndexedDB (Dexie.js) 永続化基盤                                                        |
+| `src/core`   | `src/core/formulaParser.ts`                   |  558 | 安全な再帰下降数式パーサー＆評価器                                                                 |
+| `src/core`   | `src/core/importerCsv.ts`                     |  571 | CSV 明細インポーター                                                                               |
 | `src/core`   | `src/core/importerEmail.ts`                   |  638 | 非実行ローカル明細メールパーサー（`.eml` / テキスト対応）                                          |
 | `src/core`   | `src/core/importerTypes.ts`                   |   93 | MoneyKeeper インポーター共通契約および将来連携アダプター予約型定義                                 |
-| `src/core`   | `src/core/importMapping.ts`                   |  749 | CSV インポート時の口座・カテゴリマッピング推定およびルール適用モジュール                           |
-| `src/core`   | `src/core/ledgerCatalog.ts`                   |  742 | 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール         |
+| `src/core`   | `src/core/importMapping.ts`                   |  767 | CSV インポート時の口座・カテゴリマッピング推定およびルール適用モジュール                           |
+| `src/core`   | `src/core/ledgerCatalog.ts`                   |  786 | 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール         |
 | `src/core`   | `src/core/ledgerImportService.ts`             |  695 | 家計簿台帳の外部データ・コネクター結果インポートおよびマッピング永続化サービス                     |
-| `src/core`   | `src/core/ledgerTransactions.ts`              |  282 | 家計簿台帳の取引作成・編集・手動分割・手動統合・全体再名寄せドメインサービス                       |
-| `src/core`   | `src/core/markdown.ts`                        |  672 | XSS 安全な Markdown サニタイズレンダラー                                                           |
+| `src/core`   | `src/core/ledgerTransactions.ts`              |  284 | 家計簿台帳の取引作成・編集・手動分割・手動統合・全体再名寄せドメインサービス                       |
+| `src/core`   | `src/core/markdown.ts`                        |  681 | XSS 安全な Markdown サニタイズレンダラー                                                           |
 | `src/core`   | `src/core/pinLock.ts`                         |  298 | Web Crypto API ベースの暗証番号（PIN）ハッシュ生成・定数時間検証・ロックアウト管理モジュール       |
 | `src/core`   | `src/core/reconciler.ts`                      |  331 | MoneyKeeper 非破壊名寄せ・振替チェーン統合エンジン（8 段階オーケストレーター・手動分割／統合）     |
 | `src/core`   | `src/core/reconcilerDiscount.ts`              |  545 | 非破壊名寄せエンジンの通過枠割引・ポイント事前相殺および実請求額アンカー統合ステージ（Step 4）     |
-| `src/core`   | `src/core/reconcilerMatching.ts`              |  493 | 非破壊名寄せエンジンの照合・バケット索引・カテゴリ解決・生ログ変換モジュール                       |
+| `src/core`   | `src/core/reconcilerMatching.ts`              |  515 | 非破壊名寄せエンジンの照合・バケット索引・カテゴリ解決・生ログ変換モジュール                       |
 | `src/core`   | `src/core/reconcilerModel.ts`                 |  506 | 非破壊名寄せエンジンの共通ドメイン契約・コンテキスト・日付／文字列類似度・生ログ識別モデル         |
-| `src/core`   | `src/core/reconcilerPassthrough.ts`           |  470 | 非破壊名寄せエンジンの通過枠 3 段チャージおよび決済引き落とし連鎖ステージ（Step 2 / 5）            |
-| `src/core`   | `src/core/reconcilerTransfer.ts`              |  570 | 非破壊名寄せエンジンの重複統合および振替ペア・多段振替・片側振替ステージ（Step 1 / 3 / 6 / 7 / 8） |
+| `src/core`   | `src/core/reconcilerPassthrough.ts`           |  533 | 非破壊名寄せエンジンの通過枠 3 段チャージおよび決済引き落とし連鎖ステージ（Step 2 / 5）            |
+| `src/core`   | `src/core/reconcilerTransfer.ts`              |  571 | 非破壊名寄せエンジンの重複統合および振替ペア・多段振替・片側振替ステージ（Step 1 / 3 / 6 / 7 / 8） |
 | `src/core`   | `src/core/router.ts`                          |   61 | SPA ルーティング用の純粋なパス正規化・解決ユーティリティ                                           |
 | `src/core`   | `src/core/settingsStorage.ts`                 |  165 | アプリ設定の軽量ストレージキャッシュ・永続化アダプター契約・OS 環境判定モジュール                  |
-| `src/core`   | `src/core/transactionDisplay.ts`              |   62 | 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール                     |
+| `src/core`   | `src/core/transactionDisplay.ts`              |   67 | 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール                     |
 | `src/core`   | `src/core/types.ts`                           |  533 | MoneyKeeper コアデータモデル型定義                                                                 |
 | `src`        | `src/main.ts`                                 |   27 | —                                                                                                  |
 | `src/states` | `src/states/ledgerState.svelte.ts`            |  788 | 家計簿台帳の状態管理（Svelte 5 Runes）                                                             |
 | `src/states` | `src/states/routerState.svelte.ts`            |  250 | ルーター現在パス状態管理・軽量 SPA ルータ（Svelte 5 Runes）                                        |
-| `src/states` | `src/states/settingsState.svelte.ts`          |  758 | アプリ設定状態管理（Svelte 5 Runes）                                                               |
-| `src/states` | `src/states/transactionDialogState.svelte.ts` |  383 | 取引追加・編集・削除ダイアログの状態管理（Svelte 5 Runes）                                         |
+| `src/states` | `src/states/settingsState.svelte.ts`          |  757 | アプリ設定状態管理（Svelte 5 Runes）                                                               |
+| `src/states` | `src/states/transactionDialogState.svelte.ts` |  412 | 取引追加・編集・削除ダイアログの状態管理（Svelte 5 Runes）                                         |
 | `root`       | `svelte.config.ts`                            |    6 | —                                                                                                  |
 | `root`       | `vite.config.ts`                              |  194 | —                                                                                                  |
 
@@ -376,7 +376,7 @@ flowchart LR
 
 ### 800 行超ファイル警告
 
-- なし（全モジュールが 800 行以下です）
+- `src/core/db.ts`: **814** 行
 
 ### doc 未記載の公開要素
 

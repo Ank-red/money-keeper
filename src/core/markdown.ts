@@ -66,7 +66,12 @@ function formatYen(amount: number): string {
 /** 符号付き金額をフォーマットする */
 function formatSignedYen(amount: number): string {
   const rounded = Math.round(amount);
-  const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+  let sign = "";
+  if (rounded > 0) {
+    sign = "+";
+  } else if (rounded < 0) {
+    sign = "-";
+  }
   return `${sign}¥${Math.abs(rounded).toLocaleString("ja-JP")}`;
 }
 
@@ -168,14 +173,18 @@ function renderRecentTransactionsBlock(
       tx.type === "transfer"
         ? `${accountName} → ${tx.toAccountId === null ? "口座なし" : (data.accountsById.get(tx.toAccountId ?? "")?.name ?? "未設定")}`
         : `${accountName} / ${tx.categoryId ? (data.categoriesById.get(tx.categoryId)?.name ?? "未分類") : "未分類"}`;
-    const signPrefix =
-      tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄";
-    const amountClass =
-      tx.type === "expense"
-        ? "mk-val-expense"
-        : tx.type === "income"
-          ? "mk-val-income"
-          : "mk-val-transfer";
+    const signPrefixMap = {
+      expense: "-",
+      income: "+",
+      transfer: "⇄",
+    } as const;
+    const amountClassMap = {
+      expense: "mk-val-expense",
+      income: "mk-val-income",
+      transfer: "mk-val-transfer",
+    } as const;
+    const signPrefix = signPrefixMap[tx.type];
+    const amountClass = amountClassMap[tx.type];
     return [
       `  <div class="mk-tx-row">`,
       `    <div class="mk-tx-meta">`,

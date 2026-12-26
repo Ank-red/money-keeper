@@ -252,6 +252,37 @@ function normalizeRawMenuLayoutItems(
   return { normalizedItems, seenIds };
 }
 
+function ensureSettingsItemVisible(
+  mergedItems: MenuLayoutItem[],
+  flags: {
+    enableTabBar: boolean;
+    enableLeftDrawer: boolean;
+    enableRightDrawer: boolean;
+  },
+): void {
+  const settingsIdx = mergedItems.findIndex((item) => item.id === "settings");
+  if (settingsIdx < 0) return;
+  const settingsItem = mergedItems[settingsIdx];
+  const hasVisibleSettings =
+    (flags.enableTabBar && settingsItem.showInTabBar) ||
+    (flags.enableLeftDrawer && settingsItem.showInLeftDrawer) ||
+    (flags.enableRightDrawer && settingsItem.showInRightDrawer);
+  if (hasVisibleSettings) return;
+
+  mergedItems[settingsIdx] = {
+    ...settingsItem,
+    showInTabBar: flags.enableTabBar ? true : settingsItem.showInTabBar,
+    showInLeftDrawer:
+      !flags.enableTabBar && flags.enableLeftDrawer
+        ? true
+        : settingsItem.showInLeftDrawer,
+    showInRightDrawer:
+      !flags.enableTabBar && !flags.enableLeftDrawer && flags.enableRightDrawer
+        ? true
+        : settingsItem.showInRightDrawer,
+  };
+}
+
 /**
  * メニューレイアウトを検証・正規化する
  *
@@ -289,16 +320,13 @@ export function validateAndNormalizeMenuLayout(
   );
 
   // 未登録の初期ホームは先頭、それ以外の不足項目・新規カスタムページは末尾へ補完
+  const homeItemId = buildCustomPageMenuItemId(DEFAULT_HOME_PAGE_ID);
   const missingHead: MenuLayoutItem[] = [];
   const missingTail: MenuLayoutItem[] = [];
   for (const base of baseItems) {
-    if (!seenIds.has(base.id)) {
-      if (base.id === buildCustomPageMenuItemId(DEFAULT_HOME_PAGE_ID)) {
-        missingHead.push({ ...base });
-      } else {
-        missingTail.push({ ...base });
-      }
-    }
+    if (seenIds.has(base.id)) continue;
+    const target = base.id === homeItemId ? missingHead : missingTail;
+    target.push({ ...base });
   }
 
   const mergedItems = [...missingHead, ...normalizedItems, ...missingTail].map(
@@ -306,29 +334,11 @@ export function validateAndNormalizeMenuLayout(
   );
 
   // 不変条件 2: 有効なメニュー系統内に「設定（settings）」が最低 1 箇所 ON であること
-  const settingsIdx = mergedItems.findIndex((item) => item.id === "settings");
-  if (settingsIdx >= 0) {
-    const settingsItem = mergedItems[settingsIdx];
-    const hasVisibleSettings =
-      (enableTabBar && settingsItem.showInTabBar) ||
-      (enableLeftDrawer && settingsItem.showInLeftDrawer) ||
-      (enableRightDrawer && settingsItem.showInRightDrawer);
-
-    if (!hasVisibleSettings) {
-      mergedItems[settingsIdx] = {
-        ...settingsItem,
-        showInTabBar: enableTabBar ? true : settingsItem.showInTabBar,
-        showInLeftDrawer:
-          !enableTabBar && enableLeftDrawer
-            ? true
-            : settingsItem.showInLeftDrawer,
-        showInRightDrawer:
-          !enableTabBar && !enableLeftDrawer && enableRightDrawer
-            ? true
-            : settingsItem.showInRightDrawer,
-      };
-    }
-  }
+  ensureSettingsItemVisible(mergedItems, {
+    enableTabBar,
+    enableLeftDrawer,
+    enableRightDrawer,
+  });
 
   return {
     enableTabBar,
@@ -353,6 +363,28 @@ export function createDefaultAppSettings(
     menuLayout: createDefaultMenuLayoutConfig(customPages),
     updatedAt: now,
   };
+}
+
+function extractCompletePinSettings(existing: Partial<AppSettings>): {
+  pinHash?: string;
+  pinSalt?: string;
+  pinIterations?: number;
+} {
+  const pinHash =
+    typeof existing.pinHash === "string" && existing.pinHash.length > 0
+      ? existing.pinHash
+      : undefined;
+  const pinSalt =
+    typeof existing.pinSalt === "string" && existing.pinSalt.length > 0
+      ? existing.pinSalt
+      : undefined;
+  const pinIterations = isValidPinIterations(existing.pinIterations)
+    ? existing.pinIterations
+    : undefined;
+  if (!pinHash || !pinSalt || !pinIterations) {
+    return {};
+  }
+  return { pinHash, pinSalt, pinIterations };
 }
 
 /**
@@ -393,18 +425,7 @@ export function sanitizeAppSettings(
       ? sanitizeCustomCss(existing.customCss).css
       : "";
 
-  const pinHash =
-    typeof existing.pinHash === "string" && existing.pinHash.length > 0
-      ? existing.pinHash
-      : undefined;
-  const pinSalt =
-    typeof existing.pinSalt === "string" && existing.pinSalt.length > 0
-      ? existing.pinSalt
-      : undefined;
-  const pinIterations = isValidPinIterations(existing.pinIterations)
-    ? existing.pinIterations
-    : undefined;
-  const hasCompletePin = Boolean(pinHash && pinSalt && pinIterations);
+  const pinFields = extractCompletePinSettings(existing);
 
   return {
     id: DEFAULT_SETTINGS_ID,
@@ -412,9 +433,9 @@ export function sanitizeAppSettings(
     themeMode,
     reducedMotion,
     customCss,
-    pinHash: hasCompletePin ? pinHash : undefined,
-    pinSalt: hasCompletePin ? pinSalt : undefined,
-    pinIterations: hasCompletePin ? pinIterations : undefined,
+    pinHash: pinFields.pinHash,
+    pinSalt: pinFields.pinSalt,
+    pinIterations: pinFields.pinIterations,
     menuLayout: validateAndNormalizeMenuLayout(
       existing.menuLayout,
       customPages,

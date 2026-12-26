@@ -431,11 +431,12 @@ function mergeTwoTransferHops(
     mergedPayee,
     pickRicherString(current.description, nextHop.description),
   );
-  const mergedDesc = baseDesc.includes(viaNote)
-    ? baseDesc
-    : baseDesc
-      ? `${baseDesc}（${viaNote}）`
-      : viaNote;
+  let mergedDesc = viaNote;
+  if (baseDesc.includes(viaNote)) {
+    mergedDesc = baseDesc;
+  } else if (baseDesc) {
+    mergedDesc = `${baseDesc}（${viaNote}）`;
+  }
   const nextDate = current.date <= nextHop.date ? current.date : nextHop.date;
 
   return {

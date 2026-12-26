@@ -82,6 +82,17 @@
     }
   };
 
+  const getCurrentSystemEnabled = (
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+  ): boolean => {
+    const map = {
+      tabBar: settingsState.menuLayout.enableTabBar,
+      leftDrawer: settingsState.menuLayout.enableLeftDrawer,
+      rightDrawer: settingsState.menuLayout.enableRightDrawer,
+    };
+    return map[system];
+  };
+
   const handleSystemToggle = async (
     system: "tabBar" | "leftDrawer" | "rightDrawer",
     event: Event,
@@ -91,12 +102,7 @@
     try {
       await settingsState.setMenuSystemEnabled(system, target.checked);
     } catch (err) {
-      target.checked =
-        system === "tabBar"
-          ? settingsState.menuLayout.enableTabBar
-          : system === "leftDrawer"
-            ? settingsState.menuLayout.enableLeftDrawer
-            : settingsState.menuLayout.enableRightDrawer;
+      target.checked = getCurrentSystemEnabled(system);
       menuError =
         err instanceof Error
           ? err.message

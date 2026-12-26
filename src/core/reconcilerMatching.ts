@@ -391,6 +391,58 @@ export function findOrphanRawEvents(
   return rawEvents.filter((ev) => !referencedIds.has(ev.id));
 }
 
+function parsePayloadToAccountId(value: unknown): string | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  return typeof value === "string" ? value : undefined;
+}
+
+function resolveRawEventTransactionType(
+  payloadType: unknown,
+  amount: number,
+): TransactionType {
+  if (
+    payloadType === "transfer" ||
+    payloadType === "income" ||
+    payloadType === "expense"
+  ) {
+    return payloadType;
+  }
+  return amount >= 0 ? "income" : "expense";
+}
+
+function resolveRawEventAccountId(
+  rawAccountId: string | null | undefined,
+  defaultAccountId: string | null | undefined,
+): string | null {
+  if (rawAccountId !== undefined) {
+    return rawAccountId;
+  }
+  if (defaultAccountId !== undefined) {
+    return defaultAccountId;
+  }
+  return DEFAULT_ACCOUNT_IDS.cash;
+}
+
+function resolveRawEventSubCategory(
+  payload: Record<string, unknown>,
+): string | undefined {
+  const majorCategory =
+    typeof payload.majorCategory === "string"
+      ? payload.majorCategory.trim()
+      : "";
+  const minorCategory =
+    typeof payload.minorCategory === "string"
+      ? payload.minorCategory.trim()
+      : "";
+  return minorCategory &&
+    minorCategory !== "未分類" &&
+    minorCategory !== majorCategory
+    ? minorCategory
+    : undefined;
+}
+
 /** 単一の `RawEvent` を標準的な `Transaction` へ変換する */
 export function rawEventToTransaction(
   rawEvent: RawEvent,
@@ -404,13 +456,7 @@ export function rawEventToTransaction(
 ): Transaction {
   const now = options.now ?? new Date().toISOString();
   const payload = rawEvent.payload ?? {};
-  const payloadType = payload.type;
-  const payloadToAccountId =
-    payload.toAccountId === null
-      ? null
-      : typeof payload.toAccountId === "string"
-        ? payload.toAccountId
-        : undefined;
+  const payloadToAccountId = parsePayloadToAccountId(payload.toAccountId);
   const payloadMappedCategoryId =
     typeof payload.mappedCategoryId === "string"
       ? payload.mappedCategoryId
@@ -422,21 +468,11 @@ export function rawEventToTransaction(
   const isTransferRaw = isRawEventMfTransfer(rawEvent);
   const isCalculationTarget = payload.isCalculationTarget !== false;
 
-  const type: TransactionType =
-    payloadType === "transfer" ||
-    payloadType === "income" ||
-    payloadType === "expense"
-      ? payloadType
-      : rawEvent.amount >= 0
-        ? "income"
-        : "expense";
-
-  const accountId: string | null =
-    rawEvent.accountId !== undefined
-      ? rawEvent.accountId
-      : options.defaultAccountId !== undefined
-        ? options.defaultAccountId
-        : DEFAULT_ACCOUNT_IDS.cash;
+  const type = resolveRawEventTransactionType(payload.type, rawEvent.amount);
+  const accountId = resolveRawEventAccountId(
+    rawEvent.accountId,
+    options.defaultAccountId,
+  );
 
   const resolvedCategoryId =
     type === "transfer" || isTransferRaw
@@ -448,21 +484,7 @@ export function rawEventToTransaction(
           type,
           options.categories,
         ));
-
-  const majorCategory =
-    typeof payload.majorCategory === "string"
-      ? payload.majorCategory.trim()
-      : "";
-  const minorCategory =
-    typeof payload.minorCategory === "string"
-      ? payload.minorCategory.trim()
-      : "";
-  const subCategory =
-    minorCategory &&
-    minorCategory !== "未分類" &&
-    minorCategory !== majorCategory
-      ? minorCategory
-      : undefined;
+  const subCategory = resolveRawEventSubCategory(payload);
 
   const payee = rawEvent.payee?.trim() ?? "";
   const description = sanitizeDescriptionAgainstPayee(
