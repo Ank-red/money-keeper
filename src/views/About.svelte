@@ -98,13 +98,13 @@
 
   .developer-card-link {
     display: block;
-    color: inherit;
     text-decoration: none;
+    color: inherit;
   }
 
   .developer-card {
-    overflow: hidden;
     block-size: 100%;
+    overflow: hidden;
   }
 
   .developer-card-inner {
@@ -115,27 +115,27 @@
   }
 
   .developer-avatar {
+    flex-shrink: 0;
     inline-size: 6rem;
     block-size: 100%;
     min-block-size: 6rem;
     object-fit: cover;
     border-radius: 0;
-    flex-shrink: 0;
   }
 
   .developer-info {
     display: flex;
     flex-direction: column;
     gap: 0.25rem;
-    padding: 1rem;
     min-inline-size: 0;
+    padding: 1rem;
     border-radius: 0;
   }
 
   .contributor-card {
-    block-size: 100%;
     display: flex;
     align-items: center;
+    block-size: 100%;
   }
 
   .readme-guide-card {
@@ -146,9 +146,9 @@
   }
 
   .readme-guide-body {
-    overflow-wrap: anywhere;
-    line-height: 1.7;
     min-inline-size: 0;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
   }
 
   .readme-guide-body :global(h1),
@@ -170,8 +170,8 @@
 
   .readme-guide-body :global(pre) {
     padding: 0.75rem;
-    border-radius: 0.5rem;
-    background-color: var(--surface-container-highest);
     overflow-x: auto;
+    background-color: var(--surface-container-highest);
+    border-radius: 0.5rem;
   }
 </style>

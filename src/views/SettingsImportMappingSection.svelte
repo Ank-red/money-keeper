@@ -305,19 +305,19 @@
   .rule-list {
     max-block-size: 22rem;
     overflow-y: auto;
-    border-radius: 0.75rem;
     background-color: var(--surface);
+    border-radius: 0.75rem;
   }
 
   .rule-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.6rem;
-    padding: 0.65rem 0.75rem;
     block-size: auto;
     min-block-size: 0;
+    padding: 0.65rem 0.75rem;
     border-bottom: 1px solid var(--outline-variant);
   }
 
@@ -334,17 +334,17 @@
 
   .rule-controls {
     display: flex;
+    flex: 1 1 16rem;
     flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 0.5rem;
-    flex: 1 1 16rem;
-    justify-content: flex-end;
     min-inline-size: 0;
   }
 
   .rule-controls .field {
-    min-inline-size: 0;
     flex: 1 1 9.5rem;
+    min-inline-size: 0;
   }
 
   @media (max-width: 600px) {
@@ -377,8 +377,8 @@
 
   .chip.tiny {
     block-size: 1.25rem;
+    margin-inline-start: 0.25rem;
     padding: 0 0.4rem;
     font-size: 0.7rem;
-    margin-inline-start: 0.25rem;
   }
 </style>

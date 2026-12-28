@@ -1,6 +1,4 @@
-/**
- * 家計簿台帳の取引作成・編集・手動分割・手動統合・全体再名寄せドメインサービス
- */
+/** 家計簿台帳の取引作成・編集・手動分割・手動統合・全体再名寄せドメインサービス */
 
 import type { MoneyKeeperDatabase } from "./db.ts";
 import type { ManualTransactionInput } from "./ledgerCatalog.ts";

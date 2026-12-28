@@ -340,21 +340,21 @@
   }
 
   .widget-draft-actions {
-    gap: 0.25rem;
     justify-content: flex-end;
     align-items: center;
+    gap: 0.25rem;
     block-size: 100%;
   }
 
   .snippet-row {
-    gap: 0.35rem;
     align-items: center;
+    gap: 0.35rem;
   }
 
   .widget-inline-preview {
     padding: 0.75rem;
+    background: var(--surface);
     border: 1px dashed var(--outline-variant);
     border-radius: 0.75rem;
-    background: var(--surface);
   }
 </style>

@@ -107,9 +107,7 @@ export class TransactionModalState {
     this.syncSelectionsForMode(this.isEditing);
   }
 
-  /**
-   * 取引新規作成ダイアログを開く
-   */
+  /** 取引新規作成ダイアログを開く */
   open(initialType: TransactionType = "expense"): void {
     this.editingTransactionId = null;
     this.confirmingDelete = false;
@@ -160,9 +158,7 @@ export class TransactionModalState {
     }
   }
 
-  /**
-   * 取引追加・編集ダイアログを閉じる
-   */
+  /** 取引追加・編集ダイアログを閉じる */
   close(): void {
     this.validationError = null;
     this.confirmingDelete = false;
@@ -172,9 +168,7 @@ export class TransactionModalState {
     }
   }
 
-  /**
-   * 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる
-   */
+  /** 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる */
   async submit(): Promise<boolean> {
     if (this.isSubmitting) {
       return false;

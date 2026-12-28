@@ -1,11 +1,10 @@
 /**
  * PC 向け FeliCa（WebUSB）先行コネクター
  *
- * `'usb' in navigator` 対応環境（デスクトップ Chromium 等）において、
- * Sony PaSoRi RC-S380 等の非接触 IC カードリーダーから交通系 IC カード
- * （FeliCa サイバネ規格の平文履歴ブロック: System Code 0x0003 / Service Code 0x090f）の
- * 残高・直近履歴（最大 20 件）を読み取り、差分を共通 `RawEvent[]` へ変換する実験的コネクター。
- * 生のカード IDm は保存せず SHA-256 先頭ハッシュのみを重複排除キーとして使用する。
+ * `'usb' in navigator` 対応環境（デスクトップ Chromium 等）において、 Sony PaSoRi RC-S380 等の非接触
+ * IC カードリーダーから交通系 IC カード （FeliCa サイバネ規格の平文履歴ブロック: System Code 0x0003 / Service
+ * Code 0x090f）の 残高・直近履歴（最大 20 件）を読み取り、差分を共通 `RawEvent[]` へ変換する実験的コネクター。 生のカード
+ * IDm は保存せず SHA-256 先頭ハッシュのみを重複排除キーとして使用する。
  */
 
 import type { ConnectorResult, DataConnector } from "./connectorContract";
@@ -157,9 +156,7 @@ function getFelicaProcessLabel(
   }
 }
 
-/**
- * FeliCa サイバネ規格の 16 バイト履歴ブロック 1 件をパースする
- */
+/** FeliCa サイバネ規格の 16 バイト履歴ブロック 1 件をパースする */
 function parseFelicaCyberneHistoryBlock(
   block: Uint8Array,
   cardKeyHash: string,
@@ -208,9 +205,7 @@ function parseFelicaCyberneHistoryBlock(
   };
 }
 
-/**
- * 新しい順に並んだ 16 バイト履歴ブロック配列から残高差分（`amountDelta`）付きの履歴レコード群を復元する
- */
+/** 新しい順に並んだ 16 バイト履歴ブロック配列から残高差分（`amountDelta`）付きの履歴レコード群を復元する */
 export function decodeFelicaHistoryBlocks(
   blocksNewestFirst: readonly Uint8Array[],
   cardKeyHash: string,
@@ -237,9 +232,7 @@ export function decodeFelicaHistoryBlocks(
   return records;
 }
 
-/**
- * 検証・デバッグ用：16 バイト（32 HEX 文字）改行区切りテキストから履歴ブロックをデコードする
- */
+/** 検証・デバッグ用：16 バイト（32 HEX 文字）改行区切りテキストから履歴ブロックをデコードする */
 export function parseFelicaHexDump(
   hexText: string,
   cardKeyHash: string = "local-dump",
@@ -455,9 +448,7 @@ async function readRcS380CyberneHistoryBlocks(
   return rawBlocks;
 }
 
-/**
- * WebUSB 経由で Sony PaSoRi RC-S380 に接続し、交通系 IC カードの平文履歴を読み取る
- */
+/** WebUSB 経由で Sony PaSoRi RC-S380 に接続し、交通系 IC カードの平文履歴を読み取る */
 export async function readFelicaViaWebUsb(
   cardType: FelicaCardType = "icoca",
 ): Promise<FelicaReadSnapshot> {
@@ -534,9 +525,7 @@ export async function readFelicaViaWebUsb(
   }
 }
 
-/**
- * FeliCa WebUSB 先行コネクター実装
- */
+/** FeliCa WebUSB 先行コネクター実装 */
 export const felicaWebUsbConnector: DataConnector<
   FelicaReadSnapshot,
   FelicaConnectorOptions

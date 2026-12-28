@@ -1,8 +1,7 @@
 <script lang="ts">
   /** 取引タイムライン画面（月別絞り込み・インライン編集・生ログ展開・手動分割／統合） */
   import FieldCategoryCreator from "../components/FieldCategoryCreator.svelte";
-  import TimelineControls from "./TimelineControls.svelte";
-  import TimelineRawEventsDrawer from "./TimelineRawEventsDrawer.svelte";
+  import { calculateMonthlySummary } from "../core/balance.ts";
   import {
     formatTransactionAccountLabel,
     formatTransactionAmount,
@@ -10,7 +9,6 @@
     getVisibleViaAccounts as resolveVisibleViaAccounts,
     RECONCILIATION_BADGE,
   } from "../core/transactionDisplay.ts";
-  import { calculateMonthlySummary } from "../core/balance.ts";
   import type {
     Category,
     Transaction,
@@ -19,6 +17,8 @@
   import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
   import { transactionModal } from "../states/transactionDialogState.svelte.ts";
+  import TimelineControls from "./TimelineControls.svelte";
+  import TimelineRawEventsDrawer from "./TimelineRawEventsDrawer.svelte";
 
   const INITIAL_RENDER_LIMIT = 80;
   const RENDER_STEP = 80;
@@ -654,11 +654,11 @@
   .timeline-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    padding: 0;
-    min-block-size: auto;
+    align-items: center;
     gap: 0.75rem;
+    min-block-size: auto;
+    padding: 0;
   }
 
   .timeline-title {
@@ -688,8 +688,8 @@
 
   .tx-header-row {
     display: flex;
-    align-items: flex-start;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 0.5rem;
     min-inline-size: 0;
   }
@@ -701,10 +701,10 @@
 
   .tx-title-line {
     display: flex;
+    flex: 1 1 auto;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-    flex: 1 1 auto;
     min-inline-size: 0;
   }
 
@@ -713,8 +713,8 @@
     min-inline-size: 0;
     font-size: 0.9rem;
     line-height: 1.5;
-    opacity: 0.9;
     overflow-wrap: anywhere;
+    opacity: 0.9;
   }
 
   .via-meta,
@@ -725,23 +725,23 @@
 
   .tx-amount {
     flex-shrink: 0;
-    white-space: nowrap;
     margin-inline-start: auto;
+    white-space: nowrap;
   }
 
   .tx-footer-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: flex-end;
+    align-items: center;
     gap: 0.25rem;
     padding-block-start: 0.2rem;
     border-top: 1px solid var(--outline-variant);
   }
 
   .category-pill-btn {
-    padding-inline: 0.45rem;
     min-block-size: 1.75rem;
+    padding-inline: 0.45rem;
     border: 1px solid var(--outline-variant);
     border-radius: 0.5rem;
   }
@@ -775,18 +775,18 @@
   }
 
   .inline-memo-input {
-    font: inherit;
-    padding: 0.15rem 0.45rem;
-    border-radius: 0.375rem;
-    border: 1px solid var(--outline);
-    background-color: var(--surface);
-    color: var(--on-surface);
     inline-size: 12rem;
+    padding: 0.15rem 0.45rem;
+    font: inherit;
+    color: var(--on-surface);
+    background-color: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 0.375rem;
   }
 
   .memo-trigger {
-    padding-inline: 0.35rem;
     min-block-size: 1.5rem;
+    padding-inline: 0.35rem;
     font-size: 0.75rem;
     opacity: 0.78;
   }

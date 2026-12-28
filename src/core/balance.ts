@@ -18,9 +18,7 @@ import type {
 } from "./types";
 import { UNCATEGORIZED_CATEGORY_ID } from "./types";
 
-/**
- * 親子カテゴリ構造を考慮した表示用ラベル（例: `食費 / 外食` または `給与`）を生成する
- */
+/** 親子カテゴリ構造を考慮した表示用ラベル（例: `食費 / 外食` または `給与`）を生成する */
 export function formatCategoryDisplayName(
   category: Category | undefined,
   categoriesById?: ReadonlyMap<string, Category>,
@@ -37,9 +35,7 @@ export function formatCategoryDisplayName(
   return category.name;
 }
 
-/**
- * 変数識別子として安全な名前へ正規化する（数式パーサーおよび挿入チップ共通）
- */
+/** 変数識別子として安全な名前へ正規化する（数式パーサーおよび挿入チップ共通） */
 export function normalizeFormulaIdentifierKey(raw: string): string {
   return raw
     .trim()
@@ -47,9 +43,7 @@ export function normalizeFormulaIdentifierKey(raw: string): string {
     .replace(/^_+|_+$/g, "");
 }
 
-/**
- * 指定口座の現在残高および収支・振替内訳を算出する
- */
+/** 指定口座の現在残高および収支・振替内訳を算出する */
 export function calculateAccountBalance(
   account: Account,
   transactions: readonly Transaction[],
@@ -111,9 +105,7 @@ export function calculateAccountBalance(
   };
 }
 
-/**
- * 全口座の現在残高サマリを一括算出する
- */
+/** 全口座の現在残高サマリを一括算出する */
 export function calculateAllAccountBalances(
   accounts: readonly Account[],
   transactions: readonly Transaction[],
@@ -171,9 +163,7 @@ export function calculateSpendableBalance(
   return total;
 }
 
-/**
- * 指定年月（`YYYY-MM`）に該当する取引のみを抽出する
- */
+/** 指定年月（`YYYY-MM`）に該当する取引のみを抽出する */
 export function filterTransactionsByMonth(
   transactions: readonly Transaction[],
   yearMonth: string,
@@ -223,9 +213,7 @@ export function calculateMonthlySummary(
   };
 }
 
-/**
- * 指定年月（`YYYY-MM`）における日別収支サマリを日付昇順で算出する
- */
+/** 指定年月（`YYYY-MM`）における日別収支サマリを日付昇順で算出する */
 export function calculateDailyCashflows(
   transactions: readonly Transaction[],
   yearMonth: string,
@@ -273,8 +261,7 @@ export function calculateDailyCashflows(
 /**
  * カテゴリ別の支出合計と構成比を算出する（支出額降順）
  *
- * `yearMonth` を指定した場合は対象月の支出のみを集計する。
- * 小カテゴリは `親カテゴリ / 小カテゴリ` の表示名で出力する。
+ * `yearMonth` を指定した場合は対象月の支出のみを集計する。 小カテゴリは `親カテゴリ / 小カテゴリ` の表示名で出力する。
  */
 export function calculateCategoryExpenses(
   transactions: readonly Transaction[],
@@ -401,9 +388,7 @@ export function calculateBudgetProgress(
   };
 }
 
-/**
- * 指定年月に適用される全予算の消化状況を一括算出する
- */
+/** 指定年月に適用される全予算の消化状況を一括算出する */
 export function calculateAllBudgetProgresses(
   budgets: readonly Budget[],
   transactions: readonly Transaction[],

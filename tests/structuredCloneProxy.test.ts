@@ -1,6 +1,4 @@
-/**
- * Svelte 5 `$state` Proxy を想定した `structuredClone` トラップ検証テスト
- */
+/** Svelte 5 `$state` Proxy を想定した `structuredClone` トラップ検証テスト */
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createProxyTrapMock } from "@ankred/toolkit-dev/testing";
 import type {

@@ -1,8 +1,7 @@
 /**
  * MoneyKeeper コアデータモデル型定義
  *
- * 外部・手動から取り込んだ生ログ（`RawEvent`）と、
- * 家計簿上の統合済み取引（`Transaction`）を分離する 2 層データモデルを採用する。
+ * 外部・手動から取り込んだ生ログ（`RawEvent`）と、 家計簿上の統合済み取引（`Transaction`）を分離する 2 層データモデルを採用する。
  */
 
 /** 口座の連動ルール種別 */
@@ -245,7 +244,10 @@ export type ThemeModeSetting = "auto" | "light" | "dark";
 /** 動き軽減設定値 */
 export type ReducedMotionSetting = "auto" | "on" | "off";
 
-/** Markdown ウィジェットのグリッド幅（BeerCSS `.grid` の `s12 m6 l4` / `s12 m6 l6` / `s12` に対応） */
+/**
+ * Markdown ウィジェットのグリッド幅（BeerCSS `.grid` の `s12 m6 l4` / `s12 m6 l6` / `s12`
+ * に対応）
+ */
 export type MarkdownWidgetSpan = "third" | "half" | "full";
 
 /** カスタムページ内に配置する Markdown ウィジェット定義 */

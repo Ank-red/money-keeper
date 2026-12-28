@@ -1,10 +1,9 @@
 /**
  * XSS 安全な Markdown サニタイズレンダラー
  *
- * 生 HTML タグの実行を完全に禁止し、`javascript:` / `vbscript:` / 危険な `data:` /
- * プロトコル相対 URL (`//evil.com`) を遮断し、外部 `http(s)://` 画像の自動ビーコン読み込みも
- * 禁止した上で、安全な Markdown 要素のみ HTML 化する。
- * 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
+ * 生 HTML タグの実行を完全に禁止し、`javascript:` / `vbscript:` / 危険な `data:` / プロトコル相対 URL
+ * (`//evil.com`) を遮断し、外部 `http(s)://` 画像の自動ビーコン読み込みも 禁止した上で、安全な Markdown 要素のみ
+ * HTML 化する。 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
  */
 
 import { evaluateFormula } from "./formulaParser";
@@ -328,9 +327,7 @@ function isExternalHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
-/**
- * サブパス配信環境を考慮してローカル相対リンク URL を解決する
- */
+/** サブパス配信環境を考慮してローカル相対リンク URL を解決する */
 function resolveMarkdownRelativeUrl(
   safeUrl: string,
   basePath?: string,
@@ -532,9 +529,7 @@ function renderInlineMarkdown(
   return working;
 }
 
-/**
- * Markdown 文字列を XSS 安全な HTML 文字列へ変換する
- */
+/** Markdown 文字列を XSS 安全な HTML 文字列へ変換する */
 export function renderSafeMarkdown(
   markdown: string,
   options?: RenderMarkdownOptions,

@@ -129,9 +129,7 @@ export const CSV_PRESETS: readonly CsvPresetDefinition[] = [
   },
 ];
 
-/**
- * バイト列を指定または自動判別した文字コードで UTF-8 文字列へデコードする
- */
+/** バイト列を指定または自動判別した文字コードで UTF-8 文字列へデコードする */
 export function decodeCsvBytes(
   bytes: Uint8Array,
   encoding: CsvEncodingSetting = "auto",
@@ -169,9 +167,7 @@ export function decodeCsvBytes(
   }
 }
 
-/**
- * RFC 4180 準拠で CSV テキストを二次元配列へパースする
- */
+/** RFC 4180 準拠で CSV テキストを二次元配列へパースする */
 export function parseCsvRows(
   csvText: string,
   delimiter: "," | "\t" | ";" = ",",

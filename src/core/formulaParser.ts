@@ -114,9 +114,7 @@ function scanNumberLiteral(
   };
 }
 
-/**
- * 数式文字列をトークン列へ分解する
- */
+/** 数式文字列をトークン列へ分解する */
 function tokenizeFormula(formula: string): Token[] {
   if (typeof formula !== "string") {
     throw new Error("数式が文字列ではありません。");
@@ -535,9 +533,7 @@ class FormulaEvaluator {
   }
 }
 
-/**
- * 数式を安全にパース・評価する（絶対に例外を投げず結果オブジェクトを返す）
- */
+/** 数式を安全にパース・評価する（絶対に例外を投げず結果オブジェクトを返す） */
 export function evaluateFormula(
   formula: string,
   variables?: ReadonlyMap<string, number> | Record<string, number>,

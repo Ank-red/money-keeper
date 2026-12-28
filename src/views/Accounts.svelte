@@ -1,9 +1,9 @@
 <script lang="ts">
-  /** 口座一覧・残高サマリ・連動ルール・口座カテゴリ管理画面 */
-  import AccountsCategoryPanel from "./AccountsCategoryPanel.svelte";
   import type { Account, AccountLinkBehavior } from "../core/types.ts";
   import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
+  /** 口座一覧・残高サマリ・連動ルール・口座カテゴリ管理画面 */
+  import AccountsCategoryPanel from "./AccountsCategoryPanel.svelte";
 
   const ACCOUNT_ICON_OPTIONS: readonly { value: string; label: string }[] = [
     { value: "payments", label: "現金" },
@@ -500,11 +500,11 @@
   .accounts-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    padding: 0;
-    min-block-size: auto;
+    align-items: center;
     gap: 0.75rem;
+    min-block-size: auto;
+    padding: 0;
   }
 
   .accounts-header :global(h3) {
@@ -531,12 +531,12 @@
   .color-swatch-field {
     display: flex;
     flex-direction: column;
+    justify-content: center;
     gap: 0.3rem;
+    min-block-size: 3rem;
     padding: 0.4rem 0.75rem;
     border: 1px solid var(--outline);
     border-radius: 0.5rem;
-    min-block-size: 3rem;
-    justify-content: center;
   }
 
   .color-swatch-control {
@@ -549,9 +549,9 @@
     inline-size: 2.25rem;
     block-size: 1.5rem;
     padding: 0;
+    background: transparent;
     border: 1px solid var(--outline-variant);
     border-radius: 0.25rem;
-    background: transparent;
     cursor: pointer;
   }
 
@@ -587,22 +587,22 @@
 
   .account-avatar {
     display: inline-flex;
-    align-items: center;
+    flex-shrink: 0;
     justify-content: center;
+    align-items: center;
     inline-size: 2.75rem;
     block-size: 2.75rem;
-    border-radius: 50%;
     color: #fff;
-    flex-shrink: 0;
+    border-radius: 50%;
   }
 
   .account-title-wrap {
-    flex: 1 1 10rem;
-    min-inline-size: 0;
-    overflow-wrap: anywhere;
     display: flex;
+    flex: 1 1 10rem;
     flex-direction: column;
     gap: 0.15rem;
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
   }
 
   .account-name-row {
@@ -614,8 +614,8 @@
 
   .account-balance-value {
     flex-shrink: 0;
-    white-space: nowrap;
     margin-inline-start: auto;
+    white-space: nowrap;
   }
 
   .account-breakdown {

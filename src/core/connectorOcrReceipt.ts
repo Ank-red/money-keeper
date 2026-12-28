@@ -1,12 +1,12 @@
 /**
  * レシート・決済履歴スクショ OCR コネクター
  *
- * - 初期バンドルを肥大化させないよう、ローカル OCR エンジン（`tesseract.js` WASM）は
- *   実行時に動的 `import("tesseract.js")` で遅延読み込みする。
+ * - 初期バンドルを肥大化させないよう、ローカル OCR エンジン（`tesseract.js` WASM）は 実行時に動的
+ *   `import("tesseract.js")` で遅延読み込みする。
  * - 標準の完全ローカル OCR に加え、ユーザーが任意で自身の Gemini API キーを
  *   端末ローカル設定した場合には構造化画像抽出アダプターへ切り替えられる。
- * - 抽出結果（`OcrDraftItem[]`）は即保存せず、プレビュー画面でユーザーが確認・手直ししてから
- *   共通の `RawEvent[]` として確定する設計とする。
+ * - 抽出結果（`OcrDraftItem[]`）は即保存せず、プレビュー画面でユーザーが確認・手直ししてから 共通の `RawEvent[]`
+ *   として確定する設計とする。
  */
 
 import type { ConnectorResult, DataConnector } from "./connectorContract";
@@ -146,9 +146,7 @@ function parseAmountFromLine(line: string): {
   return null;
 }
 
-/**
- * OCR 抽出テキストからレシートまたはモバイル ICOCA 等の決済履歴ドラフト群を構造化する
- */
+/** OCR 抽出テキストからレシートまたはモバイル ICOCA 等の決済履歴ドラフト群を構造化する */
 export function parseReceiptTextToDrafts(
   rawText: string,
   fallbackDate: string = new Date().toISOString().slice(0, 10),
@@ -253,9 +251,7 @@ export function parseReceiptTextToDrafts(
   return multiLineDrafts;
 }
 
-/**
- * 動的 `import("tesseract.js")` を用いてローカル WASM OCR を実行する
- */
+/** 動的 `import("tesseract.js")` を用いてローカル WASM OCR を実行する */
 export async function runLocalTesseractOcr(
   image: File | Blob | string,
   onProgress?: (progress: number, status: string) => void,
@@ -313,9 +309,7 @@ interface GeminiExtractItem {
   categoryHint?: unknown;
 }
 
-/**
- * ユーザー自身の Gemini API キーを用いて構造化画像抽出を実行する（端末から直接通信）
- */
+/** ユーザー自身の Gemini API キーを用いて構造化画像抽出を実行する（端末から直接通信） */
 export async function runGeminiVisionOcr(
   image: File | Blob,
   apiKey: string,
@@ -436,9 +430,7 @@ export async function runGeminiVisionOcr(
   };
 }
 
-/**
- * ユーザーが確認・手直しした `OcrDraftItem[]` を共通 `RawEvent[]` へ確定変換するコネクター
- */
+/** ユーザーが確認・手直しした `OcrDraftItem[]` を共通 `RawEvent[]` へ確定変換するコネクター */
 export const ocrReceiptConnector: DataConnector<
   readonly OcrDraftItem[],
   OcrConnectorOptions

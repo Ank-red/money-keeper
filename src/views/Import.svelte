@@ -1,8 +1,4 @@
 <script lang="ts">
-  import FelicaWebUsbPanel from "./ImportFelicaWebUsbPanel.svelte";
-  import MoneyForwardCsvPanel from "./ImportMoneyForwardCsvPanel.svelte";
-  import OcrReceiptPanel from "./ImportOcrReceiptPanel.svelte";
-  import OctopusEnergyPanel from "./ImportOctopusEnergyPanel.svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
@@ -18,6 +14,10 @@
   import type { RawEvent } from "../core/types";
   import { ledgerState } from "../states/ledgerState.svelte";
   import { routerState } from "../states/routerState.svelte";
+  import FelicaWebUsbPanel from "./ImportFelicaWebUsbPanel.svelte";
+  import MoneyForwardCsvPanel from "./ImportMoneyForwardCsvPanel.svelte";
+  import OcrReceiptPanel from "./ImportOcrReceiptPanel.svelte";
+  import OctopusEnergyPanel from "./ImportOctopusEnergyPanel.svelte";
 
   let activeTab = $state<
     "mf_csv" | "csv" | "email" | "octopus" | "felica" | "ocr"
@@ -713,11 +713,11 @@
   .import-header {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
-    padding: 0;
-    min-block-size: auto;
+    align-items: center;
     gap: 0.75rem;
+    min-block-size: auto;
+    padding: 0;
   }
 
   .import-title {
@@ -739,8 +739,8 @@
   .reset-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.75rem;
   }
 
@@ -762,8 +762,8 @@
 
   .mapping-grid {
     padding: 0.75rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .preview-chips {
@@ -772,8 +772,8 @@
 
   .discarded-box {
     padding: 0.75rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .preview-event-row {

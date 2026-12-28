@@ -1,9 +1,9 @@
 /**
  * MoneyForward ME 標準 CSV コネクター
  *
- * `ArrayBuffer` を受け取り UTF-8 / Shift_JIS（CP932）を自動判別してデコードし、
- * MoneyForward ME 標準 10 列（計算対象, 日付, 内容, 金額（円）, 保有金融機関, 大項目, 中項目, メモ, 振替, ID）を
- * 共通の `RawEvent[]` へ変換する。固有 `ID` による冪等な重複排除と未登録口座・カテゴリーの自動補完候補を出力する。
+ * `ArrayBuffer` を受け取り UTF-8 / Shift_JIS（CP932）を自動判別してデコードし、 MoneyForward ME 標準
+ * 10 列（計算対象, 日付, 内容, 金額（円）, 保有金融機関, 大項目, 中項目, メモ, 振替, ID）を 共通の `RawEvent[]`
+ * へ変換する。固有 `ID` による冪等な重複排除と未登録口座・カテゴリーの自動補完候補を出力する。
  */
 
 import type {
@@ -395,9 +395,7 @@ function processSingleMfCsvRow(
   });
 }
 
-/**
- * 単一の MoneyForward ME CSV テキストまたはバイナリを解析する内部関数
- */
+/** 単一の MoneyForward ME CSV テキストまたはバイナリを解析する内部関数 */
 function parseSingleMoneyForwardCsv(
   input: ArrayBuffer | Uint8Array | string,
   fileName: string,
@@ -467,9 +465,7 @@ function parseSingleMoneyForwardCsv(
   };
 }
 
-/**
- * MoneyForward ME 標準 CSV コネクター実装
- */
+/** MoneyForward ME 標準 CSV コネクター実装 */
 export const moneyForwardCsvConnector: DataConnector<
   MoneyForwardCsvInput,
   MoneyForwardCsvOptions

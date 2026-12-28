@@ -1,8 +1,8 @@
 /**
  * MoneyKeeper インポーター共通契約および将来連携アダプター予約型定義
  *
- * 手動・CSV・ローカルメール解析・公開 API (OAuth)・FeliCa (ICOCA)・Mobiry Days 等
- * すべての取り込み手段が共通の `RawEvent` を出力する疎結合なアダプター契約を定義する。
+ * 手動・CSV・ローカルメール解析・公開 API (OAuth)・FeliCa (ICOCA)・Mobiry Days 等 すべての取り込み手段が共通の
+ * `RawEvent` を出力する疎結合なアダプター契約を定義する。
  */
 
 import type { RawEvent, RawEventSource } from "./types";

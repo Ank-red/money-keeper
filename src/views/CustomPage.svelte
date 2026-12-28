@@ -1,6 +1,4 @@
 <script lang="ts">
-  /** Markdown ウィジェット式カスタムページ（初期画面「ホーム」含む）の表示・編集ビュー */
-  import CustomPageEditor from "./CustomPageEditor.svelte";
   import { normalizeFormulaIdentifierKey } from "../core/balance.ts";
   import type { MarkdownBlockData } from "../core/markdown.ts";
   import { renderSafeMarkdown } from "../core/markdown.ts";
@@ -11,6 +9,8 @@
   } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
   import { routerState } from "../states/routerState.svelte.ts";
+  /** Markdown ウィジェット式カスタムページ（初期画面「ホーム」含む）の表示・編集ビュー */
+  import CustomPageEditor from "./CustomPageEditor.svelte";
 
   const FORMULA_SNIPPETS: readonly string[] = [
     "{{使える残高}}",
@@ -415,38 +415,38 @@
   }
 
   .custom-page-header {
-    padding: 0;
-    min-block-size: auto;
-    gap: 0.75rem;
     align-items: center;
+    gap: 0.75rem;
+    min-block-size: auto;
+    padding: 0;
   }
 
   .page-title-row {
-    gap: 0.5rem;
-    align-items: center;
     flex: 1 1 10rem;
+    align-items: center;
+    gap: 0.5rem;
     min-inline-size: 0;
   }
 
   .header-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
     max-inline-size: 100%;
   }
 
   .month-switcher {
-    gap: 0.25rem;
     align-items: center;
+    gap: 0.25rem;
     padding: 0.1rem 0.4rem;
-    border-radius: 999px;
     background-color: var(--surface-container-low);
+    border-radius: 999px;
   }
 
   .month-label {
-    font-variant-numeric: tabular-nums;
     min-inline-size: 4.8rem;
+    font-variant-numeric: tabular-nums;
     text-align: center;
   }
 
@@ -483,20 +483,20 @@
   }
 
   .widget-draft-actions {
-    gap: 0.35rem;
-    align-items: center;
     justify-content: flex-end;
+    align-items: center;
+    gap: 0.35rem;
     min-block-size: 3rem;
   }
 
   .widget-inline-preview {
-    padding: 0.75rem;
-    border-radius: 0.75rem;
-    background-color: var(--surface);
-    border: 1px solid var(--outline-variant);
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0.75rem;
+    background-color: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.75rem;
   }
 
   .widget-grid {
@@ -507,8 +507,8 @@
     display: flex;
     flex-direction: column;
     gap: 0.6rem;
-    block-size: 100%;
     min-inline-size: 0;
+    block-size: 100%;
     padding: 1rem;
   }
 
@@ -517,14 +517,14 @@
   }
 
   .snippet-row {
-    gap: 0.35rem;
     align-items: center;
+    gap: 0.35rem;
   }
 
   .markdown-body {
-    overflow-wrap: anywhere;
-    line-height: 1.65;
     min-inline-size: 0;
+    line-height: 1.65;
+    overflow-wrap: anywhere;
   }
 
   .markdown-body :global(h1),
@@ -535,8 +535,8 @@
 
   .markdown-body :global(ul),
   .markdown-body :global(ol) {
-    padding-inline-start: 1.5rem;
     margin-block: 0.25rem;
+    padding-inline-start: 1.5rem;
   }
 
   .markdown-body :global(p) {
@@ -545,9 +545,9 @@
 
   .markdown-body :global(pre) {
     padding: 0.75rem;
-    border-radius: 0.5rem;
-    background-color: var(--surface-container-highest);
     overflow-x: auto;
+    background-color: var(--surface-container-highest);
+    border-radius: 0.5rem;
   }
 
   .markdown-body :global(blockquote) {
@@ -558,15 +558,15 @@
   }
 
   .markdown-body :global(.mk-formula-value) {
-    color: var(--primary);
     font-weight: 700;
+    color: var(--primary);
   }
 
   .markdown-body :global(.mk-formula-error),
   .markdown-body :global(.mk-blocked-link),
   .markdown-body :global(.mk-block-error) {
-    color: var(--error);
     font-size: 0.85em;
+    color: var(--error);
   }
 
   /* 組み込みデータブロック共通スタイル */
@@ -582,9 +582,9 @@
   }
 
   .markdown-body :global(.mk-block-empty) {
+    padding: 0.4rem 0;
     font-size: 0.9rem;
     opacity: 0.75;
-    padding: 0.4rem 0;
   }
 
   .markdown-body :global(.mk-muted) {
@@ -615,8 +615,8 @@
     flex-direction: column;
     gap: 0.2rem;
     padding: 0.7rem 0.85rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .markdown-body :global(.mk-summary-label) {
@@ -633,9 +633,9 @@
     display: inline-block;
     inline-size: 0.65rem;
     block-size: 0.65rem;
-    border-radius: 50%;
     margin-inline-end: 0.4rem;
     vertical-align: middle;
+    border-radius: 50%;
   }
 
   .markdown-body :global(.mk-cat-row),
@@ -655,22 +655,22 @@
   }
 
   .markdown-body :global(.mk-cat-amount) {
-    font-variant-numeric: tabular-nums;
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .markdown-body :global(.mk-bar-track) {
     inline-size: 100%;
     block-size: 0.45rem;
-    border-radius: 999px;
-    background-color: var(--surface-container-highest);
     overflow: hidden;
+    background-color: var(--surface-container-highest);
+    border-radius: 999px;
   }
 
   .markdown-body :global(.mk-bar-fill) {
     block-size: 100%;
-    border-radius: 999px;
     background-color: var(--primary);
+    border-radius: 999px;
   }
 
   .markdown-body :global(.mk-bar-fill.is-over) {
@@ -683,8 +683,8 @@
     align-items: center;
     gap: 0.75rem;
     padding: 0.35rem 0;
-    border-bottom: 1px solid var(--outline-variant);
     font-size: 0.92rem;
+    border-bottom: 1px solid var(--outline-variant);
   }
 
   .markdown-body :global(.mk-list-row:last-child) {
@@ -714,13 +714,13 @@
   }
 
   .markdown-body :global(.mk-tx-meta) {
-    min-inline-size: 0;
     flex: 1;
+    min-inline-size: 0;
   }
 
   .markdown-body :global(.mk-tx-title) {
-    font-weight: 600;
     font-size: 0.92rem;
+    font-weight: 600;
     overflow-wrap: anywhere;
   }
 
@@ -740,24 +740,24 @@
   }
 
   .markdown-body :global(.mk-cal-head) {
-    text-align: center;
+    padding-block: 0.2rem;
     font-size: 0.75rem;
     font-weight: 600;
+    text-align: center;
     opacity: 0.75;
-    padding-block: 0.2rem;
   }
 
   .markdown-body :global(.mk-cal-cell) {
-    min-block-size: 3.1rem;
-    padding: 0.2rem;
-    border-radius: 0.4rem;
-    background-color: var(--surface-container-low);
     display: flex;
     flex-direction: column;
     align-items: flex-end;
     gap: 0.1rem;
-    font-size: 0.7rem;
+    min-block-size: 3.1rem;
+    padding: 0.2rem;
     overflow: hidden;
+    font-size: 0.7rem;
+    background-color: var(--surface-container-low);
+    border-radius: 0.4rem;
   }
 
   .markdown-body :global(.mk-cal-cell.is-empty) {
@@ -771,14 +771,14 @@
   }
 
   .markdown-body :global(.mk-cal-in) {
-    color: var(--primary);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    color: var(--primary);
   }
 
   .markdown-body :global(.mk-cal-out) {
-    color: var(--error);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    color: var(--error);
   }
 </style>

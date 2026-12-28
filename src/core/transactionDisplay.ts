@@ -1,6 +1,4 @@
-/**
- * 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール
- */
+/** 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール */
 
 import { filterViaAccountsForDisplay } from "./reconcilerMatching.ts";
 import type { Transaction } from "./types.ts";

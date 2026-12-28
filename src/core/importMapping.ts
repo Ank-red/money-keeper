@@ -1,8 +1,8 @@
 /**
  * CSV インポート時の口座・カテゴリマッピング推定およびルール適用モジュール
  *
- * 保有金融機関名・`大項目 > 中項目` から新規作成（文字列指定・同名自動合流）／既存マージ／口座なし・未分類の初期案を推定し、
- * IndexedDB に永続化された `ImportMappingRule` を 2 回目以降やフォルダ同期で自動適用する。
+ * 保有金融機関名・`大項目 > 中項目` から新規作成（文字列指定・同名自動合流）／既存マージ／口座なし・未分類の初期案を推定し、 IndexedDB
+ * に永続化された `ImportMappingRule` を 2 回目以降やフォルダ同期で自動適用する。
  */
 
 import type {
@@ -123,9 +123,7 @@ function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   };
 }
 
-/**
- * 文字列指定のカテゴリ名（例: `"食費"` または `"食費 / 外食"`・`"収入 > 給与"`）を親・子へ分解する
- */
+/** 文字列指定のカテゴリ名（例: `"食費"` または `"食費 / 外食"`・`"収入 > 給与"`）を親・子へ分解する */
 export function parseCategoryNameSpec(raw: string): {
   parentName: string | null;
   name: string;
@@ -163,9 +161,7 @@ export function buildCategoryMappingRuleId(
   return `category:${categoryKind}:${normalizeMappingKey(sourceKey)}`;
 }
 
-/**
- * 口座名から初期選択を「口座に紐付けない（unlinked）」にすべきか判定する
- */
+/** 口座名から初期選択を「口座に紐付けない（unlinked）」にすべきか判定する */
 export function isUnlinkedInstitutionDefault(name: string): boolean {
   const trimmed = name.normalize("NFKC").trim();
   if (!trimmed) {
@@ -180,9 +176,7 @@ export function isUnlinkedInstitutionDefault(name: string): boolean {
   return false;
 }
 
-/**
- * 大項目名から初期選択を「未分類（uncategorized）」にすべきか判定する
- */
+/** 大項目名から初期選択を「未分類（uncategorized）」にすべきか判定する */
 export function isUncategorizedMajorCategoryDefault(name: string): boolean {
   const trimmed = name.normalize("NFKC").trim();
   if (!trimmed) {
@@ -381,9 +375,7 @@ function resolveSingleAccountMappingDraft(
   };
 }
 
-/**
- * 取り込み予定の `RawEvent` 群から口座マッピングドラフト一覧を構築する
- */
+/** 取り込み予定の `RawEvent` 群から口座マッピングドラフト一覧を構築する */
 export function buildAccountMappingDrafts(
   events: readonly RawEvent[],
   existingAccounts: readonly Account[],
@@ -674,9 +666,7 @@ function resolveSingleCategoryMappingDraft(
   };
 }
 
-/**
- * 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する
- */
+/** 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する */
 export function buildCategoryMappingDrafts(
   events: readonly RawEvent[],
   existingCategories: readonly Category[],
@@ -704,7 +694,8 @@ export function buildCategoryMappingDrafts(
  * 確定した口座・カテゴリ解決マップを `RawEvent[]` へ非破壊コピーで適用する
  *
  * - `accountMap` の値が `null` の場合は明示的に「口座なし（`accountId: null`）」を設定する。
- * - `categoryMap` の値が `null` の場合は明示的に未分類（`mappedCategoryId: undefined`・`categoryId: undefined`・`categoryHint: undefined`）とする。
+ * - `categoryMap` の値が `null` の場合は明示的に未分類（`mappedCategoryId:
+ *   undefined`・`categoryId: undefined`・`categoryHint: undefined`）とする。
  */
 export function applyMappingsToRawEvents(
   events: readonly RawEvent[],

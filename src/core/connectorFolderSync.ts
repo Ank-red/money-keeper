@@ -2,9 +2,8 @@
  * File System Access API によるローカル CSV フォルダ同期モジュール
  *
  * `'showDirectoryPicker' in window` 対応環境（デスクトップ Chromium 等）で
- * `FileSystemDirectoryHandle` を専用 IndexedDB ストアに保持し、
- * 指定フォルダ内の CSV ファイルをワンクリックで走査・読み込みする。
- * 非対応ブラウザでは安全に `false` を返し、通常のファイル選択へフォールバックする。
+ * `FileSystemDirectoryHandle` を専用 IndexedDB ストアに保持し、 指定フォルダ内の CSV
+ * ファイルをワンクリックで走査・読み込みする。 非対応ブラウザでは安全に `false` を返し、通常のファイル選択へフォールバックする。
  */
 
 import { MAX_IMPORT_FILE_BYTES, validateImportFileSize } from "./backup";
@@ -138,9 +137,7 @@ export async function clearDirectoryHandle(key: string): Promise<void> {
   }
 }
 
-/**
- * ユーザーに CSV 同期用フォルダを選択させ、IndexedDB へ保存する
- */
+/** ユーザーに CSV 同期用フォルダを選択させ、IndexedDB へ保存する */
 export async function pickAndSaveSyncDirectory(
   key: string = "moneyforward-csv",
 ): Promise<SyncDirectoryHandle> {
@@ -156,9 +153,7 @@ export async function pickAndSaveSyncDirectory(
   return handle;
 }
 
-/**
- * 保持しているフォルダハンドルに対する読み取り権限を確認・要求する
- */
+/** 保持しているフォルダハンドルに対する読み取り権限を確認・要求する */
 async function ensureDirectoryReadPermission(
   handle: SyncDirectoryHandle,
 ): Promise<boolean> {
@@ -176,9 +171,7 @@ async function ensureDirectoryReadPermission(
   return true;
 }
 
-/**
- * 指定フォルダ直下の `.csv` ファイルを走査して `ArrayBuffer` 一覧として読み込む
- */
+/** 指定フォルダ直下の `.csv` ファイルを走査して `ArrayBuffer` 一覧として読み込む */
 export async function scanDirectoryCsvFiles(
   handle: SyncDirectoryHandle,
 ): Promise<{ files: ScannedCsvFile[]; warnings: string[] }> {

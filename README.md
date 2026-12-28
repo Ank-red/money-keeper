@@ -62,9 +62,8 @@
 
 開発環境の構築手順、ビルドコマンド、アーキテクチャ詳細、リリース運用については以下の開発者向けドキュメントをご参照ください。
 
-- [開発ガイド (`README/DEVELOPMENT.md`)](./README/DEVELOPMENT.md)
-- [コーディング規約 (`README/CODING_STANDARDS.md`)](./README/CODING_STANDARDS.md)
-- [実装機能リスト・コントリビュート (`README/CONTRIBUTING.md`)](./README/CONTRIBUTING.md)
+- [開発規約・検証ゲート (`AGENTS.md`)](./AGENTS.md)
+- [実装機能リスト (`README/CONTRIBUTING.md`)](./README/CONTRIBUTING.md)
 - [更新履歴 (`README/CHANGELOG.md`)](./README/CHANGELOG.md)
 
 ## ライセンス

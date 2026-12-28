@@ -243,15 +243,15 @@
   }
 
   .acc-cat-list {
-    border-radius: 0.75rem;
     background-color: var(--surface);
+    border-radius: 0.75rem;
   }
 
   .acc-cat-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.5rem 0.75rem;
     padding: 0.75rem 0.875rem;
     border-bottom: 1px solid var(--outline-variant);
@@ -262,16 +262,16 @@
   }
 
   .acc-cat-info {
-    flex: 1 1 14rem;
-    min-inline-size: 0;
     display: flex;
+    flex: 1 1 14rem;
     flex-direction: column;
     gap: 0.35rem;
+    min-inline-size: 0;
   }
 
   .acc-cat-title {
-    gap: 0.4rem;
     align-items: center;
+    gap: 0.4rem;
   }
 
   .acc-cat-chips {
@@ -302,10 +302,10 @@
   }
 
   .acc-cat-flags :global(label.switch) {
-    white-space: normal;
     align-items: flex-start;
     max-inline-size: 100%;
     line-height: 1.4;
+    white-space: normal;
   }
 
   .acc-cat-flags :global(label.switch > span) {

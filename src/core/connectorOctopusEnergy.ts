@@ -2,9 +2,8 @@
  * オクトパスエナジー（Kraken GraphQL API）コネクター
  *
  * 端末ローカルに保持した認証情報を用いて Cloudflare Pages Function の
- * ゼロ知識プロキシ（`/api/proxy/octopus`）経由で電力使用量（30分値・日次集計）と
- * 請求データを取得し、推移確認データと `RawEvent[]` へ変換する。
- * オフライン・ローカル検証向けに JSON ファイル読み込みフォールバックも提供する。
+ * ゼロ知識プロキシ（`/api/proxy/octopus`）経由で電力使用量（30分値・日次集計）と 請求データを取得し、推移確認データと
+ * `RawEvent[]` へ変換する。 オフライン・ローカル検証向けに JSON ファイル読み込みフォールバックも提供する。
  */
 
 import type { ConnectorResult, DataConnector } from "./connectorContract";
@@ -369,9 +368,7 @@ interface RawKrakenAccountPayload {
   };
 }
 
-/**
- * ゼロ知識プロキシ経由でオクトパスエナジー API から電力使用量と請求データを取得する
- */
+/** ゼロ知識プロキシ経由でオクトパスエナジー API から電力使用量と請求データを取得する */
 export async function fetchOctopusEnergyDataset(
   credentials: OctopusApiCredentials,
   fetcher: typeof fetch = fetch,
@@ -537,9 +534,7 @@ function normalizeKrakenAccountPayload(
   };
 }
 
-/**
- * ローカル検証用 JSON ファイル（Kraken 形式または簡易形式）を `OctopusEnergyDataset` へ変換する
- */
+/** ローカル検証用 JSON ファイル（Kraken 形式または簡易形式）を `OctopusEnergyDataset` へ変換する */
 export function parseOctopusJsonFallback(
   jsonText: string,
   unitPriceYenPerKwh: number = 31,
@@ -678,9 +673,7 @@ export function parseOctopusJsonFallback(
   };
 }
 
-/**
- * オクトパスエナジー コネクター実装
- */
+/** オクトパスエナジー コネクター実装 */
 export const octopusEnergyConnector: DataConnector<
   OctopusEnergyDataset,
   OctopusConnectorOptions

@@ -406,16 +406,16 @@
   .budget-list {
     max-block-size: 22rem;
     overflow-y: auto;
-    border-radius: 0.75rem;
     background-color: var(--surface);
+    border-radius: 0.75rem;
   }
 
   .category-item-row,
   .budget-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.5rem;
     padding: 0.65rem 0.75rem;
     border-bottom: 1px solid var(--outline-variant);
@@ -433,9 +433,9 @@
 
   .category-label-block {
     display: flex;
+    flex: 1 1 11rem;
     align-items: center;
     gap: 0.5rem;
-    flex: 1 1 11rem;
     min-inline-size: 0;
   }
 
@@ -461,24 +461,24 @@
   }
 
   .cat-color-inline {
+    flex-shrink: 0;
     inline-size: 2rem;
     block-size: 2rem;
-    border: none;
     background: transparent;
+    border: none;
     cursor: pointer;
-    flex-shrink: 0;
   }
 
   .cat-name-inline,
   .cat-parent-inline {
-    font: inherit;
-    padding: 0.3rem 0.5rem;
-    border-radius: 0.375rem;
-    border: 1px solid var(--outline);
-    background-color: var(--surface);
-    color: var(--on-surface);
     flex: 1 1 8rem;
     min-inline-size: 0;
+    padding: 0.3rem 0.5rem;
+    font: inherit;
+    color: var(--on-surface);
+    background-color: var(--surface);
+    border: 1px solid var(--outline);
+    border-radius: 0.375rem;
   }
 
   .category-edit-buttons {
@@ -492,8 +492,8 @@
     flex-direction: column;
     gap: 0.6rem;
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .category-progress-list {
@@ -510,9 +510,9 @@
 
   .progress-track {
     block-size: 0.45rem;
-    border-radius: 999px;
-    background-color: var(--surface-variant);
     overflow: hidden;
+    background-color: var(--surface-variant);
+    border-radius: 999px;
   }
 
   .progress-fill {
@@ -521,16 +521,16 @@
   }
 
   .cat-dot {
+    flex-shrink: 0;
     inline-size: 0.875rem;
     block-size: 0.875rem;
     border-radius: 50%;
-    flex-shrink: 0;
   }
 
   .cat-color-picker {
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     gap: 0.35rem;
     min-block-size: 3rem;
     padding: 0.25rem 0.5rem;
@@ -543,9 +543,9 @@
     inline-size: 1.75rem;
     block-size: 1.5rem;
     padding: 0;
+    background: transparent;
     border: 1px solid var(--outline-variant);
     border-radius: 0.25rem;
-    background: transparent;
     cursor: pointer;
   }
 </style>

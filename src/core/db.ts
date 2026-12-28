@@ -73,9 +73,7 @@ export function countActiveSettingsPlacements(
   );
 }
 
-/**
- * 初期シード用の「ホーム」カスタムページ一覧を生成する
- */
+/** 初期シード用の「ホーム」カスタムページ一覧を生成する */
 export function createDefaultCustomPages(
   now: string = new Date().toISOString(),
 ): CustomPage[] {
@@ -286,8 +284,8 @@ function ensureSettingsItemVisible(
 /**
  * メニューレイアウトを検証・正規化する
  *
- * 不変条件 1: `enableTabBar` / `enableLeftDrawer` / `enableRightDrawer` のうち最低 1 つは `true`
- * 不変条件 2: 有効（`true`）な系統の中に `id === "settings"` が表示 ON の箇所が最低 1 つあること
+ * 不変条件 1: `enableTabBar` / `enableLeftDrawer` / `enableRightDrawer` のうち最低 1 つは
+ * `true` 不変条件 2: 有効（`true`）な系統の中に `id === "settings"` が表示 ON の箇所が最低 1 つあること
  */
 export function validateAndNormalizeMenuLayout(
   raw: Partial<MenuLayoutConfig> | undefined,
@@ -387,9 +385,7 @@ function extractCompletePinSettings(existing: Partial<AppSettings>): {
   return { pinHash, pinSalt, pinIterations };
 }
 
-/**
- * 任意の `AppSettings` 入力を検証・サニタイズし、締め出し防止を保証した最新形式へ正規化する
- */
+/** 任意の `AppSettings` 入力を検証・サニタイズし、締め出し防止を保証した最新形式へ正規化する */
 export function sanitizeAppSettings(
   existing: Partial<AppSettings> | undefined,
   customPages: readonly CustomPage[] = createDefaultCustomPages(),
@@ -695,9 +691,7 @@ export function createDefaultCategories(): Category[] {
   ];
 }
 
-/**
- * 初回起動時のみ固定 ID で初期口座・基本カテゴリ・初期「ホーム」ページ・既定設定をシードする
- */
+/** 初回起動時のみ固定 ID で初期口座・基本カテゴリ・初期「ホーム」ページ・既定設定をシードする */
 async function seedInitialData(
   database: MoneyKeeperDatabase = db,
 ): Promise<void> {

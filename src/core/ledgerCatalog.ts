@@ -1,6 +1,4 @@
-/**
- * 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール
- */
+/** 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール */
 
 import type { MoneyKeeperDatabase } from "./db.ts";
 import { upsertBudgetRecord } from "./db.ts";
