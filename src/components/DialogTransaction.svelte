@@ -345,12 +345,12 @@
 
 <style>
   .transaction-dialog {
+    inset: 50% auto auto 50%;
     inline-size: min(92vw, 31rem);
     min-inline-size: 0;
     max-block-size: min(88dvh, 48rem);
-    inset: 50% auto auto 50%;
-    transform: translate(-50%, calc(-50% - 1.5rem));
     padding-block-end: calc(1.5rem + var(--bottom, 0px));
+    transform: translate(-50%, calc(-50% - 1.5rem));
   }
 
   .transaction-dialog:is(:global(.active), [open]) {
@@ -384,8 +384,8 @@
   }
 
   .dialog-actions {
-    padding-block-start: 0.25rem;
     gap: 0.5rem;
+    padding-block-start: 0.25rem;
   }
 
   .category-select-row {

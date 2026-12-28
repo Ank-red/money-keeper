@@ -1,6 +1,4 @@
-/**
- * 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール
- */
+/** 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール */
 
 import { filterViaAccountsForDisplay } from "./reconcilerMatching.ts";
 import type { Transaction } from "./types.ts";
@@ -21,10 +19,15 @@ export function getVisibleDescription(tx: Transaction): string {
   return desc;
 }
 
+const TX_AMOUNT_PREFIX_MAP = {
+  expense: "-",
+  income: "+",
+  transfer: "⇄ ",
+} as const;
+
 /** 取引種別に応じた符号付き金額文字列を返す */
 export function formatTransactionAmount(tx: Transaction): string {
-  const prefix =
-    tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄ ";
+  const prefix = TX_AMOUNT_PREFIX_MAP[tx.type];
   return `${prefix}¥${tx.amount.toLocaleString()}`;
 }
 

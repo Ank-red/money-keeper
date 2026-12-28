@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
+  import type { ConnectorResult } from "../core/connectorContract";
   import type { FelicaReadSnapshot } from "../core/connectorFelicaWebUsb";
   import {
     felicaWebUsbConnector,
@@ -7,7 +8,6 @@
     parseFelicaHexDump,
     readFelicaViaWebUsb,
   } from "../core/connectorFelicaWebUsb";
-  import type { ConnectorResult } from "../core/connectorContract";
   import type { FelicaCardType } from "../core/importerTypes";
   import { ledgerState } from "../states/ledgerState.svelte";
 
@@ -272,8 +272,8 @@
 
   .unsupported-note {
     padding: 0.6rem 0.75rem;
-    border-radius: 0.5rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.5rem;
   }
 
   .hex-dump-box {
@@ -281,8 +281,8 @@
     flex-direction: column;
     gap: 0.65rem;
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .balance-banner {

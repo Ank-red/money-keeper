@@ -358,8 +358,8 @@
 
   .ocr-upload-row,
   .gemini-key-row {
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
   }
 
   .hidden-input {
@@ -376,8 +376,8 @@
     display: flex;
     justify-content: center;
     padding: 0.5rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .image-preview {
@@ -405,18 +405,18 @@
     align-items: center;
     gap: 0.4rem;
     padding: 0.5rem;
+    background-color: var(--surface-container-low);
     border: 1px solid var(--outline-variant);
     border-radius: 0.5rem;
-    background-color: var(--surface-container-low);
   }
 
   .draft-input {
-    font: inherit;
     padding: 0.3rem 0.45rem;
-    border-radius: 0.375rem;
-    border: 1px solid var(--outline-variant);
-    background-color: var(--surface);
+    font: inherit;
     color: var(--on-surface);
+    background-color: var(--surface);
+    border: 1px solid var(--outline-variant);
+    border-radius: 0.375rem;
   }
 
   .amount-input {
@@ -426,8 +426,8 @@
 
   .raw-text-box {
     padding: 0.65rem 0.85rem;
-    border-radius: 0.5rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.5rem;
   }
 
   .raw-ocr-pre {

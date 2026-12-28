@@ -1,9 +1,9 @@
 /**
  * MoneyForward ME 標準 CSV コネクター
  *
- * `ArrayBuffer` を受け取り UTF-8 / Shift_JIS（CP932）を自動判別してデコードし、
- * MoneyForward ME 標準 10 列（計算対象, 日付, 内容, 金額（円）, 保有金融機関, 大項目, 中項目, メモ, 振替, ID）を
- * 共通の `RawEvent[]` へ変換する。固有 `ID` による冪等な重複排除と未登録口座・カテゴリーの自動補完候補を出力する。
+ * `ArrayBuffer` を受け取り UTF-8 / Shift_JIS（CP932）を自動判別してデコードし、 MoneyForward ME 標準
+ * 10 列（計算対象, 日付, 内容, 金額（円）, 保有金融機関, 大項目, 中項目, メモ, 振替, ID）を 共通の `RawEvent[]`
+ * へ変換する。固有 `ID` による冪等な重複排除と未登録口座・カテゴリーの自動補完候補を出力する。
  */
 
 import type {
@@ -218,6 +218,67 @@ interface MfCsvParseAccumulator {
   seenExternalIds: Set<string>;
 }
 
+function resolveMfRowAccountId(
+  acc: MfCsvParseAccumulator,
+  institution: string,
+): string | null | undefined {
+  if (!institution) {
+    return acc.options.defaultAccountId;
+  }
+  if (isUnlinkedInstitutionDefault(institution)) {
+    return null;
+  }
+  const lowerInst = institution.toLowerCase();
+  const matchedAccount = acc.existingAccountByName.get(lowerInst);
+  if (matchedAccount) {
+    return matchedAccount.id;
+  }
+  if (!acc.suggestedAccountMap.has(lowerInst)) {
+    const inferred = inferAccountCategoryFromInstitution(institution);
+    acc.suggestedAccountMap.set(lowerInst, {
+      name: institution,
+      categoryId: inferred.categoryId,
+      icon: inferred.icon,
+    });
+  }
+  return acc.options.defaultAccountId;
+}
+
+function registerSuggestedMfCategoryIfNeeded(
+  acc: MfCsvParseAccumulator,
+  majorCategory: string,
+  isTransfer: boolean,
+  amount: number,
+): string | undefined {
+  const normalizedCategoryHint =
+    majorCategory && !isUncategorizedMajorCategoryDefault(majorCategory)
+      ? majorCategory
+      : undefined;
+  if (normalizedCategoryHint && !isTransfer) {
+    const kind: CategoryKind = amount < 0 ? "expense" : "income";
+    const catKey = `${kind}:${normalizedCategoryHint.toLowerCase()}`;
+    if (!acc.suggestedCategoryMap.has(catKey)) {
+      acc.suggestedCategoryMap.set(catKey, {
+        name: normalizedCategoryHint,
+        kind,
+        color: pickCategoryColor(normalizedCategoryHint),
+        icon: kind === "income" ? "payments" : "category",
+      });
+    }
+  }
+  return normalizedCategoryHint;
+}
+
+function resolveEffectiveMfMinorCategory(
+  minorCategory: string,
+  majorCategory: string,
+): string | undefined {
+  if (!minorCategory || minorCategory === "未分類") {
+    return undefined;
+  }
+  return minorCategory !== majorCategory ? minorCategory : undefined;
+}
+
 function processSingleMfCsvRow(
   acc: MfCsvParseAccumulator,
   row: readonly string[],
@@ -293,50 +354,18 @@ function processSingleMfCsvRow(
   }
   acc.seenExternalIds.add(externalId);
 
-  let resolvedAccountId: string | null | undefined =
-    acc.options.defaultAccountId;
-  if (institution) {
-    if (isUnlinkedInstitutionDefault(institution)) {
-      resolvedAccountId = null;
-    } else {
-      const lowerInst = institution.toLowerCase();
-      const matchedAccount = acc.existingAccountByName.get(lowerInst);
-      if (matchedAccount) {
-        resolvedAccountId = matchedAccount.id;
-      } else if (!acc.suggestedAccountMap.has(lowerInst)) {
-        const inferred = inferAccountCategoryFromInstitution(institution);
-        acc.suggestedAccountMap.set(lowerInst, {
-          name: institution,
-          categoryId: inferred.categoryId,
-          icon: inferred.icon,
-        });
-      }
-    }
-  }
+  const resolvedAccountId = resolveMfRowAccountId(acc, institution);
+  const normalizedCategoryHint = registerSuggestedMfCategoryIfNeeded(
+    acc,
+    majorCategory,
+    isTransfer,
+    amount,
+  );
 
-  const normalizedCategoryHint =
-    majorCategory && !isUncategorizedMajorCategoryDefault(majorCategory)
-      ? majorCategory
-      : undefined;
-  if (normalizedCategoryHint && !isTransfer) {
-    const kind: CategoryKind = amount < 0 ? "expense" : "income";
-    const catKey = `${kind}:${normalizedCategoryHint.toLowerCase()}`;
-    if (!acc.suggestedCategoryMap.has(catKey)) {
-      acc.suggestedCategoryMap.set(catKey, {
-        name: normalizedCategoryHint,
-        kind,
-        color: pickCategoryColor(normalizedCategoryHint),
-        icon: kind === "income" ? "payments" : "category",
-      });
-    }
-  }
-
-  const effectiveMinorCategory =
-    minorCategory &&
-    minorCategory !== "未分類" &&
-    minorCategory !== majorCategory
-      ? minorCategory
-      : undefined;
+  const effectiveMinorCategory = resolveEffectiveMfMinorCategory(
+    minorCategory,
+    majorCategory,
+  );
   const effectiveMemo = memo && memo !== content ? memo : "";
 
   acc.events.push({
@@ -366,9 +395,7 @@ function processSingleMfCsvRow(
   });
 }
 
-/**
- * 単一の MoneyForward ME CSV テキストまたはバイナリを解析する内部関数
- */
+/** 単一の MoneyForward ME CSV テキストまたはバイナリを解析する内部関数 */
 function parseSingleMoneyForwardCsv(
   input: ArrayBuffer | Uint8Array | string,
   fileName: string,
@@ -438,9 +465,7 @@ function parseSingleMoneyForwardCsv(
   };
 }
 
-/**
- * MoneyForward ME 標準 CSV コネクター実装
- */
+/** MoneyForward ME 標準 CSV コネクター実装 */
 export const moneyForwardCsvConnector: DataConnector<
   MoneyForwardCsvInput,
   MoneyForwardCsvOptions

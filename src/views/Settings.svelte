@@ -1,13 +1,13 @@
 <script lang="ts">
   import ColorPicker from "svelte-awesome-color-picker";
+  import { THEME_COLOR_PRESETS } from "../core/settingsStorage";
+  import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
+  import { settingsState } from "../states/settingsState.svelte";
   import BackupSection from "./SettingsBackupSection.svelte";
   import CategoriesAndBudgetsSection from "./SettingsCategoriesAndBudgetsSection.svelte";
   import ImportMappingSection from "./SettingsImportMappingSection.svelte";
   import MenuLayoutSection from "./SettingsMenuLayoutSection.svelte";
   import PinLockSection from "./SettingsPinLockSection.svelte";
-  import { THEME_COLOR_PRESETS } from "../core/settingsStorage";
-  import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
-  import { settingsState } from "../states/settingsState.svelte";
 
   const themeModeOptions: readonly {
     value: ThemeModeSetting;
@@ -252,15 +252,15 @@
   }
 
   .color-picker {
-    padding: 0;
-    box-shadow: none;
-    overflow: visible;
-    max-block-size: none;
-    --focus-color: var(--primary);
     --cp-bg-color: var(--surface-container);
     --cp-border-color: var(--outline-variant);
-    --cp-text-color: var(--on-surface);
     --cp-input-color: var(--surface);
+    --cp-text-color: var(--on-surface);
+    --focus-color: var(--primary);
+    max-block-size: none;
+    padding: 0;
+    overflow: visible;
+    box-shadow: none;
   }
 
   .custom-css-section {

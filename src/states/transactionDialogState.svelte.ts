@@ -107,9 +107,7 @@ export class TransactionModalState {
     this.syncSelectionsForMode(this.isEditing);
   }
 
-  /**
-   * 取引新規作成ダイアログを開く
-   */
+  /** 取引新規作成ダイアログを開く */
   open(initialType: TransactionType = "expense"): void {
     this.editingTransactionId = null;
     this.confirmingDelete = false;
@@ -125,8 +123,8 @@ export class TransactionModalState {
     this.syncSelectionsForMode(false);
     this.isOpen = true;
 
-    if (!this.isDialogElementOpen()) {
-      this.toggleBeerDialog();
+    if (!isTransactionDialogElementOpen()) {
+      toggleTransactionBeerDialog();
     }
   }
 
@@ -155,26 +153,22 @@ export class TransactionModalState {
     this.syncSelectionsForMode(true);
     this.isOpen = true;
 
-    if (!this.isDialogElementOpen()) {
-      this.toggleBeerDialog();
+    if (!isTransactionDialogElementOpen()) {
+      toggleTransactionBeerDialog();
     }
   }
 
-  /**
-   * 取引追加・編集ダイアログを閉じる
-   */
+  /** 取引追加・編集ダイアログを閉じる */
   close(): void {
     this.validationError = null;
     this.confirmingDelete = false;
     this.isOpen = false;
-    if (this.isDialogElementOpen()) {
-      this.toggleBeerDialog();
+    if (isTransactionDialogElementOpen()) {
+      toggleTransactionBeerDialog();
     }
   }
 
-  /**
-   * 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる
-   */
+  /** 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる */
   async submit(): Promise<boolean> {
     if (this.isSubmitting) {
       return false;
@@ -194,33 +188,21 @@ export class TransactionModalState {
 
     const resolvedAccountId: string | null =
       this.accountId === UNLINKED_ACCOUNT_FILTER_VALUE ? null : this.accountId;
-    const resolvedToAccountId: string | null | undefined = this.isTransfer
-      ? this.toAccountId === UNLINKED_ACCOUNT_FILTER_VALUE
-        ? null
-        : this.toAccountId || undefined
-      : undefined;
+    const resolvedToAccountId = resolveDialogToAccountId(
+      this.isTransfer,
+      this.toAccountId,
+    );
 
-    if (!this.accountId) {
-      this.validationError = this.isTransfer
-        ? "振替元の口座を選択してください。"
-        : "口座を選択してください。";
+    const accountSelectionError = validateDialogAccountSelection({
+      isTransfer: this.isTransfer,
+      accountId: this.accountId,
+      toAccountId: this.toAccountId,
+      resolvedAccountId,
+      resolvedToAccountId,
+    });
+    if (accountSelectionError) {
+      this.validationError = accountSelectionError;
       return false;
-    }
-
-    if (this.isTransfer) {
-      if (!this.toAccountId) {
-        this.validationError = "振替先の口座を選択してください。";
-        return false;
-      }
-      if (
-        resolvedAccountId !== null &&
-        resolvedToAccountId !== null &&
-        resolvedToAccountId === resolvedAccountId
-      ) {
-        this.validationError =
-          "振替元と振替先には異なる口座を選択してください。";
-        return false;
-      }
     }
 
     this.isSubmitting = true;
@@ -356,25 +338,66 @@ export class TransactionModalState {
       this.categoryId = activeCategories[0].id;
     }
   }
+}
 
-  private isDialogElementOpen(): boolean {
-    if (typeof document === "undefined") {
-      return false;
-    }
-    const element = document.getElementById(TRANSACTION_DIALOG_ID);
-    if (!element) {
-      return false;
-    }
-    return (
-      element.classList.contains("active") ||
-      (element instanceof HTMLDialogElement && element.open)
-    );
+function resolveDialogToAccountId(
+  isTransfer: boolean,
+  toAccountId: string,
+): string | null | undefined {
+  if (!isTransfer) {
+    return undefined;
   }
+  if (toAccountId === UNLINKED_ACCOUNT_FILTER_VALUE) {
+    return null;
+  }
+  return toAccountId || undefined;
+}
 
-  private toggleBeerDialog(): void {
-    if (typeof ui === "function") {
-      void ui(`#${TRANSACTION_DIALOG_ID}`);
-    }
+function validateDialogAccountSelection(params: {
+  isTransfer: boolean;
+  accountId: string;
+  toAccountId: string;
+  resolvedAccountId: string | null;
+  resolvedToAccountId: string | null | undefined;
+}): string | null {
+  if (!params.accountId) {
+    return params.isTransfer
+      ? "振替元の口座を選択してください。"
+      : "口座を選択してください。";
+  }
+  if (!params.isTransfer) {
+    return null;
+  }
+  if (!params.toAccountId) {
+    return "振替先の口座を選択してください。";
+  }
+  if (
+    params.resolvedAccountId !== null &&
+    params.resolvedToAccountId !== null &&
+    params.resolvedToAccountId === params.resolvedAccountId
+  ) {
+    return "振替元と振替先には異なる口座を選択してください。";
+  }
+  return null;
+}
+
+function isTransactionDialogElementOpen(): boolean {
+  if (typeof document === "undefined") {
+    return false;
+  }
+  const element = document.getElementById(TRANSACTION_DIALOG_ID);
+  if (!element) {
+    return false;
+  }
+  return (
+    element.classList.contains("active") ||
+    (element instanceof HTMLDialogElement && element.open)
+  );
+}
+
+function toggleTransactionBeerDialog(): void {
+  if (typeof ui === "function") {
+    void ui(`#${TRANSACTION_DIALOG_ID}`);
   }
 }
 

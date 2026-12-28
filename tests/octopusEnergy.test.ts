@@ -12,17 +12,22 @@ import {
   parseOctopusJsonFallback,
 } from "../src/core/connectorOctopusEnergy";
 
+function resolveFetchRequestUrl(input: RequestInfo | URL): string {
+  if (typeof input === "string") {
+    return input;
+  }
+  if (input instanceof URL) {
+    return input.toString();
+  }
+  return input.url;
+}
+
 describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", () => {
   test("転送先が公式 Kraken GraphQL URL にハードコード固定され、POST のみ転送する", async () => {
     let capturedUrl = "";
     let capturedAuth = "";
     const mockFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-      capturedUrl =
-        typeof input === "string"
-          ? input
-          : input instanceof URL
-            ? input.toString()
-            : input.url;
+      capturedUrl = resolveFetchRequestUrl(input);
       const headers = new Headers(init?.headers);
       capturedAuth = headers.get("Authorization") ?? "";
       return new Response(JSON.stringify({ data: { ok: true } }), {

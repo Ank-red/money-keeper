@@ -114,9 +114,7 @@ function scanNumberLiteral(
   };
 }
 
-/**
- * 数式文字列をトークン列へ分解する
- */
+/** 数式文字列をトークン列へ分解する */
 function tokenizeFormula(formula: string): Token[] {
   if (typeof formula !== "string") {
     throw new Error("数式が文字列ではありません。");
@@ -245,6 +243,42 @@ function toSafeVariableMap(
   return safeMap;
 }
 
+function applyRoundFunction(args: readonly number[]): number {
+  if (args.length < 1 || args.length > 2) {
+    throw new Error("ROUND 関数は 1〜2 個の引数を取ります。");
+  }
+  const value = args[0];
+  if (!Number.isFinite(value)) {
+    throw new Error("ROUND 関数の対象値が有限数値ではありません。");
+  }
+  const rawDigits = args.length === 2 ? args[1] : 0;
+  if (
+    !Number.isFinite(rawDigits) ||
+    !Number.isInteger(rawDigits) ||
+    rawDigits < 0 ||
+    rawDigits > 6
+  ) {
+    throw new Error("ROUND 関数の小数桁数は 0〜6 の整数で指定してください。");
+  }
+  if (rawDigits === 0) {
+    return Math.round(value);
+  }
+  // IEEE-754 倍精度浮動小数点では 2^53 以上の数値は小数部を持たないため乗算オーバーフローを回避する
+  if (Math.abs(value) >= Number.MAX_SAFE_INTEGER) {
+    return value;
+  }
+  const factor = 10 ** rawDigits;
+  const scaled = value * factor;
+  if (!Number.isFinite(scaled)) {
+    throw new Error("ROUND 関数の計算が数値上限を超えました。");
+  }
+  const rounded = Math.round(scaled) / factor;
+  if (!Number.isFinite(rounded)) {
+    throw new Error("ROUND 関数の計算結果が有限数値になりませんでした。");
+  }
+  return rounded;
+}
+
 function applyAllowedFunction(name: string, args: readonly number[]): number {
   const upper = name.toUpperCase();
   switch (upper) {
@@ -286,43 +320,8 @@ function applyAllowedFunction(name: string, args: readonly number[]): number {
       }
       return Math.abs(args[0]);
     }
-    case "ROUND": {
-      if (args.length < 1 || args.length > 2) {
-        throw new Error("ROUND 関数は 1〜2 個の引数を取ります。");
-      }
-      const value = args[0];
-      if (!Number.isFinite(value)) {
-        throw new Error("ROUND 関数の対象値が有限数値ではありません。");
-      }
-      const rawDigits = args.length === 2 ? args[1] : 0;
-      if (
-        !Number.isFinite(rawDigits) ||
-        !Number.isInteger(rawDigits) ||
-        rawDigits < 0 ||
-        rawDigits > 6
-      ) {
-        throw new Error(
-          "ROUND 関数の小数桁数は 0〜6 の整数で指定してください。",
-        );
-      }
-      if (rawDigits === 0) {
-        return Math.round(value);
-      }
-      // IEEE-754 倍精度浮動小数点では 2^53 以上の数値は小数部を持たないため乗算オーバーフローを回避する
-      if (Math.abs(value) >= Number.MAX_SAFE_INTEGER) {
-        return value;
-      }
-      const factor = 10 ** rawDigits;
-      const scaled = value * factor;
-      if (!Number.isFinite(scaled)) {
-        throw new Error("ROUND 関数の計算が数値上限を超えました。");
-      }
-      const rounded = Math.round(scaled) / factor;
-      if (!Number.isFinite(rounded)) {
-        throw new Error("ROUND 関数の計算結果が有限数値になりませんでした。");
-      }
-      return rounded;
-    }
+    case "ROUND":
+      return applyRoundFunction(args);
     case "FLOOR": {
       if (args.length !== 1) {
         throw new Error("FLOOR 関数は引数を 1 つだけ取ります。");
@@ -534,9 +533,7 @@ class FormulaEvaluator {
   }
 }
 
-/**
- * 数式を安全にパース・評価する（絶対に例外を投げず結果オブジェクトを返す）
- */
+/** 数式を安全にパース・評価する（絶対に例外を投げず結果オブジェクトを返す） */
 export function evaluateFormula(
   formula: string,
   variables?: ReadonlyMap<string, number> | Record<string, number>,

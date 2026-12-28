@@ -4,6 +4,7 @@
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
   } from "../core/backup";
+  import type { ConnectorResult } from "../core/connectorContract";
   import type { OctopusEnergyDataset } from "../core/connectorOctopusEnergy";
   import {
     fetchOctopusEnergyDataset,
@@ -12,7 +13,6 @@
     parseOctopusJsonFallback,
     saveOctopusLocalConfig,
   } from "../core/connectorOctopusEnergy";
-  import type { ConnectorResult } from "../core/connectorContract";
   import { ledgerState } from "../states/ledgerState.svelte";
 
   interface Props {
@@ -410,8 +410,8 @@
     flex-direction: column;
     gap: 0.35rem;
     padding: 0.7rem 0.9rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .octopus-feature-list {
@@ -430,8 +430,8 @@
   }
 
   .action-row {
-    gap: 0.6rem;
     align-items: center;
+    gap: 0.6rem;
   }
 
   .hidden-input {
@@ -443,8 +443,8 @@
     flex-direction: column;
     gap: 0.55rem;
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .usage-bars {
@@ -462,15 +462,15 @@
 
   .usage-track {
     block-size: 0.55rem;
-    border-radius: 999px;
-    background-color: var(--surface-variant);
     overflow: hidden;
+    background-color: var(--surface-variant);
+    border-radius: 999px;
   }
 
   .usage-fill {
     block-size: 100%;
-    border-radius: 999px;
     background-color: var(--primary);
+    border-radius: 999px;
   }
 
   .usage-val {

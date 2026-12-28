@@ -1,6 +1,4 @@
-/**
- * 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール
- */
+/** 家計簿台帳のマスターエンティティ入力契約・並び替え・プレーン複製・永続化カタログモジュール */
 
 import type { MoneyKeeperDatabase } from "./db.ts";
 import { upsertBudgetRecord } from "./db.ts";
@@ -318,6 +316,79 @@ export async function removeAccountCategoryRecord(
   };
 }
 
+function resolveAccountLinkFields(
+  input: SaveAccountInput,
+  existing: Account | undefined,
+  nextId: string,
+): { linkedAccountId: string | null; linkBehavior: AccountLinkBehavior } {
+  const rawLinkedId =
+    input.linkedAccountId === undefined
+      ? (existing?.linkedAccountId ?? null)
+      : input.linkedAccountId || null;
+  const normalizedLinkedId = rawLinkedId === nextId ? null : rawLinkedId;
+  const linkBehavior: AccountLinkBehavior =
+    input.linkBehavior ?? existing?.linkBehavior ?? "none";
+  return {
+    linkedAccountId: linkBehavior === "none" ? null : normalizedLinkedId,
+    linkBehavior,
+  };
+}
+
+function buildAccountRecordForPersist(params: {
+  input: SaveAccountInput;
+  trimmedName: string;
+  existing: Account | undefined;
+  resolvedCategoryId: string;
+  currentAccounts: readonly Account[];
+  now: string;
+}): Account {
+  const {
+    input,
+    trimmedName,
+    existing,
+    resolvedCategoryId,
+    currentAccounts,
+    now,
+  } = params;
+  const nextId = existing?.id ?? crypto.randomUUID();
+  const { linkedAccountId, linkBehavior: nextBehavior } =
+    resolveAccountLinkFields(input, existing, nextId);
+  const initialBalance = Math.round(input.initialBalance);
+  const color = input.color?.trim() || undefined;
+
+  if (existing) {
+    return {
+      ...clonePlainValue(existing),
+      name: trimmedName,
+      categoryId: resolvedCategoryId,
+      initialBalance,
+      linkedAccountId,
+      linkBehavior: nextBehavior,
+      color,
+      icon: input.icon?.trim() || existing.icon,
+      archived: input.archived ?? existing.archived,
+      updatedAt: now,
+    };
+  }
+
+  const nextSortOrder =
+    currentAccounts.reduce((max, a) => Math.max(max, a.sortOrder), -1) + 1;
+  return {
+    id: nextId,
+    name: trimmedName,
+    categoryId: resolvedCategoryId,
+    initialBalance,
+    linkedAccountId,
+    linkBehavior: nextBehavior,
+    color,
+    icon: input.icon?.trim() || "account_balance_wallet",
+    sortOrder: nextSortOrder,
+    archived: input.archived ?? false,
+    createdAt: now,
+    updatedAt: now,
+  };
+}
+
 /** 口座を作成または更新して永続化する */
 export async function persistAccountRecord(
   database: MoneyKeeperDatabase,
@@ -346,43 +417,14 @@ export async function persistAccountRecord(
     : (state.sortedAccountCategories[0]?.id ??
       DEFAULT_ACCOUNT_CATEGORY_IDS.bankCash);
 
-  const nextId = existing?.id ?? crypto.randomUUID();
-  const rawLinkedId =
-    input.linkedAccountId === undefined
-      ? (existing?.linkedAccountId ?? null)
-      : input.linkedAccountId || null;
-  const normalizedLinkedId = rawLinkedId === nextId ? null : rawLinkedId;
-  const nextBehavior: AccountLinkBehavior =
-    input.linkBehavior ?? existing?.linkBehavior ?? "none";
-
-  const record: Account = existing
-    ? {
-        ...clonePlainValue(existing),
-        name: trimmedName,
-        categoryId: resolvedCategoryId,
-        initialBalance: Math.round(input.initialBalance),
-        linkedAccountId: nextBehavior === "none" ? null : normalizedLinkedId,
-        linkBehavior: nextBehavior,
-        color: input.color?.trim() || undefined,
-        icon: input.icon?.trim() || existing.icon,
-        archived: input.archived ?? existing.archived,
-        updatedAt: now,
-      }
-    : {
-        id: nextId,
-        name: trimmedName,
-        categoryId: resolvedCategoryId,
-        initialBalance: Math.round(input.initialBalance),
-        linkedAccountId: nextBehavior === "none" ? null : normalizedLinkedId,
-        linkBehavior: nextBehavior,
-        color: input.color?.trim() || undefined,
-        icon: input.icon?.trim() || "account_balance_wallet",
-        sortOrder:
-          state.accounts.reduce((max, a) => Math.max(max, a.sortOrder), -1) + 1,
-        archived: input.archived ?? false,
-        createdAt: now,
-        updatedAt: now,
-      };
+  const record = buildAccountRecordForPersist({
+    input,
+    trimmedName,
+    existing,
+    resolvedCategoryId,
+    currentAccounts: state.accounts,
+    now,
+  });
 
   await database.accounts.put(clonePlainValue(record));
   const accounts = existing

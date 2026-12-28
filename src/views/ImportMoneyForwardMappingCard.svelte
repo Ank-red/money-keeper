@@ -257,14 +257,14 @@
     flex-direction: column;
     gap: 0.75rem;
     padding: 0.85rem;
+    background: var(--surface);
     border: 1px solid var(--outline-variant);
     border-radius: 0.75rem;
-    background: var(--surface);
   }
 
   .mapping-header {
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
   }
 
   .mapping-group {
@@ -274,8 +274,8 @@
   }
 
   .mapping-list {
-    border-radius: 0.65rem;
     overflow: hidden;
+    border-radius: 0.65rem;
   }
 
   .mapping-row {
@@ -300,8 +300,8 @@
   .mapping-controls {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
   }
 
   @media (max-width: 600px) {

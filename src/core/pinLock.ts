@@ -2,8 +2,7 @@
  * Web Crypto API ベースの暗証番号（PIN）ハッシュ生成・定数時間検証・ロックアウト管理モジュール
  *
  * `PBKDF2-HMAC-SHA-256`（16 バイトランダム salt・反復回数 210,000）と
- * 定数時間バイト比較、および連続失敗時の指数バックオフロックアウトにより、
- * ローカル環境での端末ロック安全性を担保する。
+ * 定数時間バイト比較、および連続失敗時の指数バックオフロックアウトにより、 ローカル環境での端末ロック安全性を担保する。
  */
 
 import {
@@ -39,7 +38,7 @@ const PIN_LOCKOUT_BASE_SECONDS = 30;
 /** 段階的ロックアウトの最大待機秒数（15 分） */
 const PIN_LOCKOUT_MAX_SECONDS = 900;
 
-/** localStorage へ失敗回数・ロック解除時刻を保存するキー */
+/** LocalStorage へ失敗回数・ロック解除時刻を保存するキー */
 export const CACHE_KEY_PIN_LOCKOUT = "mk:pin-lockout";
 
 /** PIN の最小・最大文字数 */
@@ -61,9 +60,7 @@ export interface PinLockoutState {
   lockedUntilMs: number;
 }
 
-/**
- * `pinIterations` が安全な整数範囲（`PIN_MIN_ITERATIONS`〜`PIN_MAX_ITERATIONS`）内かを判定する
- */
+/** `pinIterations` が安全な整数範囲（`PIN_MIN_ITERATIONS`〜`PIN_MAX_ITERATIONS`）内かを判定する */
 export function isValidPinIterations(
   iterations: unknown,
 ): iterations is number {
@@ -197,9 +194,7 @@ export function base64ToBytes(base64: string): Uint8Array | null {
   }
 }
 
-/**
- * PIN 入力形式の妥当性を検証する（問題なければ `null`、不備があればエラーメッセージ）
- */
+/** PIN 入力形式の妥当性を検証する（問題なければ `null`、不備があればエラーメッセージ） */
 export function validatePinFormat(pin: string): string | null {
   if (typeof pin !== "string") {
     return "暗証番号を入力してください。";
@@ -227,9 +222,7 @@ async function derivePinHashBytes(
   });
 }
 
-/**
- * 新しい PIN から 16 バイトランダムソルトと PBKDF2-HMAC-SHA-256 ハッシュレコードを生成する
- */
+/** 新しい PIN から 16 バイトランダムソルトと PBKDF2-HMAC-SHA-256 ハッシュレコードを生成する */
 export async function createPinRecord(
   pin: string,
   iterations: number = PIN_PBKDF2_ITERATIONS,
@@ -255,9 +248,7 @@ export async function createPinRecord(
   };
 }
 
-/**
- * 入力された PIN を保存済みレコードと定数時間比較で検証する
- */
+/** 入力された PIN を保存済みレコードと定数時間比較で検証する */
 export async function verifyPin(
   pin: string,
   record: Partial<PinCredentialRecord>,

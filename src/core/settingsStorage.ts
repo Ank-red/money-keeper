@@ -1,6 +1,4 @@
-/**
- * アプリ設定の軽量ストレージキャッシュ・永続化アダプター契約・OS 環境判定モジュール
- */
+/** アプリ設定の軽量ストレージキャッシュ・永続化アダプター契約・OS 環境判定モジュール */
 
 import { db, initializeDatabase } from "./db.ts";
 import { isValidPinIterations } from "./pinLock.ts";
@@ -26,7 +24,7 @@ export const CUSTOM_CSS_STYLE_ELEMENT_ID = "mk-custom-css";
 /** 6 桁 HEX カラー文字列の検証パターン */
 export const HEX_COLOR_PATTERN = /^#[0-9a-fA-F]{6}$/;
 
-/** localStorage 互換の最小ストレージ抽象 */
+/** LocalStorage 互換の最小ストレージ抽象 */
 export interface SettingsStorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;

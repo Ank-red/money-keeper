@@ -129,9 +129,7 @@ export const CSV_PRESETS: readonly CsvPresetDefinition[] = [
   },
 ];
 
-/**
- * バイト列を指定または自動判別した文字コードで UTF-8 文字列へデコードする
- */
+/** バイト列を指定または自動判別した文字コードで UTF-8 文字列へデコードする */
 export function decodeCsvBytes(
   bytes: Uint8Array,
   encoding: CsvEncodingSetting = "auto",
@@ -169,9 +167,7 @@ export function decodeCsvBytes(
   }
 }
 
-/**
- * RFC 4180 準拠で CSV テキストを二次元配列へパースする
- */
+/** RFC 4180 準拠で CSV テキストを二次元配列へパースする */
 export function parseCsvRows(
   csvText: string,
   delimiter: "," | "\t" | ";" = ",",
@@ -410,6 +406,85 @@ function extractCsvRowSignedAmount(
   return null;
 }
 
+function readOptionalCsvCell(
+  row: readonly string[],
+  columnIndex: number | undefined,
+): string {
+  return columnIndex !== undefined ? (row[columnIndex] ?? "").trim() : "";
+}
+
+function parseSingleCsvRow(
+  row: readonly string[],
+  rowIndex: number,
+  params: {
+    mapping: CsvColumnMapping;
+    presetId: CsvPresetId;
+    now: string;
+    source: "csv";
+    accountId?: string;
+  },
+): { event?: RawEvent; discard?: ImporterDiscardItem } {
+  const { mapping, presetId, now, source, accountId } = params;
+  const rawDate = row[mapping.dateColumn] ?? "";
+  const occurredDate = normalizeCsvDate(rawDate);
+  if (!occurredDate) {
+    return {
+      discard: {
+        reason: `日付を解釈できませんでした (${rawDate || "空"})`,
+        label: `行 ${rowIndex + 1}`,
+        snippet: row.join(", ").slice(0, 80),
+      },
+    };
+  }
+
+  const amount = extractCsvRowSignedAmount(row, mapping);
+  if (amount === null || amount === 0) {
+    return {
+      discard: {
+        reason: "有効な金額が取得できないためスキップしました",
+        label: `行 ${rowIndex + 1}`,
+        snippet: row.join(", ").slice(0, 80),
+      },
+    };
+  }
+
+  const payee = readOptionalCsvCell(row, mapping.payeeColumn);
+  const description = readOptionalCsvCell(row, mapping.descriptionColumn);
+  const categoryHint = readOptionalCsvCell(row, mapping.categoryColumn);
+  const rawExtId = readOptionalCsvCell(row, mapping.externalIdColumn);
+  const externalId =
+    rawExtId ||
+    buildDeterministicCsvExternalId({
+      presetId,
+      date: occurredDate,
+      amount,
+      payee: payee || description,
+      rowIndex,
+    });
+  const effectiveDescription =
+    description && description !== payee ? description : "";
+
+  return {
+    event: {
+      id: crypto.randomUUID(),
+      source,
+      externalId,
+      importedAt: now,
+      occurredDate,
+      amount,
+      description: effectiveDescription,
+      payee: payee || undefined,
+      accountId,
+      payload: {
+        presetId,
+        rowIndex: rowIndex + 1,
+        categoryHint: categoryHint || undefined,
+        rawRow: row,
+      },
+    },
+  };
+}
+
 /** CSV 明細インポーターアダプター実装 */
 class CsvImporterAdapter implements ImporterAdapter<
   string | Uint8Array,
@@ -464,75 +539,17 @@ class CsvImporterAdapter implements ImporterAdapter<
       startIndex = 1;
     }
 
+    const rowParams = {
+      mapping,
+      presetId,
+      now,
+      source: this.source,
+      accountId: options.accountId,
+    };
     for (let i = startIndex; i < rows.length; i++) {
-      const row = rows[i];
-      const rawDate = row[mapping.dateColumn] ?? "";
-      const occurredDate = normalizeCsvDate(rawDate);
-      if (!occurredDate) {
-        discarded.push({
-          reason: `日付を解釈できませんでした (${rawDate || "空"})`,
-          label: `行 ${i + 1}`,
-          snippet: row.join(", ").slice(0, 80),
-        });
-        continue;
-      }
-
-      const amount = extractCsvRowSignedAmount(row, mapping);
-      if (amount === null || amount === 0) {
-        discarded.push({
-          reason: "有効な金額が取得できないためスキップしました",
-          label: `行 ${i + 1}`,
-          snippet: row.join(", ").slice(0, 80),
-        });
-        continue;
-      }
-
-      const payee =
-        mapping.payeeColumn !== undefined
-          ? (row[mapping.payeeColumn] ?? "").trim()
-          : "";
-      const description =
-        mapping.descriptionColumn !== undefined
-          ? (row[mapping.descriptionColumn] ?? "").trim()
-          : "";
-      const categoryHint =
-        mapping.categoryColumn !== undefined
-          ? (row[mapping.categoryColumn] ?? "").trim()
-          : "";
-      const rawExtId =
-        mapping.externalIdColumn !== undefined
-          ? (row[mapping.externalIdColumn] ?? "").trim()
-          : "";
-      const externalId =
-        rawExtId ||
-        buildDeterministicCsvExternalId({
-          presetId,
-          date: occurredDate,
-          amount,
-          payee: payee || description,
-          rowIndex: i,
-        });
-
-      const effectiveDescription =
-        description && description !== payee ? description : "";
-
-      events.push({
-        id: crypto.randomUUID(),
-        source: this.source,
-        externalId,
-        importedAt: now,
-        occurredDate,
-        amount,
-        description: effectiveDescription,
-        payee: payee || undefined,
-        accountId: options.accountId,
-        payload: {
-          presetId,
-          rowIndex: i + 1,
-          categoryHint: categoryHint || undefined,
-          rawRow: row,
-        },
-      });
+      const outcome = parseSingleCsvRow(rows[i], i, rowParams);
+      if (outcome.discard) discarded.push(outcome.discard);
+      if (outcome.event) events.push(outcome.event);
     }
 
     return {

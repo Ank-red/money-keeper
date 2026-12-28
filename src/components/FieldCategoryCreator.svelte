@@ -115,10 +115,10 @@
 
 <style>
   .inline-category-creator {
-    padding: 0.75rem;
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+    padding: 0.75rem;
     border: 1px solid var(--outline-variant);
   }
 
@@ -128,8 +128,8 @@
 
   .creator-header {
     display: flex;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.5rem;
   }
 

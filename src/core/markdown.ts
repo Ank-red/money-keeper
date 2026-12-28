@@ -1,10 +1,9 @@
 /**
  * XSS 安全な Markdown サニタイズレンダラー
  *
- * 生 HTML タグの実行を完全に禁止し、`javascript:` / `vbscript:` / 危険な `data:` /
- * プロトコル相対 URL (`//evil.com`) を遮断し、外部 `http(s)://` 画像の自動ビーコン読み込みも
- * 禁止した上で、安全な Markdown 要素のみ HTML 化する。
- * 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
+ * 生 HTML タグの実行を完全に禁止し、`javascript:` / `vbscript:` / 危険な `data:` / プロトコル相対 URL
+ * (`//evil.com`) を遮断し、外部 `http(s)://` 画像の自動ビーコン読み込みも 禁止した上で、安全な Markdown 要素のみ
+ * HTML 化する。 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
  */
 
 import { evaluateFormula } from "./formulaParser";
@@ -66,7 +65,12 @@ function formatYen(amount: number): string {
 /** 符号付き金額をフォーマットする */
 function formatSignedYen(amount: number): string {
   const rounded = Math.round(amount);
-  const sign = rounded > 0 ? "+" : rounded < 0 ? "-" : "";
+  let sign = "";
+  if (rounded > 0) {
+    sign = "+";
+  } else if (rounded < 0) {
+    sign = "-";
+  }
   return `${sign}¥${Math.abs(rounded).toLocaleString("ja-JP")}`;
 }
 
@@ -168,14 +172,18 @@ function renderRecentTransactionsBlock(
       tx.type === "transfer"
         ? `${accountName} → ${tx.toAccountId === null ? "口座なし" : (data.accountsById.get(tx.toAccountId ?? "")?.name ?? "未設定")}`
         : `${accountName} / ${tx.categoryId ? (data.categoriesById.get(tx.categoryId)?.name ?? "未分類") : "未分類"}`;
-    const signPrefix =
-      tx.type === "expense" ? "-" : tx.type === "income" ? "+" : "⇄";
-    const amountClass =
-      tx.type === "expense"
-        ? "mk-val-expense"
-        : tx.type === "income"
-          ? "mk-val-income"
-          : "mk-val-transfer";
+    const signPrefixMap = {
+      expense: "-",
+      income: "+",
+      transfer: "⇄",
+    } as const;
+    const amountClassMap = {
+      expense: "mk-val-expense",
+      income: "mk-val-income",
+      transfer: "mk-val-transfer",
+    } as const;
+    const signPrefix = signPrefixMap[tx.type];
+    const amountClass = amountClassMap[tx.type];
     return [
       `  <div class="mk-tx-row">`,
       `    <div class="mk-tx-meta">`,
@@ -319,9 +327,7 @@ function isExternalHttpUrl(url: string): boolean {
   return /^https?:\/\//i.test(url);
 }
 
-/**
- * サブパス配信環境を考慮してローカル相対リンク URL を解決する
- */
+/** サブパス配信環境を考慮してローカル相対リンク URL を解決する */
 function resolveMarkdownRelativeUrl(
   safeUrl: string,
   basePath?: string,
@@ -523,9 +529,7 @@ function renderInlineMarkdown(
   return working;
 }
 
-/**
- * Markdown 文字列を XSS 安全な HTML 文字列へ変換する
- */
+/** Markdown 文字列を XSS 安全な HTML 文字列へ変換する */
 export function renderSafeMarkdown(
   markdown: string,
   options?: RenderMarkdownOptions,

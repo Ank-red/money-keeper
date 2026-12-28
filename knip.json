@@ -4,8 +4,8 @@
   "project": ["src/**/*.{ts,svelte}", "tests/**/*.ts"],
   "ignoreDependencies": [
     "@typescript/native",
-    "svelte-dnd-action",
-    "svelte-check"
+    "svelte-check",
+    "svelte-dnd-action"
   ],
   "ignoreExportsUsedInFile": {
     "interface": true,

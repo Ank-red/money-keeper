@@ -1,8 +1,8 @@
 /**
  * CSV インポート時の口座・カテゴリマッピング推定およびルール適用モジュール
  *
- * 保有金融機関名・`大項目 > 中項目` から新規作成（文字列指定・同名自動合流）／既存マージ／口座なし・未分類の初期案を推定し、
- * IndexedDB に永続化された `ImportMappingRule` を 2 回目以降やフォルダ同期で自動適用する。
+ * 保有金融機関名・`大項目 > 中項目` から新規作成（文字列指定・同名自動合流）／既存マージ／口座なし・未分類の初期案を推定し、 IndexedDB
+ * に永続化された `ImportMappingRule` を 2 回目以降やフォルダ同期で自動適用する。
  */
 
 import type {
@@ -83,27 +83,36 @@ export function buildCsvCategorySourceKey(
   return `${major} > ${minor}`;
 }
 
+function pickNormalizedPayloadText(
+  primary: unknown,
+  secondary: unknown,
+): string {
+  if (typeof primary === "string") {
+    return primary.normalize("NFKC").trim();
+  }
+  if (typeof secondary === "string") {
+    return secondary.normalize("NFKC").trim();
+  }
+  return "";
+}
+
 /** `RawEvent` から CSV カテゴリマッピングキー（`大項目 > 中項目`）を抽出する */
 function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   sourceKey: string;
   majorCategory: string;
   minorCategory: string;
 } | null {
-  const rawMajor =
-    typeof ev.payload.majorCategory === "string"
-      ? ev.payload.majorCategory.normalize("NFKC").trim()
-      : typeof ev.payload.categoryHint === "string"
-        ? ev.payload.categoryHint.normalize("NFKC").trim()
-        : "";
+  const rawMajor = pickNormalizedPayloadText(
+    ev.payload.majorCategory,
+    ev.payload.categoryHint,
+  );
   if (!rawMajor) {
     return null;
   }
-  const rawMinor =
-    typeof ev.payload.minorCategory === "string"
-      ? ev.payload.minorCategory.normalize("NFKC").trim()
-      : typeof ev.payload.rawMinorCategory === "string"
-        ? ev.payload.rawMinorCategory.normalize("NFKC").trim()
-        : "";
+  const rawMinor = pickNormalizedPayloadText(
+    ev.payload.minorCategory,
+    ev.payload.rawMinorCategory,
+  );
   const effectiveMinor =
     rawMinor && rawMinor !== "未分類" && rawMinor !== rawMajor ? rawMinor : "";
   const sourceKey = buildCsvCategorySourceKey(rawMajor, effectiveMinor);
@@ -114,9 +123,7 @@ function extractCsvCategorySourceKeyFromEvent(ev: RawEvent): {
   };
 }
 
-/**
- * 文字列指定のカテゴリ名（例: `"食費"` または `"食費 / 外食"`・`"収入 > 給与"`）を親・子へ分解する
- */
+/** 文字列指定のカテゴリ名（例: `"食費"` または `"食費 / 外食"`・`"収入 > 給与"`）を親・子へ分解する */
 export function parseCategoryNameSpec(raw: string): {
   parentName: string | null;
   name: string;
@@ -154,9 +161,7 @@ export function buildCategoryMappingRuleId(
   return `category:${categoryKind}:${normalizeMappingKey(sourceKey)}`;
 }
 
-/**
- * 口座名から初期選択を「口座に紐付けない（unlinked）」にすべきか判定する
- */
+/** 口座名から初期選択を「口座に紐付けない（unlinked）」にすべきか判定する */
 export function isUnlinkedInstitutionDefault(name: string): boolean {
   const trimmed = name.normalize("NFKC").trim();
   if (!trimmed) {
@@ -171,9 +176,7 @@ export function isUnlinkedInstitutionDefault(name: string): boolean {
   return false;
 }
 
-/**
- * 大項目名から初期選択を「未分類（uncategorized）」にすべきか判定する
- */
+/** 大項目名から初期選択を「未分類（uncategorized）」にすべきか判定する */
 export function isUncategorizedMajorCategoryDefault(name: string): boolean {
   const trimmed = name.normalize("NFKC").trim();
   if (!trimmed) {
@@ -295,9 +298,84 @@ export function pickCategoryColor(name: string): string {
   return SUGGESTED_CATEGORY_COLORS[hash % SUGGESTED_CATEGORY_COLORS.length];
 }
 
-/**
- * 取り込み予定の `RawEvent` 群から口座マッピングドラフト一覧を構築する
- */
+function resolveSingleAccountMappingDraft(
+  normKey: string,
+  info: { display: string; count: number },
+  maps: {
+    accountByNormName: ReadonlyMap<string, Account>;
+    accountById: ReadonlyMap<string, Account>;
+    ruleByNormKey: ReadonlyMap<string, AccountMappingRule>;
+  },
+): AccountMappingDraft {
+  const inferred = inferAccountCategoryFromInstitutionName(info.display);
+  const saved = maps.ruleByNormKey.get(normKey);
+
+  if (saved) {
+    if (saved.action === "unlinked") {
+      return {
+        sourceKey: info.display,
+        count: info.count,
+        isKnownRule: true,
+        action: "unlinked",
+        targetId: null,
+        accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
+        icon: saved.icon ?? inferred.icon,
+      };
+    }
+    if (
+      (saved.action === "merge" || saved.action === "create") &&
+      saved.targetId &&
+      maps.accountById.has(saved.targetId)
+    ) {
+      return {
+        sourceKey: info.display,
+        count: info.count,
+        isKnownRule: true,
+        action: "merge",
+        targetId: saved.targetId,
+        accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
+        icon: saved.icon ?? inferred.icon,
+      };
+    }
+  }
+
+  if (isUnlinkedInstitutionDefault(info.display)) {
+    return {
+      sourceKey: info.display,
+      count: info.count,
+      isKnownRule: false,
+      action: "unlinked",
+      targetId: null,
+      accountCategoryId: inferred.categoryId,
+      icon: inferred.icon,
+    };
+  }
+
+  const matchedExisting = maps.accountByNormName.get(normKey);
+  if (matchedExisting) {
+    return {
+      sourceKey: info.display,
+      count: info.count,
+      isKnownRule: false,
+      action: "merge",
+      targetId: matchedExisting.id,
+      accountCategoryId: matchedExisting.categoryId,
+      icon: matchedExisting.icon ?? inferred.icon,
+    };
+  }
+
+  return {
+    sourceKey: info.display,
+    count: info.count,
+    isKnownRule: false,
+    action: "create",
+    targetId: null,
+    accountCategoryId: inferred.categoryId,
+    icon: inferred.icon,
+  };
+}
+
+/** 取り込み予定の `RawEvent` 群から口座マッピングドラフト一覧を構築する */
 export function buildAccountMappingDrafts(
   events: readonly RawEvent[],
   existingAccounts: readonly Account[],
@@ -336,78 +414,9 @@ export function buildAccountMappingDrafts(
   }
 
   const drafts: AccountMappingDraft[] = [];
+  const maps = { accountByNormName, accountById, ruleByNormKey };
   for (const [normKey, info] of counts.entries()) {
-    const inferred = inferAccountCategoryFromInstitutionName(info.display);
-    const saved = ruleByNormKey.get(normKey);
-
-    if (saved) {
-      if (saved.action === "unlinked") {
-        drafts.push({
-          sourceKey: info.display,
-          count: info.count,
-          isKnownRule: true,
-          action: "unlinked",
-          targetId: null,
-          accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
-          icon: saved.icon ?? inferred.icon,
-        });
-        continue;
-      }
-      if (
-        (saved.action === "merge" || saved.action === "create") &&
-        saved.targetId &&
-        accountById.has(saved.targetId)
-      ) {
-        drafts.push({
-          sourceKey: info.display,
-          count: info.count,
-          isKnownRule: true,
-          action: "merge",
-          targetId: saved.targetId,
-          accountCategoryId: saved.accountCategoryId ?? inferred.categoryId,
-          icon: saved.icon ?? inferred.icon,
-        });
-        continue;
-      }
-    }
-
-    // 未知の口座名: 自動推定
-    if (isUnlinkedInstitutionDefault(info.display)) {
-      drafts.push({
-        sourceKey: info.display,
-        count: info.count,
-        isKnownRule: false,
-        action: "unlinked",
-        targetId: null,
-        accountCategoryId: inferred.categoryId,
-        icon: inferred.icon,
-      });
-      continue;
-    }
-
-    const matchedExisting = accountByNormName.get(normKey);
-    if (matchedExisting) {
-      drafts.push({
-        sourceKey: info.display,
-        count: info.count,
-        isKnownRule: false,
-        action: "merge",
-        targetId: matchedExisting.id,
-        accountCategoryId: matchedExisting.categoryId,
-        icon: matchedExisting.icon ?? inferred.icon,
-      });
-      continue;
-    }
-
-    drafts.push({
-      sourceKey: info.display,
-      count: info.count,
-      isKnownRule: false,
-      action: "create",
-      targetId: null,
-      accountCategoryId: inferred.categoryId,
-      icon: inferred.icon,
-    });
+    drafts.push(resolveSingleAccountMappingDraft(normKey, info, maps));
   }
 
   // 未知の口座を先頭、その後出現件数降順で並べる
@@ -657,9 +666,7 @@ function resolveSingleCategoryMappingDraft(
   };
 }
 
-/**
- * 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する
- */
+/** 取り込み予定の `RawEvent` 群から `大項目 > 中項目` 単位のカテゴリマッピングドラフト一覧を構築する */
 export function buildCategoryMappingDrafts(
   events: readonly RawEvent[],
   existingCategories: readonly Category[],
@@ -687,7 +694,8 @@ export function buildCategoryMappingDrafts(
  * 確定した口座・カテゴリ解決マップを `RawEvent[]` へ非破壊コピーで適用する
  *
  * - `accountMap` の値が `null` の場合は明示的に「口座なし（`accountId: null`）」を設定する。
- * - `categoryMap` の値が `null` の場合は明示的に未分類（`mappedCategoryId: undefined`・`categoryId: undefined`・`categoryHint: undefined`）とする。
+ * - `categoryMap` の値が `null` の場合は明示的に未分類（`mappedCategoryId:
+ *   undefined`・`categoryId: undefined`・`categoryHint: undefined`）とする。
  */
 export function applyMappingsToRawEvents(
   events: readonly RawEvent[],
@@ -720,11 +728,12 @@ export function applyMappingsToRawEvents(
         const kind: CategoryKind = ev.amount < 0 ? "expense" : "income";
         const fullKey = `${kind}:${normalizeMappingKey(extracted.sourceKey)}`;
         const majorOnlyKey = `${kind}:${normalizeMappingKey(extracted.majorCategory)}`;
-        const matchedKey = categoryMap.has(fullKey)
-          ? fullKey
-          : categoryMap.has(majorOnlyKey)
-            ? majorOnlyKey
-            : null;
+        let matchedKey: string | null = null;
+        if (categoryMap.has(fullKey)) {
+          matchedKey = fullKey;
+        } else if (categoryMap.has(majorOnlyKey)) {
+          matchedKey = majorOnlyKey;
+        }
         if (matchedKey) {
           const resolvedCatId = categoryMap.get(matchedKey);
           if (resolvedCatId) {

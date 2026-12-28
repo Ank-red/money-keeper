@@ -1,8 +1,8 @@
 /**
  * MoneyKeeper 共通コネクター契約・取り込みパイプライン型定義
  *
- * CSV・公開 API・FeliCa・OCR・メール等のすべての外部データ取得処理を
- * 共通の `RawEvent[]` 出力境界へ統一し、既存の `reconciler.ts` へ合流させる。
+ * CSV・公開 API・FeliCa・OCR・メール等のすべての外部データ取得処理を 共通の `RawEvent[]` 出力境界へ統一し、既存の
+ * `reconciler.ts` へ合流させる。
  */
 
 import type { ImporterDiscardItem } from "./importerTypes";
@@ -91,9 +91,7 @@ export interface DataConnector<
   ): Promise<ConnectorResult> | ConnectorResult;
 }
 
-/**
- * コネクター出力の `RawEvent[]` を既存の `reconciler.ts` パイプラインでプレビュー評価する
- */
+/** コネクター出力の `RawEvent[]` を既存の `reconciler.ts` パイプラインでプレビュー評価する */
 export function buildConnectorImportPreview(
   result: ConnectorResult,
   existingTransactions: readonly Transaction[],
@@ -108,9 +106,7 @@ export function buildConnectorImportPreview(
   );
 }
 
-/**
- * 既存口座一覧に存在しない `suggestedAccounts` を抽出し、補完対象のみ返す
- */
+/** 既存口座一覧に存在しない `suggestedAccounts` を抽出し、補完対象のみ返す */
 export function filterMissingSuggestedAccounts(
   suggested: readonly SuggestedAccount[],
   existingAccounts: readonly Account[],
@@ -140,9 +136,7 @@ export function filterMissingSuggestedAccounts(
   return missing;
 }
 
-/**
- * 既存カテゴリー一覧に存在しない `suggestedCategories` を抽出し、補完対象のみ返す
- */
+/** 既存カテゴリー一覧に存在しない `suggestedCategories` を抽出し、補完対象のみ返す */
 export function filterMissingSuggestedCategories(
   suggested: readonly SuggestedCategory[],
   existingCategories: readonly Category[],

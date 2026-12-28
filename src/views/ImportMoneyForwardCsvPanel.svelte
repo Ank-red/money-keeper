@@ -1,7 +1,6 @@
 <script lang="ts">
   /** MoneyForward ME 互換 CSV インポートおよびローカルフォルダ差分同期パネル */
   import { onMount } from "svelte";
-  import ImportMoneyForwardMappingCard from "./ImportMoneyForwardMappingCard.svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
@@ -37,6 +36,7 @@
     CategoryMappingAction,
   } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
+  import ImportMoneyForwardMappingCard from "./ImportMoneyForwardMappingCard.svelte";
 
   interface Props {
     defaultAccountId?: string;
@@ -713,22 +713,22 @@
   .drop-zone {
     display: flex;
     flex-direction: column;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     gap: 0.6rem;
     padding: 1.5rem 1rem;
+    text-align: center;
+    background-color: var(--surface-container-low);
     border: 2px dashed var(--outline-variant);
     border-radius: 0.875rem;
-    background-color: var(--surface-container-low);
-    text-align: center;
     transition:
       border-color 0.15s ease,
       background-color 0.15s ease;
   }
 
   .drop-zone.dragging {
-    border-color: var(--primary);
     background-color: var(--primary-container);
+    border-color: var(--primary);
   }
 
   .hidden-input {
@@ -737,15 +737,15 @@
 
   .folder-sync-box {
     padding: 0.75rem 1rem;
-    border-radius: 0.75rem;
     background-color: var(--surface-container-low);
+    border-radius: 0.75rem;
   }
 
   .folder-sync-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.75rem;
   }
 

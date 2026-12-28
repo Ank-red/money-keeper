@@ -51,6 +51,9 @@ export default defineConfig(({ mode }) => {
       ...legacyDefines,
     },
     base: "/",
+    css: {
+      transformer: "lightningcss",
+    },
     build: {
       outDir: "dist",
       emptyOutDir: true,
@@ -68,9 +71,7 @@ export default defineConfig(({ mode }) => {
         meta: baseMeta,
         replacements: legacyMeta,
       }),
-      svelte({
-        configFile: resolve(import.meta.dirname, "svelte.config.ts"),
-      }),
+      svelte(),
       VitePWA({
         injectRegister: "inline",
         registerType: "autoUpdate",

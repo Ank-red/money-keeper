@@ -66,14 +66,14 @@
   }
 
   .raw-events-list {
-    border-radius: 0.65rem;
     overflow: hidden;
+    border-radius: 0.65rem;
   }
 
   .raw-event-row {
     display: flex;
-    align-items: flex-start;
     justify-content: space-between;
+    align-items: flex-start;
     gap: 0.75rem;
     padding: 0.55rem 0.75rem;
     border-bottom: 1px solid var(--outline-variant);
@@ -89,13 +89,13 @@
   }
 
   .raw-event-amount {
-    white-space: nowrap;
     flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .ext-id {
-    opacity: 0.65;
     font-family: monospace;
+    opacity: 0.65;
   }
 
   .chip.tiny {

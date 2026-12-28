@@ -1,6 +1,4 @@
-/**
- * SPA ルーティング用の純粋なパス正規化・解決ユーティリティ
- */
+/** SPA ルーティング用の純粋なパス正規化・解決ユーティリティ */
 
 /** ベースパス文字列を先頭・末尾スラッシュ付きに正規化する */
 export function normalizeBasePath(basePath: string): string {

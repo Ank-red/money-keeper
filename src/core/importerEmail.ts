@@ -2,10 +2,10 @@
  * 非実行ローカル明細メールパーサー（`.eml` / テキスト対応）
  *
  * 【セキュリティ不変条件】
+ *
  * - HTML パートは `DOMParser`・`innerHTML`・`<iframe>` 等を一切使用せず、
  *   純粋な文字列レベルのタグ除去とテキスト抽出のみを行う。
- * - OTP（ワンタイムパスワード）・セキュリティ警告・メルマガ・非決済メールは
- *   家計簿へ一切取り込まず、安全に破棄（`discarded` へ分類）する。
+ * - OTP（ワンタイムパスワード）・セキュリティ警告・メルマガ・非決済メールは 家計簿へ一切取り込まず、安全に破棄（`discarded` へ分類）する。
  */
 
 import { normalizeCsvDate, parseCsvAmount } from "./importerCsv";
@@ -42,9 +42,7 @@ const HTML_ENTITY_MAP: Record<string, string> = {
   yen: "¥",
 };
 
-/**
- * HTML 文字列を一切 DOM 実行せず、安全にプレーンテキストへ変換する
- */
+/** HTML 文字列を一切 DOM 実行せず、安全にプレーンテキストへ変換する */
 export function extractTextFromHtmlSafely(html: string): string {
   if (typeof html !== "string" || html.length === 0) {
     return "";
@@ -273,9 +271,7 @@ function collectTextParts(
   }
 }
 
-/**
- * `.eml` またはプレーンテキストのメールをパースする（HTML は非実行テキスト抽出のみ）
- */
+/** `.eml` またはプレーンテキストのメールをパースする（HTML は非実行テキスト抽出のみ） */
 function parseRawEmailMessage(rawInput: string): ParsedEmailMessage {
   const trimmed = rawInput.trim();
   const hasMailHeaders =
@@ -478,9 +474,7 @@ function buildEmailExternalId(
   return `email:${date}:${amount}:${safePayee}:${safeSubject}`;
 }
 
-/**
- * パース済みメールが決済明細かどうかを判定し、非決済メールを破棄または明細抽出を行う
- */
+/** パース済みメールが決済明細かどうかを判定し、非決済メールを破棄または明細抽出を行う */
 function evaluateParsedEmail(
   msg: ParsedEmailMessage,
   now: string = new Date().toISOString(),

@@ -1,8 +1,8 @@
 /**
  * カスタム CSS サニタイザ
  *
- * 実装本体は `@ankred/toolkit-dev/sanitizeCss` へ統合済み。
- * 既存呼び出し元・テスト互換の `CssSanitizeResult` 形式でラップして再公開する。
+ * 実装本体は `@ankred/toolkit-dev/sanitizeCss` へ統合済み。 既存呼び出し元・テスト互換の
+ * `CssSanitizeResult` 形式でラップして再公開する。
  */
 
 import {
@@ -20,9 +20,7 @@ export interface CssSanitizeResult {
   warnings: string[];
 }
 
-/**
- * ユーザー入力またはバックアップ復元された CSS から危険構文を除去して返す
- */
+/** ユーザー入力またはバックアップ復元された CSS から危険構文を除去して返す */
 export function sanitizeCustomCss(rawCss: string): CssSanitizeResult {
   const report = inspectCustomCss(rawCss, {
     maxLength: MAX_CUSTOM_CSS_LENGTH,

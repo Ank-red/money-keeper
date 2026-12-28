@@ -1,8 +1,8 @@
 /**
  * MoneyKeeper 全件 JSON バックアップ＆バリデーション付きアトミック復元
  *
- * 全 Dexie テーブルをスキーマバージョン付き JSON としてエクスポートし、
- * 復元時は事前の厳格検証に通った場合のみ単一 RW トランザクションで置換する。
+ * 全 Dexie テーブルをスキーマバージョン付き JSON としてエクスポートし、 復元時は事前の厳格検証に通った場合のみ単一 RW
+ * トランザクションで置換する。
  */
 
 import {
@@ -113,9 +113,7 @@ export function createBackupPayload(
   };
 }
 
-/**
- * 全テーブルデータを整形済み JSON 文字列へシリアライズする
- */
+/** 全テーブルデータを整形済み JSON 文字列へシリアライズする */
 export function serializeBackupJson(
   data: MoneyKeeperBackupData,
   now: string = new Date().toISOString(),
@@ -216,9 +214,7 @@ export function summarizeBackupCounts(
   };
 }
 
-/**
- * Dexie データベースの全テーブルを読み取り整合スナップショットとして JSON 出力する
- */
+/** Dexie データベースの全テーブルを読み取り整合スナップショットとして JSON 出力する */
 export async function exportDatabaseBackup(
   database: MoneyKeeperDatabase,
 ): Promise<string> {
@@ -275,9 +271,7 @@ export async function exportDatabaseBackup(
   return serializeBackupJson(snapshot);
 }
 
-/**
- * バックアップ JSON を検証し、単一 RW トランザクション内で全テーブルをアトミックに復元する
- */
+/** バックアップ JSON を検証し、単一 RW トランザクション内で全テーブルをアトミックに復元する */
 export async function importDatabaseBackup(
   database: MoneyKeeperDatabase,
   jsonText: string,

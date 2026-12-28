@@ -1,6 +1,4 @@
-/**
- * 非破壊名寄せエンジンの重複統合および振替ペア・多段振替・片側振替ステージ（Step 1 / 3 / 6 / 7 / 8）
- */
+/** 非破壊名寄せエンジンの重複統合および振替ペア・多段振替・片側振替ステージ（Step 1 / 3 / 6 / 7 / 8） */
 
 import {
   appendUniqueViaAccounts,
@@ -431,11 +429,12 @@ function mergeTwoTransferHops(
     mergedPayee,
     pickRicherString(current.description, nextHop.description),
   );
-  const mergedDesc = baseDesc.includes(viaNote)
-    ? baseDesc
-    : baseDesc
-      ? `${baseDesc}（${viaNote}）`
-      : viaNote;
+  let mergedDesc = viaNote;
+  if (baseDesc.includes(viaNote)) {
+    mergedDesc = baseDesc;
+  } else if (baseDesc) {
+    mergedDesc = `${baseDesc}（${viaNote}）`;
+  }
   const nextDate = current.date <= nextHop.date ? current.date : nextHop.date;
 
   return {

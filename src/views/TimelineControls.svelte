@@ -208,16 +208,16 @@
 
 <style>
   .month-bar-row {
-    gap: 0.75rem;
     align-items: center;
+    gap: 0.75rem;
   }
 
   .month-input {
+    padding: 0.35rem 0.65rem;
+    color: var(--on-surface);
+    background: var(--surface);
     border: 1px solid var(--outline-variant);
     border-radius: 0.5rem;
-    padding: 0.35rem 0.65rem;
-    background: var(--surface);
-    color: var(--on-surface);
   }
 
   .month-chips {
@@ -225,8 +225,8 @@
   }
 
   .filter-footer {
-    gap: 0.75rem;
     align-items: center;
+    gap: 0.75rem;
   }
 
   .merge-bar {

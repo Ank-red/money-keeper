@@ -1,6 +1,4 @@
-/**
- * 非破壊名寄せエンジンの通過枠 3 段チャージおよび決済引き落とし連鎖ステージ（Step 2 / 5）
- */
+/** 非破壊名寄せエンジンの通過枠 3 段チャージおよび決済引き落とし連鎖ステージ（Step 2 / 5） */
 
 import {
   appendUniqueViaAccounts,
@@ -132,11 +130,7 @@ function buildPassthroughChargeTransfer(
       srcOut.description,
     ),
   );
-  const mergedDesc = baseDesc.includes(viaNote)
-    ? baseDesc
-    : baseDesc
-      ? `${baseDesc}（${viaNote}）`
-      : viaNote;
+  const mergedDesc = formatDescriptionWithViaNote(baseDesc, viaNote);
   const earliestDate = [srcOut.date, midOut.date, targetIn.date].sort()[0];
 
   return {
@@ -164,6 +158,23 @@ function buildPassthroughChargeTransfer(
   };
 }
 
+function formatDescriptionWithViaNote(
+  baseDesc: string,
+  viaNote: string,
+): string {
+  if (baseDesc.includes(viaNote)) {
+    return baseDesc;
+  }
+  return baseDesc ? `${baseDesc}（${viaNote}）` : viaNote;
+}
+
+function computeDetailWithdrawalPriority(
+  isExactLinkedTarget: boolean,
+  isRealAccount: boolean,
+): number {
+  if (isExactLinkedTarget) return 3;
+  return isRealAccount ? 2 : 1;
+}
 /** Step 2: 通過枠（`isPassthrough`）経由の 3 段チャージチェーン統合 */
 export function runStep2PassthroughCharge(
   input: Transaction[],
@@ -272,7 +283,10 @@ function findBestDetailWithdrawalIndex(
     const diff = diffDaysFromMs(expMeta.dateMs, wMeta.dateMs);
     if (diff > params.maxWindow) continue;
 
-    const priority = isExactLinkedTarget ? 3 : wMeta.isRealAccount ? 2 : 1;
+    const priority = computeDetailWithdrawalPriority(
+      isExactLinkedTarget,
+      wMeta.isRealAccount,
+    );
     if (
       priority > bestPriority ||
       (priority === bestPriority && diff < bestDiff)
@@ -336,6 +350,107 @@ function collectMatchedDetailWithdrawals(
   return matchedWithdrawals;
 }
 
+function buildStep5AmountBuckets(
+  working: readonly Transaction[],
+  metaList: readonly TxStepMeta[],
+): {
+  withdrawalBuckets: Map<number, number[]>;
+  incomeBuckets: Map<number, number[]>;
+} {
+  const withdrawalBuckets = new Map<number, number[]>();
+  const incomeBuckets = new Map<number, number[]>();
+
+  for (let i = 0; i < working.length; i++) {
+    const tx = working[i];
+    const meta = metaList[i];
+    if (tx.skipAutoReconcile || tx.amount <= 0) continue;
+    if (tx.type === "income") {
+      const incBucket = incomeBuckets.get(meta.absAmount) ?? [];
+      incBucket.push(i);
+      incomeBuckets.set(meta.absAmount, incBucket);
+    }
+    if (
+      tx.type !== "transfer" &&
+      meta.signedAmount < 0 &&
+      (meta.isMfTransfer || meta.isRealAccount)
+    ) {
+      const wBucket = withdrawalBuckets.get(meta.absAmount) ?? [];
+      wBucket.push(i);
+      withdrawalBuckets.set(meta.absAmount, wBucket);
+    }
+  }
+  return { withdrawalBuckets, incomeBuckets };
+}
+
+function hasCompetingStep5Income(params: {
+  exp: Transaction;
+  expMeta: TxStepMeta;
+  candidateIncomes: readonly number[];
+  working: readonly Transaction[];
+  metaList: readonly TxStepMeta[];
+  ctx: ReconcileContext;
+}): boolean {
+  const { exp, expMeta, candidateIncomes, working, metaList, ctx } = params;
+  return candidateIncomes.some((incIdx) => {
+    const inc = working[incIdx];
+    return (
+      inc.accountId !== exp.accountId &&
+      diffDaysFromMs(expMeta.dateMs, metaList[incIdx].dateMs) <=
+        ctx.dateWindowDays &&
+      hasTransferHint(exp, inc, ctx.accountsById, ctx.keywords)
+    );
+  });
+}
+
+function buildStep5MergedExpense(params: {
+  exp: Transaction;
+  matchedWithdrawals: readonly number[];
+  working: readonly Transaction[];
+  metaList: readonly TxStepMeta[];
+  ctx: ReconcileContext;
+}): Transaction {
+  const { exp, matchedWithdrawals, working, metaList, ctx } = params;
+  const realWIdx = matchedWithdrawals.find(
+    (idx) => metaList[idx].isRealAccount,
+  );
+  const primaryW =
+    realWIdx !== undefined
+      ? working[realWIdx]
+      : working[matchedWithdrawals[matchedWithdrawals.length - 1]];
+  const wTxs = matchedWithdrawals.map((idx) => working[idx]);
+  const resolvedAccountId = primaryW.accountId ?? exp.accountId;
+  const primaryAccountName = resolvedAccountId
+    ? (ctx.accountsById.get(resolvedAccountId)?.name ?? "")
+    : "";
+
+  const rawViaNames = [
+    ...wTxs.map((w) =>
+      getTxAccountDisplayName(w, ctx.accountsById, ctx.rawEventsById),
+    ),
+    getTxAccountDisplayName(exp, ctx.accountsById, ctx.rawEventsById),
+  ];
+  const viaNames = filterViaAccountsForDisplay(primaryAccountName, rawViaNames);
+
+  return {
+    ...exp,
+    accountId: resolvedAccountId,
+    rawEventIds: combineUniqueIds(
+      exp.rawEventIds,
+      ...wTxs.map((w) => w.rawEventIds),
+    ),
+    reconciliationKind: "transfer_chain",
+    reconciliationMeta: {
+      ...exp.reconciliationMeta,
+      viaAccounts: appendUniqueViaAccounts(
+        exp.reconciliationMeta?.viaAccounts,
+        viaNames,
+      ),
+      pattern: exp.reconciliationMeta?.pattern ?? "debit_chain",
+    },
+    updatedAt: ctx.now,
+  };
+}
+
 /** Step 5: `linkBehavior: "merge_detail"` / 通過枠口座の決済引き落とし連鎖統合 */
 export function runStep5MergeDetailChain(
   input: Transaction[],
@@ -349,29 +464,10 @@ export function runStep5MergeDetailChain(
     ctx.accountCategoriesById,
   );
   const consumedWithdrawals = new Set<number>();
-  const withdrawalBuckets = new Map<number, number[]>();
-  const incomeBuckets = new Map<number, number[]>();
-
-  for (let i = 0; i < working.length; i++) {
-    const tx = working[i];
-    const meta = metaList[i];
-    if (!tx.skipAutoReconcile && tx.type === "income" && tx.amount > 0) {
-      const incBucket = incomeBuckets.get(meta.absAmount) ?? [];
-      incBucket.push(i);
-      incomeBuckets.set(meta.absAmount, incBucket);
-    }
-    if (
-      !tx.skipAutoReconcile &&
-      tx.type !== "transfer" &&
-      meta.signedAmount < 0 &&
-      tx.amount > 0 &&
-      (meta.isMfTransfer || meta.isRealAccount)
-    ) {
-      const wBucket = withdrawalBuckets.get(meta.absAmount) ?? [];
-      wBucket.push(i);
-      withdrawalBuckets.set(meta.absAmount, wBucket);
-    }
-  }
+  const { withdrawalBuckets, incomeBuckets } = buildStep5AmountBuckets(
+    working,
+    metaList,
+  );
 
   let mergedCount = 0;
   for (let i = 0; i < working.length; i++) {
@@ -381,25 +477,25 @@ export function runStep5MergeDetailChain(
       exp.skipAutoReconcile ||
       exp.type !== "expense" ||
       exp.amount <= 0 ||
-      expMeta.isMfTransfer
+      expMeta.isMfTransfer ||
+      (!expMeta.isPassthrough && exp.accountId !== null)
     ) {
-      continue;
-    }
-    if (!expMeta.isPassthrough && exp.accountId !== null) {
       continue;
     }
 
     const candidateIncomes = incomeBuckets.get(expMeta.absAmount) ?? [];
-    const hasCompetingIncome = candidateIncomes.some((incIdx) => {
-      const inc = working[incIdx];
-      return (
-        inc.accountId !== exp.accountId &&
-        diffDaysFromMs(expMeta.dateMs, metaList[incIdx].dateMs) <=
-          ctx.dateWindowDays &&
-        hasTransferHint(exp, inc, ctx.accountsById, ctx.keywords)
-      );
-    });
-    if (hasCompetingIncome) continue;
+    if (
+      hasCompetingStep5Income({
+        exp,
+        expMeta,
+        candidateIncomes,
+        working,
+        metaList,
+        ctx,
+      })
+    ) {
+      continue;
+    }
 
     const candidateWithdrawals = withdrawalBuckets.get(expMeta.absAmount);
     if (!candidateWithdrawals || candidateWithdrawals.length === 0) continue;
@@ -416,48 +512,13 @@ export function runStep5MergeDetailChain(
     );
     if (matchedWithdrawals.length === 0) continue;
 
-    const realWIdx = matchedWithdrawals.find(
-      (idx) => metaList[idx].isRealAccount,
-    );
-    const primaryW =
-      realWIdx !== undefined
-        ? working[realWIdx]
-        : working[matchedWithdrawals[matchedWithdrawals.length - 1]];
-    const wTxs = matchedWithdrawals.map((idx) => working[idx]);
-    const resolvedAccountId = primaryW.accountId ?? exp.accountId;
-    const primaryAccountName = resolvedAccountId
-      ? (ctx.accountsById.get(resolvedAccountId)?.name ?? "")
-      : "";
-
-    const rawViaNames = [
-      ...wTxs.map((w) =>
-        getTxAccountDisplayName(w, ctx.accountsById, ctx.rawEventsById),
-      ),
-      getTxAccountDisplayName(exp, ctx.accountsById, ctx.rawEventsById),
-    ];
-    const viaNames = filterViaAccountsForDisplay(
-      primaryAccountName,
-      rawViaNames,
-    );
-
-    working[i] = {
-      ...exp,
-      accountId: resolvedAccountId,
-      rawEventIds: combineUniqueIds(
-        exp.rawEventIds,
-        ...wTxs.map((w) => w.rawEventIds),
-      ),
-      reconciliationKind: "transfer_chain",
-      reconciliationMeta: {
-        ...exp.reconciliationMeta,
-        viaAccounts: appendUniqueViaAccounts(
-          exp.reconciliationMeta?.viaAccounts,
-          viaNames,
-        ),
-        pattern: exp.reconciliationMeta?.pattern ?? "debit_chain",
-      },
-      updatedAt: ctx.now,
-    };
+    working[i] = buildStep5MergedExpense({
+      exp,
+      matchedWithdrawals,
+      working,
+      metaList,
+      ctx,
+    });
     mergedCount += 1;
   }
 

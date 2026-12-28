@@ -173,31 +173,31 @@
     inset: 0;
     z-index: 200;
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     padding: 1.25rem;
     background-color: var(--surface);
   }
 
   .pin-lock-card {
-    inline-size: min(92vw, 25rem);
     display: flex;
     flex-direction: column;
     align-items: center;
-    text-align: center;
     gap: 0.875rem;
+    inline-size: min(92vw, 25rem);
     padding: 2rem 1.5rem;
+    text-align: center;
   }
 
   .pin-lock-icon {
     display: inline-flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     inline-size: 4rem;
     block-size: 4rem;
-    border-radius: 50%;
-    background-color: var(--primary-container);
     color: var(--on-primary-container);
+    background-color: var(--primary-container);
+    border-radius: 50%;
   }
 
   .pin-lock-subtitle {
@@ -206,17 +206,17 @@
   }
 
   .pin-lock-form {
-    inline-size: 100%;
     display: flex;
     flex-direction: column;
     gap: 0.875rem;
+    inline-size: 100%;
     margin-block-start: 0.5rem;
   }
 
   .pin-lock-error {
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     gap: 0.4rem;
     font-size: 0.875rem;
   }

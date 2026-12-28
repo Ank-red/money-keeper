@@ -2,8 +2,7 @@
  * ルーター現在パス状態管理・軽量 SPA ルータ（Svelte 5 Runes）
  *
  * `popstate` および `history.pushState` / `history.replaceState` に連動して
- * アクティブパスをリアクティブに同期し、ベースパス対応のナビゲーションと
- * リンクアクションを提供する。
+ * アクティブパスをリアクティブに同期し、ベースパス対応のナビゲーションと リンクアクションを提供する。
  */
 
 import {
@@ -26,9 +25,7 @@ interface ViewTransitionCapableDocument {
   startViewTransition?: (updateCallback: () => void) => unknown;
 }
 
-/**
- * ユーザーの動き軽減設定を考慮し、対応ブラウザで View Transitions API を用いて DOM 更新を実行する
- */
+/** ユーザーの動き軽減設定を考慮し、対応ブラウザで View Transitions API を用いて DOM 更新を実行する */
 function runWithViewTransition(update: () => void): void {
   if (typeof document === "undefined" || typeof window === "undefined") {
     update();
@@ -75,9 +72,7 @@ class RouterState {
     this.currentPath = getCurrentNormalizedPath(this.basePath);
   }
 
-  /**
-   * ブラウザ履歴の遷移監視を開始する（重複呼び出し安全）
-   */
+  /** ブラウザ履歴の遷移監視を開始する（重複呼び出し安全） */
   init(): () => void {
     if (typeof window === "undefined") {
       return () => {};
@@ -141,9 +136,7 @@ class RouterState {
     return resolveRouteHref(this.basePath, targetPath);
   }
 
-  /**
-   * 指定された相対ルートパスへ SPA 遷移する
-   */
+  /** 指定された相対ルートパスへ SPA 遷移する */
   navigate(targetPath: string, options: NavigateOptions = {}): void {
     if (typeof window === "undefined") {
       this.currentPath = normalizeRoutePath(targetPath);
@@ -177,9 +170,7 @@ class RouterState {
     }
   }
 
-  /**
-   * 指定されたターゲットパスが現在のアクティブページかを判定する
-   */
+  /** 指定されたターゲットパスが現在のアクティブページかを判定する */
   isActive(targetPath: string): boolean {
     return isRoutePathActive(this.currentPath, targetPath);
   }
@@ -188,9 +179,7 @@ class RouterState {
 /** アプリ全体で共有するルータ状態インスタンス */
 export const routerState = new RouterState();
 
-/**
- * `<a>` 要素をベースパス対応の SPA リンクへ変換する Svelte アクション
- */
+/** `<a>` 要素をベースパス対応の SPA リンクへ変換する Svelte アクション */
 export function routeLink(
   node: HTMLAnchorElement,
   routePath?: string,

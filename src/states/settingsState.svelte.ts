@@ -1,8 +1,8 @@
 /**
  * アプリ設定状態管理（Svelte 5 Runes）
  *
- * テーマカラー・テーマモード（`auto | light | dark`）・動きの軽減（`auto | on | off`）・
- * サニタイズ済みカスタム CSS・メニューレイアウト設定・PBKDF2 PIN ロックを Dexie v2 に永続化する。
+ * テーマカラー・テーマモード（`auto | light | dark`）・動きの軽減（`auto | on | off`）・ サニタイズ済みカスタム
+ * CSS・メニューレイアウト設定・PBKDF2 PIN ロックを Dexie v2 に永続化する。
  */
 
 import type { CssSanitizeResult } from "../core/cssSanitizer.ts";
@@ -85,13 +85,12 @@ export class SettingsState {
   private readonly nowProvider: () => number;
 
   /** 実際に画面へ適用されているテーマモード（`light` または `dark`） */
-  readonly resolvedThemeMode = $derived<"light" | "dark">(
-    this.themeMode === "auto"
-      ? this.systemPrefersDark
-        ? "dark"
-        : "light"
-      : this.themeMode,
-  );
+  readonly resolvedThemeMode = $derived.by<"light" | "dark">(() => {
+    if (this.themeMode === "auto") {
+      return this.systemPrefersDark ? "dark" : "light";
+    }
+    return this.themeMode;
+  });
 
   /** 実際に画面へ適用されている動き軽減の有効状態 */
   readonly resolvedReducedMotion = $derived<boolean>(
@@ -157,16 +156,12 @@ export class SettingsState {
     );
   }
 
-  /**
-   * 起動時の設定読込エイリアス（`init()` と同一処理）
-   */
+  /** 起動時の設定読込エイリアス（`init()` と同一処理） */
   async load(): Promise<void> {
     await this.init();
   }
 
-  /**
-   * 外部取得した `AppSettings` を厳格検証した上でリアクティブ状態へ適用する
-   */
+  /** 外部取得した `AppSettings` を厳格検証した上でリアクティブ状態へ適用する */
   applySettings(
     rawSettings: Partial<AppSettings> | undefined,
     applyInitialLock: boolean,
@@ -221,8 +216,8 @@ export class SettingsState {
   }
 
   /**
-   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion / customCss）および
-   * OS メディアクエリ監視を初期化する
+   * Dexie から設定を読み込み、DOM（BeerCSS / meta theme-color / reduced-motion /
+   * customCss）および OS メディアクエリ監視を初期化する
    */
   async init(): Promise<void> {
     this.bindMediaListeners();
@@ -296,9 +291,7 @@ export class SettingsState {
     await this.persist();
   }
 
-  /**
-   * カスタム CSS をサニタイズした上で適用・永続化する
-   */
+  /** カスタム CSS をサニタイズした上で適用・永続化する */
   async setCustomCss(rawCss: string): Promise<CssSanitizeResult> {
     const sanitized = sanitizeCustomCss(rawCss);
     this.customCss = sanitized.css;
@@ -307,9 +300,7 @@ export class SettingsState {
     return sanitized;
   }
 
-  /**
-   * カスタムページ一覧の変更をメニューレイアウトへ自動同期する
-   */
+  /** カスタムページ一覧の変更をメニューレイアウトへ自動同期する */
   async syncMenuWithCustomPages(
     customPages: readonly CustomPage[],
     persistIfChanged: boolean = true,
@@ -444,9 +435,7 @@ export class SettingsState {
     await this.persist();
   }
 
-  /**
-   * 暗証番号（PIN）を新規設定する
-   */
+  /** 暗証番号（PIN）を新規設定する */
   async setupPin(newPin: string): Promise<void> {
     if (this.hasPinConfigured) {
       throw new Error(
@@ -463,9 +452,7 @@ export class SettingsState {
     this.syncLightweightCache();
   }
 
-  /**
-   * 現在の PIN を検証した上で新しい PIN へ変更する
-   */
+  /** 現在の PIN を検証した上で新しい PIN へ変更する */
   async changePin(currentPin: string, newPin: string): Promise<boolean> {
     const valid = await this.verifyCurrentPin(currentPin);
     if (!valid) {
@@ -480,9 +467,7 @@ export class SettingsState {
     return true;
   }
 
-  /**
-   * 現在の PIN を検証した上で PIN ロック設定を解除（削除）する
-   */
+  /** 現在の PIN を検証した上で PIN ロック設定を解除（削除）する */
   async disablePin(currentPin: string): Promise<boolean> {
     const valid = await this.verifyCurrentPin(currentPin);
     if (!valid) {
@@ -545,9 +530,7 @@ export class SettingsState {
     return this.getPinLockoutRemainingSeconds(nowMs) > 0;
   }
 
-  /**
-   * バックアップ復元などの機密操作前に現在の PIN を検証する
-   */
+  /** バックアップ復元などの機密操作前に現在の PIN を検証する */
   async verifyPinForSensitiveAction(
     pin: string,
   ): Promise<PinVerificationActionResult> {
@@ -660,7 +643,7 @@ export class SettingsState {
     }
     void ui("mode", this.resolvedThemeMode);
     await ui("theme", this.themeColor);
-    this.updateMetaThemeColor();
+    syncDocumentMetaThemeColor();
   }
 
   private applyReducedMotionToDom(): void {
@@ -690,22 +673,6 @@ export class SettingsState {
     }
     // innerHTML は使わず textContent で安全に CSS のみを注入する
     styleEl.textContent = this.customCss;
-  }
-
-  private updateMetaThemeColor(): void {
-    if (typeof document === "undefined") {
-      return;
-    }
-    const meta = document.querySelector("meta[name=theme-color]");
-    if (!meta) {
-      return;
-    }
-    const surfaceContainer = getComputedStyle(document.body)
-      .getPropertyValue("--surface-container")
-      .trim();
-    if (surfaceContainer) {
-      meta.setAttribute("content", surfaceContainer);
-    }
   }
 
   private syncLightweightCache(): void {
@@ -750,6 +717,22 @@ export class SettingsState {
       updatedAt: new Date().toISOString(),
     };
     await this.persistence.putAppSettings(payload);
+  }
+}
+
+function syncDocumentMetaThemeColor(): void {
+  if (typeof document === "undefined") {
+    return;
+  }
+  const meta = document.querySelector("meta[name=theme-color]");
+  if (!meta) {
+    return;
+  }
+  const surfaceContainer = getComputedStyle(document.body)
+    .getPropertyValue("--surface-container")
+    .trim();
+  if (surfaceContainer) {
+    meta.setAttribute("content", surfaceContainer);
   }
 }
 

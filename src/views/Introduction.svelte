@@ -129,8 +129,8 @@
 
   .intro-cta {
     display: flex;
-    align-items: center;
     justify-content: center;
+    align-items: center;
     padding: 3rem 1.5rem;
   }
 

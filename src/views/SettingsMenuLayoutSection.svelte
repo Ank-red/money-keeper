@@ -82,6 +82,17 @@
     }
   };
 
+  const getCurrentSystemEnabled = (
+    system: "tabBar" | "leftDrawer" | "rightDrawer",
+  ): boolean => {
+    const map = {
+      tabBar: settingsState.menuLayout.enableTabBar,
+      leftDrawer: settingsState.menuLayout.enableLeftDrawer,
+      rightDrawer: settingsState.menuLayout.enableRightDrawer,
+    };
+    return map[system];
+  };
+
   const handleSystemToggle = async (
     system: "tabBar" | "leftDrawer" | "rightDrawer",
     event: Event,
@@ -91,12 +102,7 @@
     try {
       await settingsState.setMenuSystemEnabled(system, target.checked);
     } catch (err) {
-      target.checked =
-        system === "tabBar"
-          ? settingsState.menuLayout.enableTabBar
-          : system === "leftDrawer"
-            ? settingsState.menuLayout.enableLeftDrawer
-            : settingsState.menuLayout.enableRightDrawer;
+      target.checked = getCurrentSystemEnabled(system);
       menuError =
         err instanceof Error
           ? err.message
@@ -363,16 +369,16 @@
   .menu-item-list {
     display: flex;
     flex-direction: column;
+    overflow: hidden;
     border: 1px solid var(--outline-variant);
     border-radius: 0.75rem;
-    overflow: hidden;
   }
 
   .menu-item-row {
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
     justify-content: space-between;
+    align-items: center;
     gap: 0.65rem;
     padding: 0.75rem 0.9rem;
     border-bottom: 1px solid var(--outline-variant);
@@ -384,24 +390,24 @@
 
   .menu-item-meta {
     display: flex;
+    flex: 1 1 15rem;
     flex-direction: column;
     gap: 0.45rem;
-    flex: 1 1 15rem;
     min-inline-size: 0;
   }
 
   .menu-item-head {
-    gap: 0.5rem;
     align-items: center;
+    gap: 0.5rem;
   }
 
   .menu-label-input {
+    inline-size: min(14rem, 100%);
+    padding: 0.25rem 0.5rem;
+    color: var(--on-surface);
+    background: var(--surface);
     border: 1px solid var(--outline-variant);
     border-radius: 0.45rem;
-    padding: 0.25rem 0.5rem;
-    background: var(--surface);
-    color: var(--on-surface);
-    inline-size: min(14rem, 100%);
   }
 
   .menu-toggles {
@@ -410,8 +416,8 @@
   }
 
   .menu-order-buttons {
-    gap: 0.2rem;
     flex-shrink: 0;
+    gap: 0.2rem;
   }
 
   .dimmed {

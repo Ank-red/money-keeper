@@ -1,8 +1,8 @@
 /**
  * オクトパスエナジー日本（Kraken GraphQL API）向けゼロ知識 CORS パススルー中継
  *
- * - 転送先 URL を `https://api.oejp-kraken.energy/v1/graphql/` のみにハードコード固定し、
- *   任意 URL への転送（SSRF）を完全に遮断する。
+ * - 転送先 URL を `https://api.oejp-kraken.energy/v1/graphql/` のみにハードコード固定し、 任意 URL
+ *   への転送（SSRF）を完全に遮断する。
  * - API キー・トークン・リクエスト/レスポンス本文のログ出力およびサーバー永続化は一切行わない。
  */
 

@@ -1,6 +1,4 @@
-/**
- * JSON バックアップ復元時の各テーブル厳格バリデーション・プロトタイプ汚染防御モジュール
- */
+/** JSON バックアップ復元時の各テーブル厳格バリデーション・プロトタイプ汚染防御モジュール */
 
 import {
   FORBIDDEN_OBJECT_KEYS,
@@ -192,13 +190,7 @@ export function validateAccounts(
       )
         ? (entry.linkBehavior as AccountLinkBehavior)
         : "none";
-    const linkedAccountId =
-      entry.linkedAccountId === null
-        ? null
-        : typeof entry.linkedAccountId === "string" &&
-            entry.linkedAccountId.trim().length > 0
-          ? entry.linkedAccountId.trim()
-          : null;
+    const linkedAccountId = parseNullableTrimmedString(entry.linkedAccountId);
     const initialBalance = assertSafeMoneyAmount(
       entry.initialBalance,
       `accounts[${idx}].initialBalance`,
@@ -225,6 +217,26 @@ export function validateAccounts(
   });
 }
 
+function parseNullableTrimmedString(value: unknown): string | null {
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+  return null;
+}
+
+function parseNullableOrOptionalString(
+  value: unknown,
+): string | null | undefined {
+  if (value === null) {
+    return null;
+  }
+  return typeof value === "string" ? value : undefined;
+}
+
+function parseOptionalBoolean(value: unknown): boolean | undefined {
+  return typeof value === "boolean" ? value : undefined;
+}
+
 /** バックアップ内の取引カテゴリ配列を検証・正規化する */
 export function validateCategories(rawList: unknown): Category[] {
   if (!Array.isArray(rawList)) {
@@ -242,12 +254,7 @@ export function validateCategories(rawList: unknown): Category[] {
     ) {
       throw new Error(`categories[${idx}].kind が不正です。`);
     }
-    const parentId =
-      entry.parentId === null
-        ? null
-        : typeof entry.parentId === "string" && entry.parentId.trim().length > 0
-          ? entry.parentId.trim()
-          : null;
+    const parentId = parseNullableTrimmedString(entry.parentId);
     return {
       id,
       name,
@@ -310,12 +317,7 @@ export function validateRawEvents(rawList: unknown): RawEvent[] {
       description:
         typeof entry.description === "string" ? entry.description : "",
       payee: typeof entry.payee === "string" ? entry.payee : undefined,
-      accountId:
-        entry.accountId === null
-          ? null
-          : typeof entry.accountId === "string"
-            ? entry.accountId
-            : undefined,
+      accountId: parseNullableOrOptionalString(entry.accountId),
       payload: safePayload,
     };
   });
@@ -375,12 +377,7 @@ export function validateTransactions(rawList: unknown): Transaction[] {
       type: entry.type as TransactionType,
       amount,
       accountId,
-      toAccountId:
-        entry.toAccountId === null
-          ? null
-          : typeof entry.toAccountId === "string"
-            ? entry.toAccountId
-            : undefined,
+      toAccountId: parseNullableOrOptionalString(entry.toAccountId),
       categoryId:
         typeof entry.categoryId === "string" ? entry.categoryId : undefined,
       subCategory:
@@ -391,16 +388,9 @@ export function validateTransactions(rawList: unknown): Transaction[] {
       rawEventIds,
       reconciliationKind,
       reconciliationMeta,
-      excludeFromSummary:
-        typeof entry.excludeFromSummary === "boolean"
-          ? entry.excludeFromSummary
-          : undefined,
-      userEdited:
-        typeof entry.userEdited === "boolean" ? entry.userEdited : undefined,
-      skipAutoReconcile:
-        typeof entry.skipAutoReconcile === "boolean"
-          ? entry.skipAutoReconcile
-          : undefined,
+      excludeFromSummary: parseOptionalBoolean(entry.excludeFromSummary),
+      userEdited: parseOptionalBoolean(entry.userEdited),
+      skipAutoReconcile: parseOptionalBoolean(entry.skipAutoReconcile),
       createdAt: typeof entry.createdAt === "string" ? entry.createdAt : now,
       updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
     };
@@ -485,7 +475,7 @@ export function validateAppSettings(
         );
       }
     }
-    return sanitizeAppSettings(entry as Partial<AppSettings>, customPages, now);
+    return sanitizeAppSettings(entry, customPages, now);
   });
 }
 
@@ -563,6 +553,77 @@ export function validateCustomPages(
   });
 }
 
+function validateSingleImportMappingRule(
+  entry: unknown,
+  idx: number,
+  now: string,
+): ImportMappingRule {
+  if (!isPlainRecord(entry)) {
+    throw new Error(`importMappingRules[${idx}] の形式が不正です。`);
+  }
+  const id = assertNonEmptyString(entry.id, `importMappingRules[${idx}].id`);
+  const sourceKey = assertNonEmptyString(
+    entry.sourceKey,
+    `importMappingRules[${idx}].sourceKey`,
+  );
+  if (entry.kind !== "account" && entry.kind !== "category") {
+    throw new Error(`importMappingRules[${idx}].kind が不正です。`);
+  }
+  const targetId = parseNullableOrOptionalString(entry.targetId);
+  const icon = typeof entry.icon === "string" ? entry.icon : undefined;
+  const color = typeof entry.color === "string" ? entry.color : undefined;
+  const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : now;
+
+  if (entry.kind === "account") {
+    if (
+      entry.action !== "create" &&
+      entry.action !== "merge" &&
+      entry.action !== "unlinked"
+    ) {
+      throw new Error(`importMappingRules[${idx}].action が不正です。`);
+    }
+    const accountCategoryId =
+      parseNullableTrimmedString(entry.accountCategoryId) ?? undefined;
+    return {
+      id,
+      kind: "account",
+      sourceKey,
+      action: entry.action,
+      targetId,
+      accountCategoryId,
+      icon,
+      color,
+      updatedAt,
+    };
+  }
+
+  if (
+    entry.action !== "merge" &&
+    entry.action !== "custom_name" &&
+    entry.action !== "uncategorized"
+  ) {
+    throw new Error(`importMappingRules[${idx}].action が不正です。`);
+  }
+  const categoryKind =
+    entry.categoryKind === "expense" || entry.categoryKind === "income"
+      ? entry.categoryKind
+      : undefined;
+  const customCategoryName =
+    parseNullableTrimmedString(entry.customCategoryName) ?? undefined;
+  return {
+    id,
+    kind: "category",
+    sourceKey,
+    categoryKind,
+    action: entry.action,
+    targetId,
+    customCategoryName,
+    icon,
+    color,
+    updatedAt,
+  };
+}
+
 /** バックアップ内のインポートマッピングルール配列を検証・正規化する */
 export function validateImportMappingRules(
   rawList: unknown,
@@ -574,82 +635,7 @@ export function validateImportMappingRules(
   if (!Array.isArray(rawList)) {
     throw new Error("importMappingRules テーブルが配列ではありません。");
   }
-  return rawList.map((entry, idx) => {
-    if (!isPlainRecord(entry)) {
-      throw new Error(`importMappingRules[${idx}] の形式が不正です。`);
-    }
-    const id = assertNonEmptyString(entry.id, `importMappingRules[${idx}].id`);
-    const sourceKey = assertNonEmptyString(
-      entry.sourceKey,
-      `importMappingRules[${idx}].sourceKey`,
-    );
-    const kind =
-      entry.kind === "account" || entry.kind === "category" ? entry.kind : null;
-    if (!kind) {
-      throw new Error(`importMappingRules[${idx}].kind が不正です。`);
-    }
-    const targetId =
-      entry.targetId === null
-        ? null
-        : typeof entry.targetId === "string"
-          ? entry.targetId
-          : undefined;
-    const icon = typeof entry.icon === "string" ? entry.icon : undefined;
-    const color = typeof entry.color === "string" ? entry.color : undefined;
-    const updatedAt =
-      typeof entry.updatedAt === "string" ? entry.updatedAt : now;
-    if (kind === "account") {
-      if (
-        entry.action !== "create" &&
-        entry.action !== "merge" &&
-        entry.action !== "unlinked"
-      ) {
-        throw new Error(`importMappingRules[${idx}].action が不正です。`);
-      }
-      const accountCategoryId =
-        typeof entry.accountCategoryId === "string" &&
-        entry.accountCategoryId.trim().length > 0
-          ? entry.accountCategoryId.trim()
-          : undefined;
-      return {
-        id,
-        kind: "account" as const,
-        sourceKey,
-        action: entry.action,
-        targetId,
-        accountCategoryId,
-        icon,
-        color,
-        updatedAt,
-      };
-    }
-    if (
-      entry.action !== "merge" &&
-      entry.action !== "custom_name" &&
-      entry.action !== "uncategorized"
-    ) {
-      throw new Error(`importMappingRules[${idx}].action が不正です。`);
-    }
-    const categoryKind =
-      entry.categoryKind === "expense" || entry.categoryKind === "income"
-        ? entry.categoryKind
-        : undefined;
-    const customCategoryName =
-      typeof entry.customCategoryName === "string" &&
-      entry.customCategoryName.trim().length > 0
-        ? entry.customCategoryName.trim()
-        : undefined;
-    return {
-      id,
-      kind: "category" as const,
-      sourceKey,
-      categoryKind,
-      action: entry.action,
-      targetId,
-      customCategoryName,
-      icon,
-      color,
-      updatedAt,
-    };
-  });
+  return rawList.map((entry, idx) =>
+    validateSingleImportMappingRule(entry, idx, now),
+  );
 }

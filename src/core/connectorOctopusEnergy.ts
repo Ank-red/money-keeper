@@ -2,9 +2,8 @@
  * オクトパスエナジー（Kraken GraphQL API）コネクター
  *
  * 端末ローカルに保持した認証情報を用いて Cloudflare Pages Function の
- * ゼロ知識プロキシ（`/api/proxy/octopus`）経由で電力使用量（30分値・日次集計）と
- * 請求データを取得し、推移確認データと `RawEvent[]` へ変換する。
- * オフライン・ローカル検証向けに JSON ファイル読み込みフォールバックも提供する。
+ * ゼロ知識プロキシ（`/api/proxy/octopus`）経由で電力使用量（30分値・日次集計）と 請求データを取得し、推移確認データと
+ * `RawEvent[]` へ変換する。 オフライン・ローカル検証向けに JSON ファイル読み込みフォールバックも提供する。
  */
 
 import type { ConnectorResult, DataConnector } from "./connectorContract";
@@ -203,6 +202,32 @@ function toScalarString(value: unknown, fallback = ""): string {
   return fallback;
 }
 
+function throwOctopusHttpFailure(params: {
+  status: number;
+  endpoint: string;
+  contentType: string;
+  rawText: string;
+  jsonError?: string;
+}): never {
+  const { status, endpoint, contentType, rawText, jsonError } = params;
+  if (jsonError) {
+    throw new Error(
+      `オクトパスエナジー API 通信エラー（HTTP ${status}）: ${jsonError}`,
+    );
+  }
+  const trimmedStart = rawText.trimStart();
+  if (
+    contentType.toLowerCase().includes("text/html") ||
+    trimmedStart.startsWith("<!") ||
+    trimmedStart.startsWith("<html")
+  ) {
+    throw new Error(
+      `プロキシエンドポイント（${endpoint}）が JSON ではなく HTML を返しました（HTTP ${status}）。ローカルプレビュー環境など Cloudflare Pages Function が動作していない環境では API 連携を利用できません。`,
+    );
+  }
+  throw new Error(`オクトパスエナジー API 通信エラー（HTTP ${status}）`);
+}
+
 async function postOctopusGraphQl<TData>(
   endpoint: string,
   query: string,
@@ -243,23 +268,13 @@ async function postOctopusGraphQl<TData>(
   }
 
   if (!response.ok) {
-    if (json?.error) {
-      throw new Error(
-        `オクトパスエナジー API 通信エラー（HTTP ${response.status}）: ${json.error}`,
-      );
-    }
-    if (
-      contentType.toLowerCase().includes("text/html") ||
-      rawText.trimStart().startsWith("<!") ||
-      rawText.trimStart().startsWith("<html")
-    ) {
-      throw new Error(
-        `プロキシエンドポイント（${endpoint}）が JSON ではなく HTML を返しました（HTTP ${response.status}）。ローカルプレビュー環境など Cloudflare Pages Function が動作していない環境では API 連携を利用できません。`,
-      );
-    }
-    throw new Error(
-      `オクトパスエナジー API 通信エラー（HTTP ${response.status}）`,
-    );
+    throwOctopusHttpFailure({
+      status: response.status,
+      endpoint,
+      contentType,
+      rawText,
+      jsonError: json?.error,
+    });
   }
 
   if (!json || typeof json !== "object") {
@@ -353,9 +368,7 @@ interface RawKrakenAccountPayload {
   };
 }
 
-/**
- * ゼロ知識プロキシ経由でオクトパスエナジー API から電力使用量と請求データを取得する
- */
+/** ゼロ知識プロキシ経由でオクトパスエナジー API から電力使用量と請求データを取得する */
 export async function fetchOctopusEnergyDataset(
   credentials: OctopusApiCredentials,
   fetcher: typeof fetch = fetch,
@@ -437,15 +450,9 @@ export async function fetchOctopusEnergyDataset(
   return dataset;
 }
 
-/** Kraken GraphQL レスポンスを `OctopusEnergyDataset` へ正規化する */
-function normalizeKrakenAccountPayload(
-  payload: RawKrakenAccountPayload,
-  fallbackAccountNumber: string,
-  unitPriceYenPerKwh: number = 31,
-): OctopusEnergyDataset {
-  const account = payload.account;
-  const accountNumber = account?.number || fallbackAccountNumber;
-
+function extractKrakenHalfHourlyReadings(
+  account: RawKrakenAccountPayload["account"],
+): OctopusHalfHourlyReading[] {
   const halfHourlyReadings: OctopusHalfHourlyReading[] = [];
   for (const prop of account?.properties ?? []) {
     for (const point of prop.electricitySupplyPoints ?? []) {
@@ -470,13 +477,17 @@ function normalizeKrakenAccountPayload(
       }
     }
   }
+  return halfHourlyReadings;
+}
 
+function extractKrakenBillRecords(
+  account: RawKrakenAccountPayload["account"],
+  accountNumber: string,
+): OctopusBillRecord[] {
   const bills: OctopusBillRecord[] = [];
   for (const edge of account?.bills?.edges ?? []) {
     const node = edge.node;
-    if (!node) {
-      continue;
-    }
+    if (!node) continue;
     const amount = Number(node.totalCharges?.grossTotal);
     const issuedDate = (node.issuedDate || node.toDate || "").slice(0, 10);
     if (
@@ -498,6 +509,19 @@ function normalizeKrakenAccountPayload(
           : "電気料金請求",
     });
   }
+  return bills;
+}
+
+/** Kraken GraphQL レスポンスを `OctopusEnergyDataset` へ正規化する */
+function normalizeKrakenAccountPayload(
+  payload: RawKrakenAccountPayload,
+  fallbackAccountNumber: string,
+  unitPriceYenPerKwh: number = 31,
+): OctopusEnergyDataset {
+  const account = payload.account;
+  const accountNumber = account?.number || fallbackAccountNumber;
+  const halfHourlyReadings = extractKrakenHalfHourlyReadings(account);
+  const bills = extractKrakenBillRecords(account, accountNumber);
 
   return {
     accountNumber,
@@ -510,9 +534,7 @@ function normalizeKrakenAccountPayload(
   };
 }
 
-/**
- * ローカル検証用 JSON ファイル（Kraken 形式または簡易形式）を `OctopusEnergyDataset` へ変換する
- */
+/** ローカル検証用 JSON ファイル（Kraken 形式または簡易形式）を `OctopusEnergyDataset` へ変換する */
 export function parseOctopusJsonFallback(
   jsonText: string,
   unitPriceYenPerKwh: number = 31,
@@ -545,7 +567,7 @@ export function parseOctopusJsonFallback(
   }
   if ("account" in obj && obj.account && typeof obj.account === "object") {
     return normalizeKrakenAccountPayload(
-      obj as RawKrakenAccountPayload,
+      obj,
       "local-sample",
       unitPriceYenPerKwh,
     );
@@ -651,9 +673,7 @@ export function parseOctopusJsonFallback(
   };
 }
 
-/**
- * オクトパスエナジー コネクター実装
- */
+/** オクトパスエナジー コネクター実装 */
 export const octopusEnergyConnector: DataConnector<
   OctopusEnergyDataset,
   OctopusConnectorOptions
