@@ -397,6 +397,9 @@ export class SettingsState {
       return;
     }
     const [moved] = items.splice(idx, 1);
+    if (!moved) {
+      return;
+    }
     items.splice(targetIdx, 0, moved);
     this.menuLayout = validateAndNormalizeMenuLayout(
       {
@@ -650,7 +653,8 @@ export class SettingsState {
     if (typeof document === "undefined") {
       return;
     }
-    document.documentElement.dataset.reducedMotion = this.resolvedReducedMotion
+    document.documentElement.dataset["reducedMotion"] = this
+      .resolvedReducedMotion
       ? "on"
       : "off";
   }

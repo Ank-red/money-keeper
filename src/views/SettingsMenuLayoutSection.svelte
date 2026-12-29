@@ -2,9 +2,9 @@
   import {
     countActiveSettingsPlacements,
     countEnabledMenuSystems,
-  } from "../core/db";
-  import type { MenuLayoutItem } from "../core/types";
-  import { settingsState } from "../states/settingsState.svelte";
+  } from "../core/db.ts";
+  import type { MenuLayoutItem } from "../core/types.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
 
   let unlockPin = $state("");
   let unlockError = $state<string | null>(null);

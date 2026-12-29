@@ -10,7 +10,7 @@ import {
   constantTimeEqual,
   derivePbkdf2Bytes,
 } from "@ankred/toolkit-dev/crypto";
-import { DEFAULT_PIN_ITERATIONS } from "./types";
+import { DEFAULT_PIN_ITERATIONS } from "./types.ts";
 
 export { constantTimeEqual };
 
@@ -145,17 +145,19 @@ export function parsePinLockoutState(raw: string | null): PinLockoutState {
       return createEmptyPinLockoutState();
     }
     const rec = parsed as Record<string, unknown>;
+    const rawFailed = rec["failedAttempts"];
     const failedAttempts =
-      typeof rec.failedAttempts === "number" &&
-      Number.isInteger(rec.failedAttempts) &&
-      rec.failedAttempts >= 0
-        ? rec.failedAttempts
+      typeof rawFailed === "number" &&
+      Number.isInteger(rawFailed) &&
+      rawFailed >= 0
+        ? rawFailed
         : 0;
+    const rawLockedUntil = rec["lockedUntilMs"];
     const lockedUntilMs =
-      typeof rec.lockedUntilMs === "number" &&
-      Number.isFinite(rec.lockedUntilMs) &&
-      rec.lockedUntilMs >= 0
-        ? rec.lockedUntilMs
+      typeof rawLockedUntil === "number" &&
+      Number.isFinite(rawLockedUntil) &&
+      rawLockedUntil >= 0
+        ? rawLockedUntil
         : 0;
     return { failedAttempts, lockedUntilMs };
   } catch {

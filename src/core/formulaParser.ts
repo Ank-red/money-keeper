@@ -88,7 +88,7 @@ function scanNumberLiteral(
   let i = start;
   let hasDot = false;
   while (i < trimmed.length) {
-    const cur = trimmed[i];
+    const cur = trimmed[i]!;
     if (isDigit(cur)) {
       i += 1;
       continue;
@@ -96,7 +96,7 @@ function scanNumberLiteral(
     if (cur === "." && !hasDot) {
       hasDot = true;
       i += 1;
-      if (i >= trimmed.length || !isDigit(trimmed[i])) {
+      if (i >= trimmed.length || !isDigit(trimmed[i]!)) {
         throw new Error(`小数点の記述が不正です（位置 ${start + 1}）。`);
       }
       continue;
@@ -131,7 +131,7 @@ function tokenizeFormula(formula: string): Token[] {
   let i = 0;
 
   while (i < trimmed.length) {
-    const ch = trimmed[i];
+    const ch = trimmed[i]!;
     if (isWhitespace(ch)) {
       i += 1;
       continue;
@@ -153,7 +153,7 @@ function tokenizeFormula(formula: string): Token[] {
     if (isIdentifierStart(ch)) {
       const start = i;
       i += 1;
-      while (i < trimmed.length && isIdentifierPart(trimmed[i])) {
+      while (i < trimmed.length && isIdentifierPart(trimmed[i]!)) {
         i += 1;
       }
       const ident = trimmed.slice(start, i);
@@ -247,11 +247,11 @@ function applyRoundFunction(args: readonly number[]): number {
   if (args.length < 1 || args.length > 2) {
     throw new Error("ROUND 関数は 1〜2 個の引数を取ります。");
   }
-  const value = args[0];
+  const value = args[0]!;
   if (!Number.isFinite(value)) {
     throw new Error("ROUND 関数の対象値が有限数値ではありません。");
   }
-  const rawDigits = args.length === 2 ? args[1] : 0;
+  const rawDigits = args.length === 2 ? args[1]! : 0;
   if (
     !Number.isFinite(rawDigits) ||
     !Number.isInteger(rawDigits) ||
@@ -318,7 +318,7 @@ function applyAllowedFunction(name: string, args: readonly number[]): number {
       if (args.length !== 1) {
         throw new Error("ABS 関数は引数を 1 つだけ取ります。");
       }
-      return Math.abs(args[0]);
+      return Math.abs(args[0]!);
     }
     case "ROUND":
       return applyRoundFunction(args);
@@ -326,13 +326,13 @@ function applyAllowedFunction(name: string, args: readonly number[]): number {
       if (args.length !== 1) {
         throw new Error("FLOOR 関数は引数を 1 つだけ取ります。");
       }
-      return Math.floor(args[0]);
+      return Math.floor(args[0]!);
     }
     case "CEIL": {
       if (args.length !== 1) {
         throw new Error("CEIL 関数は引数を 1 つだけ取ります。");
       }
-      return Math.ceil(args[0]);
+      return Math.ceil(args[0]!);
     }
     default:
       throw new Error(`許可されていない関数です: ${name}`);
@@ -356,7 +356,7 @@ class FormulaEvaluator {
   evaluate(): number {
     const result = this.parseExpression();
     if (this.index < this.tokens.length) {
-      const unexpected = this.tokens[this.index];
+      const unexpected = this.tokens[this.index]!;
       throw new Error(
         `余分なトークン '${unexpected.value}' があります（位置 ${unexpected.position + 1}）。`,
       );
@@ -385,7 +385,7 @@ class FormulaEvaluator {
   }
 
   private consume(): Token {
-    const token = this.tokens[this.index];
+    const token = this.tokens[this.index]!;
     this.index += 1;
     return token;
   }

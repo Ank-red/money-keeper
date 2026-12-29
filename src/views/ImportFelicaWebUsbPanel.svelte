@@ -1,15 +1,15 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { ConnectorResult } from "../core/connectorContract";
-  import type { FelicaReadSnapshot } from "../core/connectorFelicaWebUsb";
+  import type { ConnectorResult } from "../core/connectorContract.ts";
+  import type { FelicaReadSnapshot } from "../core/connectorFelicaWebUsb.ts";
   import {
     felicaWebUsbConnector,
     isFelicaWebUsbSupported,
     parseFelicaHexDump,
     readFelicaViaWebUsb,
-  } from "../core/connectorFelicaWebUsb";
-  import type { FelicaCardType } from "../core/importerTypes";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  } from "../core/connectorFelicaWebUsb.ts";
+  import type { FelicaCardType } from "../core/importerTypes.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   interface Props {
     defaultAccountId?: string;

@@ -6,9 +6,9 @@
  * `RawEvent[]` へ変換する。 オフライン・ローカル検証向けに JSON ファイル読み込みフォールバックも提供する。
  */
 
-import type { ConnectorResult, DataConnector } from "./connectorContract";
-import type { ImporterDiscardItem } from "./importerTypes";
-import type { RawEvent } from "./types";
+import type { ConnectorResult, DataConnector } from "./connectorContract.ts";
+import type { ImporterDiscardItem } from "./importerTypes.ts";
+import type { RawEvent } from "./types.ts";
 
 /** 既定のゼロ知識 CORS プロキシパス */
 const DEFAULT_OCTOPUS_PROXY_ENDPOINT = "/api/proxy/octopus";
@@ -239,7 +239,7 @@ async function postOctopusGraphQl<TData>(
     "Content-Type": "application/json",
   };
   if (options.token) {
-    headers.Authorization = formatOctopusAuthHeader(options.token);
+    headers["Authorization"] = formatOctopusAuthHeader(options.token);
   }
 
   let response: Response;
@@ -381,10 +381,10 @@ export async function fetchOctopusEnergyDataset(
 
   const tokenInput: Record<string, string> = {};
   if (credentials.apiKey?.trim()) {
-    tokenInput.APIKey = credentials.apiKey.trim();
+    tokenInput["APIKey"] = credentials.apiKey.trim();
   } else if (credentials.email?.trim() && credentials.password) {
-    tokenInput.email = credentials.email.trim();
-    tokenInput.password = credentials.password;
+    tokenInput["email"] = credentials.email.trim();
+    tokenInput["password"] = credentials.password;
   } else {
     throw new Error(
       "API キー、またはメールアドレスとパスワードを入力してください。",
@@ -555,8 +555,9 @@ export function parseOctopusJsonFallback(
   const obj = parsed as Record<string, unknown>;
 
   // Kraken GraphQL レスポンス形式（{ data: { account: ... } } または { account: ... }）
-  if ("data" in obj && obj.data && typeof obj.data === "object") {
-    const dataObj = obj.data as RawKrakenAccountPayload;
+  const rawData = obj["data"];
+  if (rawData && typeof rawData === "object") {
+    const dataObj = rawData as RawKrakenAccountPayload;
     if (dataObj.account) {
       return normalizeKrakenAccountPayload(
         dataObj,
@@ -565,7 +566,8 @@ export function parseOctopusJsonFallback(
       );
     }
   }
-  if ("account" in obj && obj.account && typeof obj.account === "object") {
+  const rawAccount = obj["account"];
+  if (rawAccount && typeof rawAccount === "object") {
     return normalizeKrakenAccountPayload(
       obj,
       "local-sample",
@@ -574,28 +576,30 @@ export function parseOctopusJsonFallback(
   }
 
   // 簡易ローカル JSON 形式（{ accountNumber, halfHourlyReadings, dailyUsages, bills }）
+  const rawAccountNumber = obj["accountNumber"];
   const accountNumber =
-    typeof obj.accountNumber === "string" && obj.accountNumber.trim()
-      ? obj.accountNumber.trim()
+    typeof rawAccountNumber === "string" && rawAccountNumber.trim()
+      ? rawAccountNumber.trim()
       : "local-sample";
 
+  const rawHalfHourly = obj["halfHourlyReadings"];
   const halfHourlyReadings: OctopusHalfHourlyReading[] = Array.isArray(
-    obj.halfHourlyReadings,
+    rawHalfHourly,
   )
-    ? obj.halfHourlyReadings
+    ? rawHalfHourly
         .filter((item): item is Record<string, unknown> =>
           Boolean(item && typeof item === "object"),
         )
         .map((item) => {
-          const startAt = toScalarString(item.startAt);
+          const startAt = toScalarString(item["startAt"]);
+          const rawCostYen = item["costYen"];
           return {
             startAt,
-            endAt: toScalarString(item.endAt, startAt),
-            kwh: Number(item.kwh ?? item.value ?? 0),
+            endAt: toScalarString(item["endAt"], startAt),
+            kwh: Number(item["kwh"] ?? item["value"] ?? 0),
             costYen:
-              item.costYen !== undefined &&
-              Number.isFinite(Number(item.costYen))
-                ? Number(item.costYen)
+              rawCostYen !== undefined && Number.isFinite(Number(rawCostYen))
+                ? Number(rawCostYen)
                 : undefined,
           };
         })
@@ -604,21 +608,23 @@ export function parseOctopusJsonFallback(
         )
     : [];
 
-  let dailyUsages: OctopusDailyUsage[] = Array.isArray(obj.dailyUsages)
-    ? obj.dailyUsages
+  const rawDailyUsages = obj["dailyUsages"];
+  let dailyUsages: OctopusDailyUsage[] = Array.isArray(rawDailyUsages)
+    ? rawDailyUsages
         .filter((item): item is Record<string, unknown> =>
           Boolean(item && typeof item === "object"),
         )
         .map((item) => {
-          const totalKwh = Number(item.totalKwh ?? item.kwh ?? 0);
+          const totalKwh = Number(item["totalKwh"] ?? item["kwh"] ?? 0);
+          const rawEstimated = item["estimatedYen"];
           return {
-            date: toScalarString(item.date).slice(0, 10),
+            date: toScalarString(item["date"]).slice(0, 10),
             totalKwh: Math.round(totalKwh * 100) / 100,
-            readingCount: Number(item.readingCount ?? 48),
+            readingCount: Number(item["readingCount"] ?? 48),
             estimatedYen:
-              item.estimatedYen !== undefined &&
-              Number.isFinite(Number(item.estimatedYen))
-                ? Math.round(Number(item.estimatedYen))
+              rawEstimated !== undefined &&
+              Number.isFinite(Number(rawEstimated))
+                ? Math.round(Number(rawEstimated))
                 : Math.round(totalKwh * unitPriceYenPerKwh),
           };
         })
@@ -632,31 +638,36 @@ export function parseOctopusJsonFallback(
     );
   }
 
-  const bills: OctopusBillRecord[] = Array.isArray(obj.bills)
-    ? obj.bills
+  const rawBills = obj["bills"];
+  const bills: OctopusBillRecord[] = Array.isArray(rawBills)
+    ? rawBills
         .filter((item): item is Record<string, unknown> =>
           Boolean(item && typeof item === "object"),
         )
-        .map((item, idx) => ({
-          id: toScalarString(item.id, `bill-${idx + 1}`),
-          issuedDate: toScalarString(
-            item.issuedDate,
-            toScalarString(item.date),
-          ).slice(0, 10),
-          fromDate:
-            typeof item.fromDate === "string"
-              ? item.fromDate.slice(0, 10)
-              : undefined,
-          toDate:
-            typeof item.toDate === "string"
-              ? item.toDate.slice(0, 10)
-              : undefined,
-          amountYen: Math.round(Number(item.amountYen ?? item.amount ?? 0)),
-          description:
-            typeof item.description === "string"
-              ? item.description
-              : "電気料金請求",
-        }))
+        .map((item, idx) => {
+          const rawFromDate = item["fromDate"];
+          const rawToDate = item["toDate"];
+          const rawDesc = item["description"];
+          return {
+            id: toScalarString(item["id"], `bill-${idx + 1}`),
+            issuedDate: toScalarString(
+              item["issuedDate"],
+              toScalarString(item["date"]),
+            ).slice(0, 10),
+            fromDate:
+              typeof rawFromDate === "string"
+                ? rawFromDate.slice(0, 10)
+                : undefined,
+            toDate:
+              typeof rawToDate === "string"
+                ? rawToDate.slice(0, 10)
+                : undefined,
+            amountYen: Math.round(
+              Number(item["amountYen"] ?? item["amount"] ?? 0),
+            ),
+            description: typeof rawDesc === "string" ? rawDesc : "電気料金請求",
+          };
+        })
         .filter(
           (b) =>
             /^\d{4}-\d{2}-\d{2}$/.test(b.issuedDate) &&

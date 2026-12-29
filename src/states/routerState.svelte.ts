@@ -11,7 +11,7 @@ import {
   normalizeRoutePath,
   resolveRouteHref,
   stripBasePath,
-} from "../core/router";
+} from "../core/router.ts";
 
 /** ナビゲーション時のオプション */
 export interface NavigateOptions {
@@ -32,7 +32,8 @@ function runWithViewTransition(update: () => void): void {
     return;
   }
 
-  const reducedByApp = document.documentElement.dataset.reducedMotion === "on";
+  const reducedByApp =
+    document.documentElement.dataset["reducedMotion"] === "on";
   const reducedByMedia =
     typeof window.matchMedia === "function" &&
     window.matchMedia("(prefers-reduced-motion: reduce)").matches;

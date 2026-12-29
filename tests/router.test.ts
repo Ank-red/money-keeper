@@ -5,7 +5,7 @@ import {
   normalizeRoutePath,
   resolveRouteHref,
   stripBasePath,
-} from "../src/core/router";
+} from "../src/core/router.ts";
 
 describe("router: ベースパス・ルートパス正規化", () => {
   test("ベースパスを先頭・末尾スラッシュ付きに正規化する", () => {

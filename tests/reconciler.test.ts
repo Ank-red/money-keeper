@@ -2,32 +2,32 @@ import { describe, expect, test } from "bun:test";
 import {
   calculateAllAccountBalances,
   calculateMonthlySummary,
-} from "../src/core/balance";
+} from "../src/core/balance.ts";
 import {
   createDefaultAccountCategories,
   createDefaultCategories,
-} from "../src/core/db";
-import { csvImporter } from "../src/core/importerCsv";
+} from "../src/core/db.ts";
+import { csvImporter } from "../src/core/importerCsv.ts";
 import {
   mergeTransactions,
   previewRawEventImport,
   reconcileTransactions,
   splitTransaction,
-} from "../src/core/reconciler";
+} from "../src/core/reconciler.ts";
 import {
   filterViaAccountsForDisplay,
   findOrphanRawEvents,
   rawEventToTransaction,
-} from "../src/core/reconcilerMatching";
+} from "../src/core/reconcilerMatching.ts";
 import {
   collectActiveImportedRawEventKeys,
   isRawEventAlreadyImported,
-} from "../src/core/reconcilerModel";
-import type { Account, RawEvent, Transaction } from "../src/core/types";
+} from "../src/core/reconcilerModel.ts";
+import type { Account, RawEvent, Transaction } from "../src/core/types.ts";
 import {
   DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_CATEGORY_IDS,
-} from "../src/core/types";
+} from "../src/core/types.ts";
 
 const NOW = "2026-12-07T09:00:00.000Z";
 const accountCategories = createDefaultAccountCategories();
@@ -876,7 +876,7 @@ describe("Task C: 振替・デビット連鎖 4 パターン自動統合と 1 �
       now: NOW,
     });
     expect(preview.transactionsToCreate).toHaveLength(1);
-    const tx = preview.transactionsToCreate[0];
+    const tx = preview.transactionsToCreate[0]!;
     expect(tx.type).toBe("transfer");
     expect(tx.accountId).toBe("acc-bank");
     expect(tx.toAccountId).toBe("acc-icoca");
@@ -1026,7 +1026,7 @@ describe("Task E: 複合キー [source+externalId] 重複排除と異なるソ�
 
     expect(preview.skippedAlreadyImportedCount).toBe(1);
     expect(preview.acceptedRawEvents).toHaveLength(1);
-    expect(preview.acceptedRawEvents[0].source).toBe("octopus");
+    expect(preview.acceptedRawEvents[0]!.source).toBe("octopus");
     expect(preview.transactionsToUpdate).toHaveLength(0);
     expect(preview.transactionsToCreate).toHaveLength(1);
   });
@@ -1121,9 +1121,9 @@ describe("Task F: 通過枠（Amazon 等）割引・ポイント・ギフト券�
       now: NOW,
     });
     expect(fpPreview.transactionsToCreate).toHaveLength(1);
-    expect(fpPreview.transactionsToCreate[0].amount).toBe(0);
-    expect(fpPreview.transactionsToCreate[0].type).toBe("expense");
-    expect(fpPreview.transactionsToCreate[0].reconciliationMeta?.pattern).toBe(
+    expect(fpPreview.transactionsToCreate[0]!.amount).toBe(0);
+    expect(fpPreview.transactionsToCreate[0]!.type).toBe("expense");
+    expect(fpPreview.transactionsToCreate[0]!.reconciliationMeta?.pattern).toBe(
       "amazon_discount",
     );
 
@@ -1446,10 +1446,10 @@ describe("残高保存・誤重複マージ防止・再取り込み防止・2,00
       first.transactionsToCreate,
       initialEvents,
     );
-    expect(isRawEventAlreadyImported(reimportedEvents[0], activeKeys)).toBe(
+    expect(isRawEventAlreadyImported(reimportedEvents[0]!, activeKeys)).toBe(
       true,
     );
-    expect(isRawEventAlreadyImported(reimportedEvents[1], activeKeys)).toBe(
+    expect(isRawEventAlreadyImported(reimportedEvents[1]!, activeKeys)).toBe(
       true,
     );
 

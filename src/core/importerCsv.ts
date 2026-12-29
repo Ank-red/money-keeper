@@ -9,8 +9,8 @@ import type {
   ImporterAdapter,
   ImporterDiscardItem,
   ImporterResult,
-} from "./importerTypes";
-import type { RawEvent } from "./types";
+} from "./importerTypes.ts";
+import type { RawEvent } from "./types.ts";
 
 /** 対応する CSV 文字コード指定 */
 export type CsvEncodingSetting = "auto" | "utf-8" | "shift_jis" | "utf-16le";
@@ -503,7 +503,7 @@ class CsvImporterAdapter implements ImporterAdapter<
     const now = options.now ?? new Date().toISOString();
     const presetId: CsvPresetId = options.presetId ?? "generic";
     const preset =
-      CSV_PRESETS.find((item) => item.id === presetId) ?? CSV_PRESETS[0];
+      CSV_PRESETS.find((item) => item.id === presetId) ?? CSV_PRESETS[0]!;
 
     const text =
       typeof input === "string"
@@ -534,7 +534,7 @@ class CsvImporterAdapter implements ImporterAdapter<
     let startIndex = 0;
     if (mapping.hasHeader) {
       if (presetId === "generic" && !options.customMapping) {
-        mapping = detectMappingFromHeader(rows[0], mapping);
+        mapping = detectMappingFromHeader(rows[0]!, mapping);
       }
       startIndex = 1;
     }
@@ -547,7 +547,7 @@ class CsvImporterAdapter implements ImporterAdapter<
       accountId: options.accountId,
     };
     for (let i = startIndex; i < rows.length; i++) {
-      const outcome = parseSingleCsvRow(rows[i], i, rowParams);
+      const outcome = parseSingleCsvRow(rows[i]!, i, rowParams);
       if (outcome.discard) discarded.push(outcome.discard);
       if (outcome.event) events.push(outcome.event);
     }

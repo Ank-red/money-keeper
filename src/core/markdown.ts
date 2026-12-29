@@ -6,8 +6,8 @@
  * HTML 化する。 任意で `{{数式}}` の安全な計算値埋め込み（`formulaParser.ts` 経由）にも対応する。
  */
 
-import { evaluateFormula } from "./formulaParser";
-import { normalizeBasePath } from "./router";
+import { evaluateFormula } from "./formulaParser.ts";
+import { normalizeBasePath } from "./router.ts";
 import type {
   Account,
   AccountBalanceSummary,
@@ -17,7 +17,7 @@ import type {
   DailyCashflowSummary,
   MonthlySummary,
   Transaction,
-} from "./types";
+} from "./types.ts";
 
 /** 組み込み Markdown データブロック描画用の集約データ */
 export interface MarkdownBlockData {
@@ -598,7 +598,7 @@ export function renderSafeMarkdown(
     if (blockMatch) {
       flushParagraph();
       flushList();
-      htmlChunks.push(renderMarkdownBlockDirective(blockMatch[1], options));
+      htmlChunks.push(renderMarkdownBlockDirective(blockMatch[1]!, options));
       continue;
     }
 
@@ -613,8 +613,8 @@ export function renderSafeMarkdown(
     if (headingMatch) {
       flushParagraph();
       flushList();
-      const level = headingMatch[1].length;
-      const body = renderInlineMarkdown(escapeHtml(headingMatch[2]), options);
+      const level = headingMatch[1]!.length;
+      const body = renderInlineMarkdown(escapeHtml(headingMatch[2]!), options);
       htmlChunks.push(`<h${level}>${body}</h${level}>`);
       continue;
     }
@@ -624,7 +624,7 @@ export function renderSafeMarkdown(
       flushParagraph();
       flushList();
       const body = renderInlineMarkdown(
-        escapeHtml(blockquoteMatch[1]),
+        escapeHtml(blockquoteMatch[1]!),
         options,
       );
       htmlChunks.push(`<blockquote><p>${body}</p></blockquote>`);
@@ -640,7 +640,7 @@ export function renderSafeMarkdown(
         htmlChunks.push("<ul>");
       }
       htmlChunks.push(
-        `<li>${renderInlineMarkdown(escapeHtml(ulMatch[1]), options)}</li>`,
+        `<li>${renderInlineMarkdown(escapeHtml(ulMatch[1]!), options)}</li>`,
       );
       continue;
     }
@@ -654,7 +654,7 @@ export function renderSafeMarkdown(
         htmlChunks.push("<ol>");
       }
       htmlChunks.push(
-        `<li>${renderInlineMarkdown(escapeHtml(olMatch[1]), options)}</li>`,
+        `<li>${renderInlineMarkdown(escapeHtml(olMatch[1]!), options)}</li>`,
       );
       continue;
     }

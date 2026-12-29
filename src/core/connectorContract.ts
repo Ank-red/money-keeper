@@ -5,12 +5,12 @@
  * `reconciler.ts` へ合流させる。
  */
 
-import type { ImporterDiscardItem } from "./importerTypes";
-import { previewRawEventImport } from "./reconciler";
+import type { ImporterDiscardItem } from "./importerTypes.ts";
+import { previewRawEventImport } from "./reconciler.ts";
 import type {
   ImportReconcilePreview,
   ReconcileOptions,
-} from "./reconcilerModel";
+} from "./reconcilerModel.ts";
 import type {
   Account,
   Category,
@@ -18,7 +18,7 @@ import type {
   RawEvent,
   RawEventSource,
   Transaction,
-} from "./types";
+} from "./types.ts";
 
 /** コネクター種別 */
 export type ConnectorKind = "csv" | "api" | "felica" | "ocr" | "email";

@@ -6,7 +6,7 @@
  * ファイルをワンクリックで走査・読み込みする。 非対応ブラウザでは安全に `false` を返し、通常のファイル選択へフォールバックする。
  */
 
-import { MAX_IMPORT_FILE_BYTES, validateImportFileSize } from "./backup";
+import { MAX_IMPORT_FILE_BYTES, validateImportFileSize } from "./backup.ts";
 
 const HANDLE_DB_NAME = "MoneyKeeperConnectorHandlesDB";
 const HANDLE_STORE_NAME = "directoryHandles";

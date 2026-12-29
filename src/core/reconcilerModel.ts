@@ -385,7 +385,7 @@ export function getTxSignedAmount(
 ): number {
   const raws = getRawEventsForTx(tx, rawEventsById);
   if (raws.length === 1) {
-    return raws[0].amount;
+    return raws[0]!.amount;
   }
   if (tx.type === "income") {
     return Math.abs(tx.amount);
@@ -393,7 +393,7 @@ export function getTxSignedAmount(
   if (tx.type === "expense") {
     return -Math.abs(tx.amount);
   }
-  return raws.length > 0 ? raws[0].amount : -Math.abs(tx.amount);
+  return raws.length > 0 ? raws[0]!.amount : -Math.abs(tx.amount);
 }
 
 /** 取引に紐づく口座の表示名（未登録時は生ログの口座名ヒント）を解決する */

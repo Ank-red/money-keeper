@@ -1,8 +1,11 @@
 <script lang="ts">
   import ColorPicker from "svelte-awesome-color-picker";
-  import { THEME_COLOR_PRESETS } from "../core/settingsStorage";
-  import type { ReducedMotionSetting, ThemeModeSetting } from "../core/types";
-  import { settingsState } from "../states/settingsState.svelte";
+  import { THEME_COLOR_PRESETS } from "../core/settingsStorage.ts";
+  import type {
+    ReducedMotionSetting,
+    ThemeModeSetting,
+  } from "../core/types.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
   import BackupSection from "./SettingsBackupSection.svelte";
   import CategoriesAndBudgetsSection from "./SettingsCategoriesAndBudgetsSection.svelte";
   import ImportMappingSection from "./SettingsImportMappingSection.svelte";

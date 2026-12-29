@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Category, CategoryKind } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  import type { Category, CategoryKind } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   let categoryName = $state("");
   let categoryKind = $state<CategoryKind>("expense");

@@ -4,14 +4,14 @@ import {
   onRequest,
   onRequestOptions,
   onRequestPost,
-} from "../functions/api/proxy/octopus";
+} from "../functions/api/proxy/octopus.ts";
 import {
   aggregateHalfHourlyToDaily,
   fetchOctopusEnergyDataset,
   formatOctopusAuthHeader,
   octopusEnergyConnector,
   parseOctopusJsonFallback,
-} from "../src/core/connectorOctopusEnergy";
+} from "../src/core/connectorOctopusEnergy.ts";
 
 function resolveFetchRequestUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") {
@@ -187,14 +187,14 @@ describe("connectors: オクトパスエナジー コネクター", () => {
 
     const dataset = parseOctopusJsonFallback(sampleJson, 30);
     expect(dataset.dailyUsages).toHaveLength(2);
-    expect(dataset.dailyUsages[0].totalKwh).toBe(4);
-    expect(dataset.dailyUsages[0].estimatedYen).toBe(120);
+    expect(dataset.dailyUsages[0]!.totalKwh).toBe(4);
+    expect(dataset.dailyUsages[0]!.estimatedYen).toBe(120);
 
     const directAgg = aggregateHalfHourlyToDaily(
       dataset.halfHourlyReadings,
       30,
     );
-    expect(directAgg[1].totalKwh).toBe(3);
+    expect(directAgg[1]!.totalKwh).toBe(3);
 
     const result = await octopusEnergyConnector.parse(dataset, {
       accountId: "acc-bank-main",
@@ -287,7 +287,7 @@ describe("connectors: オクトパスエナジー コネクター", () => {
     // 1回目はトークン取得のため Authorization なし、2・3回目は JWT プレフィックス付き
     expect(capturedAuthHeaders).toEqual([null, "JWT tok-xyz", "JWT tok-xyz"]);
     expect(dataset.dailyUsages).toHaveLength(1);
-    expect(dataset.dailyUsages[0].totalKwh).toBe(2.5);
+    expect(dataset.dailyUsages[0]!.totalKwh).toBe(2.5);
     expect(dataset.bills).toHaveLength(0);
     expect(dataset.warnings?.length).toBe(1);
     expect(dataset.warnings?.[0]).toContain("請求データの取得をスキップ");

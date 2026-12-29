@@ -2,18 +2,18 @@
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
-  } from "../core/backup";
+  } from "../core/backup.ts";
   import type {
     CsvColumnMapping,
     CsvEncodingSetting,
     CsvPresetId,
-  } from "../core/importerCsv";
-  import { CSV_PRESETS, csvImporter } from "../core/importerCsv";
-  import { emailImporter } from "../core/importerEmail";
-  import type { ImporterResult } from "../core/importerTypes";
-  import type { RawEvent } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
-  import { routerState } from "../states/routerState.svelte";
+  } from "../core/importerCsv.ts";
+  import { CSV_PRESETS, csvImporter } from "../core/importerCsv.ts";
+  import { emailImporter } from "../core/importerEmail.ts";
+  import type { ImporterResult } from "../core/importerTypes.ts";
+  import type { RawEvent } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
+  import { routerState } from "../states/routerState.svelte.ts";
   import FelicaWebUsbPanel from "./ImportFelicaWebUsbPanel.svelte";
   import MoneyForwardCsvPanel from "./ImportMoneyForwardCsvPanel.svelte";
   import OcrReceiptPanel from "./ImportOcrReceiptPanel.svelte";
@@ -32,7 +32,7 @@
   let csvFileName = $state<string | null>(null);
   let useCustomMapping = $state(false);
   let customMapping = $state<CsvColumnMapping>({
-    ...CSV_PRESETS[0].mapping,
+    ...CSV_PRESETS[0]!.mapping,
   });
 
   // メール入力状態
@@ -49,7 +49,7 @@
 
   $effect(() => {
     if (!selectedAccountId && ledgerState.activeAccounts.length > 0) {
-      selectedAccountId = ledgerState.activeAccounts[0].id;
+      selectedAccountId = ledgerState.activeAccounts[0]!.id;
     }
   });
 

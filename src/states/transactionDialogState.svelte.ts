@@ -10,9 +10,9 @@ import type {
   Category,
   Transaction,
   TransactionType,
-} from "../core/types";
-import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types";
-import { ledgerState } from "./ledgerState.svelte";
+} from "../core/types.ts";
+import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types.ts";
+import { ledgerState } from "./ledgerState.svelte.ts";
 
 /** ダイアログ要素の固定 ID */
 export const TRANSACTION_DIALOG_ID = "dialog-transaction";
@@ -289,7 +289,7 @@ export class TransactionModalState {
         : activeAccounts.some((account) => account.id === this.accountId));
 
     if (!hasAccount && activeAccounts.length > 0) {
-      this.accountId = activeAccounts[0].id;
+      this.accountId = activeAccounts[0]!.id;
     }
 
     if (this.type === "transfer") {
@@ -335,7 +335,7 @@ export class TransactionModalState {
       activeCategories.length > 0 &&
       !activeCategories.some((category) => category.id === this.categoryId)
     ) {
-      this.categoryId = activeCategories[0].id;
+      this.categoryId = activeCategories[0]!.id;
     }
   }
 }

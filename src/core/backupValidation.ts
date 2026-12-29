@@ -131,24 +131,29 @@ export function validateAccountCategories(rawList: unknown): AccountCategory[] {
     if (!isPlainRecord(entry)) {
       throw new Error(`accountCategories[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `accountCategories[${idx}].id`);
+    const id = assertNonEmptyString(
+      entry["id"],
+      `accountCategories[${idx}].id`,
+    );
     const name = assertNonEmptyString(
-      entry.name,
+      entry["name"],
       `accountCategories[${idx}].name`,
     );
+    const rawIcon = entry["icon"];
+    const rawSortOrder = entry["sortOrder"];
     return {
       id,
       name,
       icon:
-        typeof entry.icon === "string" && entry.icon.trim().length > 0
-          ? entry.icon.trim()
+        typeof rawIcon === "string" && rawIcon.trim().length > 0
+          ? rawIcon.trim()
           : "account_balance_wallet",
-      showBalance: entry.showBalance !== false,
-      includeInTotalAssets: entry.includeInTotalAssets !== false,
-      includeInSpendable: entry.includeInSpendable !== false,
+      showBalance: entry["showBalance"] !== false,
+      includeInTotalAssets: entry["includeInTotalAssets"] !== false,
+      includeInSpendable: entry["includeInSpendable"] !== false,
       sortOrder:
-        typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
-          ? entry.sortOrder
+        typeof rawSortOrder === "number" && Number.isFinite(rawSortOrder)
+          ? rawSortOrder
           : idx,
     };
   });
@@ -174,32 +179,38 @@ export function validateAccounts(
     if (!isPlainRecord(entry)) {
       throw new Error(`accounts[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `accounts[${idx}].id`);
-    const name = assertNonEmptyString(entry.name, `accounts[${idx}].name`);
+    const id = assertNonEmptyString(entry["id"], `accounts[${idx}].id`);
+    const name = assertNonEmptyString(entry["name"], `accounts[${idx}].name`);
     const rawCategoryId = assertNonEmptyString(
-      entry.categoryId,
+      entry["categoryId"],
       `accounts[${idx}].categoryId`,
     );
     const categoryId = validCategoryIds.has(rawCategoryId)
       ? rawCategoryId
       : fallbackCategoryId;
+    const rawLinkBehavior = entry["linkBehavior"];
     const linkBehavior: AccountLinkBehavior =
-      typeof entry.linkBehavior === "string" &&
-      VALID_ACCOUNT_LINK_BEHAVIORS.has(
-        entry.linkBehavior as AccountLinkBehavior,
-      )
-        ? (entry.linkBehavior as AccountLinkBehavior)
+      typeof rawLinkBehavior === "string" &&
+      VALID_ACCOUNT_LINK_BEHAVIORS.has(rawLinkBehavior as AccountLinkBehavior)
+        ? (rawLinkBehavior as AccountLinkBehavior)
         : "none";
-    const linkedAccountId = parseNullableTrimmedString(entry.linkedAccountId);
+    const linkedAccountId = parseNullableTrimmedString(
+      entry["linkedAccountId"],
+    );
     const initialBalance = assertSafeMoneyAmount(
-      entry.initialBalance,
+      entry["initialBalance"],
       `accounts[${idx}].initialBalance`,
     );
+    const rawSortOrder = entry["sortOrder"];
     const sortOrder =
-      typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
-        ? entry.sortOrder
+      typeof rawSortOrder === "number" && Number.isFinite(rawSortOrder)
+        ? rawSortOrder
         : idx;
     const now = new Date().toISOString();
+    const rawColor = entry["color"];
+    const rawIcon = entry["icon"];
+    const rawCreatedAt = entry["createdAt"];
+    const rawUpdatedAt = entry["updatedAt"];
     return {
       id,
       name,
@@ -207,12 +218,12 @@ export function validateAccounts(
       linkedAccountId,
       linkBehavior,
       initialBalance,
-      color: typeof entry.color === "string" ? entry.color : undefined,
-      icon: typeof entry.icon === "string" ? entry.icon : undefined,
+      color: typeof rawColor === "string" ? rawColor : undefined,
+      icon: typeof rawIcon === "string" ? rawIcon : undefined,
       sortOrder,
-      archived: Boolean(entry.archived),
-      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : now,
-      updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
+      archived: Boolean(entry["archived"]),
+      createdAt: typeof rawCreatedAt === "string" ? rawCreatedAt : now,
+      updatedAt: typeof rawUpdatedAt === "string" ? rawUpdatedAt : now,
     };
   });
 }
@@ -246,27 +257,31 @@ export function validateCategories(rawList: unknown): Category[] {
     if (!isPlainRecord(entry)) {
       throw new Error(`categories[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `categories[${idx}].id`);
-    const name = assertNonEmptyString(entry.name, `categories[${idx}].name`);
+    const id = assertNonEmptyString(entry["id"], `categories[${idx}].id`);
+    const name = assertNonEmptyString(entry["name"], `categories[${idx}].name`);
+    const rawKind = entry["kind"];
     if (
-      typeof entry.kind !== "string" ||
-      !VALID_CATEGORY_KINDS.has(entry.kind as CategoryKind)
+      typeof rawKind !== "string" ||
+      !VALID_CATEGORY_KINDS.has(rawKind as CategoryKind)
     ) {
       throw new Error(`categories[${idx}].kind が不正です。`);
     }
-    const parentId = parseNullableTrimmedString(entry.parentId);
+    const parentId = parseNullableTrimmedString(entry["parentId"]);
+    const rawColor = entry["color"];
+    const rawIcon = entry["icon"];
+    const rawSortOrder = entry["sortOrder"];
     return {
       id,
       name,
-      kind: entry.kind as CategoryKind,
+      kind: rawKind as CategoryKind,
       parentId,
-      color: typeof entry.color === "string" ? entry.color : "#90a4ae",
-      icon: typeof entry.icon === "string" ? entry.icon : "category",
+      color: typeof rawColor === "string" ? rawColor : "#90a4ae",
+      icon: typeof rawIcon === "string" ? rawIcon : "category",
       sortOrder:
-        typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
-          ? entry.sortOrder
+        typeof rawSortOrder === "number" && Number.isFinite(rawSortOrder)
+          ? rawSortOrder
           : idx,
-      archived: Boolean(entry.archived),
+      archived: Boolean(entry["archived"]),
     };
   });
 }
@@ -280,44 +295,49 @@ export function validateRawEvents(rawList: unknown): RawEvent[] {
     if (!isPlainRecord(entry)) {
       throw new Error(`rawEvents[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `rawEvents[${idx}].id`);
+    const id = assertNonEmptyString(entry["id"], `rawEvents[${idx}].id`);
+    const rawSource = entry["source"];
     if (
-      typeof entry.source !== "string" ||
-      !VALID_RAW_SOURCES.has(entry.source as RawEventSource)
+      typeof rawSource !== "string" ||
+      !VALID_RAW_SOURCES.has(rawSource as RawEventSource)
     ) {
       throw new Error(`rawEvents[${idx}].source が不正です。`);
     }
     const occurredDate = assertNonEmptyString(
-      entry.occurredDate,
+      entry["occurredDate"],
       `rawEvents[${idx}].occurredDate`,
     );
     if (!ISO_DATE_PATTERN.test(occurredDate)) {
       throw new Error(`rawEvents[${idx}].occurredDate の日付形式が不正です。`);
     }
     const amount = assertSafeMoneyAmount(
-      entry.amount,
+      entry["amount"],
       `rawEvents[${idx}].amount`,
     );
-    const safePayload = isPlainRecord(entry.payload)
-      ? (stripDangerousKeysDeep(entry.payload) as Record<string, unknown>)
+    const rawPayload = entry["payload"];
+    const safePayload = isPlainRecord(rawPayload)
+      ? (stripDangerousKeysDeep(rawPayload) as RawEvent["payload"])
       : {};
+    const rawExternalId = entry["externalId"];
+    const rawImportedAt = entry["importedAt"];
+    const rawDescription = entry["description"];
+    const rawPayee = entry["payee"];
     return {
       id,
-      source: entry.source as RawEventSource,
+      source: rawSource as RawEventSource,
       externalId:
-        typeof entry.externalId === "string" && entry.externalId.length > 0
-          ? entry.externalId
+        typeof rawExternalId === "string" && rawExternalId.length > 0
+          ? rawExternalId
           : null,
       importedAt:
-        typeof entry.importedAt === "string"
-          ? entry.importedAt
+        typeof rawImportedAt === "string"
+          ? rawImportedAt
           : new Date().toISOString(),
       occurredDate,
       amount,
-      description:
-        typeof entry.description === "string" ? entry.description : "",
-      payee: typeof entry.payee === "string" ? entry.payee : undefined,
-      accountId: parseNullableOrOptionalString(entry.accountId),
+      description: typeof rawDescription === "string" ? rawDescription : "",
+      payee: typeof rawPayee === "string" ? rawPayee : undefined,
+      accountId: parseNullableOrOptionalString(entry["accountId"]),
       payload: safePayload,
     };
   });
@@ -332,67 +352,74 @@ export function validateTransactions(rawList: unknown): Transaction[] {
     if (!isPlainRecord(entry)) {
       throw new Error(`transactions[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `transactions[${idx}].id`);
-    const date = assertNonEmptyString(entry.date, `transactions[${idx}].date`);
+    const id = assertNonEmptyString(entry["id"], `transactions[${idx}].id`);
+    const date = assertNonEmptyString(
+      entry["date"],
+      `transactions[${idx}].date`,
+    );
     if (!ISO_DATE_PATTERN.test(date)) {
       throw new Error(`transactions[${idx}].date の日付形式が不正です。`);
     }
+    const rawType = entry["type"];
     if (
-      typeof entry.type !== "string" ||
-      !VALID_TRANSACTION_TYPES.has(entry.type as TransactionType)
+      typeof rawType !== "string" ||
+      !VALID_TRANSACTION_TYPES.has(rawType as TransactionType)
     ) {
       throw new Error(`transactions[${idx}].type が不正です。`);
     }
     const amount = Math.abs(
-      assertSafeMoneyAmount(entry.amount, `transactions[${idx}].amount`),
+      assertSafeMoneyAmount(entry["amount"], `transactions[${idx}].amount`),
     );
+    const rawAccountId = entry["accountId"];
     const accountId =
-      entry.accountId === null
+      rawAccountId === null
         ? null
-        : assertNonEmptyString(
-            entry.accountId,
-            `transactions[${idx}].accountId`,
-          );
-    const rawEventIds = Array.isArray(entry.rawEventIds)
-      ? entry.rawEventIds.filter(
-          (item): item is string => typeof item === "string",
-        )
+        : assertNonEmptyString(rawAccountId, `transactions[${idx}].accountId`);
+    const rawIds = entry["rawEventIds"];
+    const rawEventIds = Array.isArray(rawIds)
+      ? rawIds.filter((item): item is string => typeof item === "string")
       : [];
     const now = new Date().toISOString();
+    const rawReconcilKind = entry["reconciliationKind"];
     const reconciliationKind =
-      entry.reconciliationKind === "transfer_chain" ||
-      entry.reconciliationKind === "duplicate" ||
-      entry.reconciliationKind === "manual"
-        ? entry.reconciliationKind
+      rawReconcilKind === "transfer_chain" ||
+      rawReconcilKind === "duplicate" ||
+      rawReconcilKind === "manual"
+        ? rawReconcilKind
         : undefined;
-    const reconciliationMeta = isPlainRecord(entry.reconciliationMeta)
+    const rawReconcilMeta = entry["reconciliationMeta"];
+    const reconciliationMeta = isPlainRecord(rawReconcilMeta)
       ? (stripDangerousKeysDeep(
-          entry.reconciliationMeta,
+          rawReconcilMeta,
         ) as TransactionReconciliationMeta)
       : undefined;
+    const rawCategoryId = entry["categoryId"];
+    const rawSubCategory = entry["subCategory"];
+    const rawPayee = entry["payee"];
+    const rawDescription = entry["description"];
+    const rawCreatedAt = entry["createdAt"];
+    const rawUpdatedAt = entry["updatedAt"];
 
     return {
       id,
       date,
-      type: entry.type as TransactionType,
+      type: rawType as TransactionType,
       amount,
       accountId,
-      toAccountId: parseNullableOrOptionalString(entry.toAccountId),
-      categoryId:
-        typeof entry.categoryId === "string" ? entry.categoryId : undefined,
+      toAccountId: parseNullableOrOptionalString(entry["toAccountId"]),
+      categoryId: typeof rawCategoryId === "string" ? rawCategoryId : undefined,
       subCategory:
-        typeof entry.subCategory === "string" ? entry.subCategory : undefined,
-      payee: typeof entry.payee === "string" ? entry.payee : "",
-      description:
-        typeof entry.description === "string" ? entry.description : "",
+        typeof rawSubCategory === "string" ? rawSubCategory : undefined,
+      payee: typeof rawPayee === "string" ? rawPayee : "",
+      description: typeof rawDescription === "string" ? rawDescription : "",
       rawEventIds,
       reconciliationKind,
       reconciliationMeta,
-      excludeFromSummary: parseOptionalBoolean(entry.excludeFromSummary),
-      userEdited: parseOptionalBoolean(entry.userEdited),
-      skipAutoReconcile: parseOptionalBoolean(entry.skipAutoReconcile),
-      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : now,
-      updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
+      excludeFromSummary: parseOptionalBoolean(entry["excludeFromSummary"]),
+      userEdited: parseOptionalBoolean(entry["userEdited"]),
+      skipAutoReconcile: parseOptionalBoolean(entry["skipAutoReconcile"]),
+      createdAt: typeof rawCreatedAt === "string" ? rawCreatedAt : now,
+      updatedAt: typeof rawUpdatedAt === "string" ? rawUpdatedAt : now,
     };
   });
 }
@@ -409,9 +436,9 @@ export function validateBudgets(rawList: unknown): Budget[] {
     if (!isPlainRecord(entry)) {
       throw new Error(`budgets[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `budgets[${idx}].id`);
+    const id = assertNonEmptyString(entry["id"], `budgets[${idx}].id`);
     const rawLimit = assertSafeMoneyAmount(
-      entry.limitAmount,
+      entry["limitAmount"],
       `budgets[${idx}].limitAmount`,
     );
     if (rawLimit < 0) {
@@ -420,12 +447,12 @@ export function validateBudgets(rawList: unknown): Budget[] {
       );
     }
     const limitAmount = rawLimit;
+    const rawCategoryId = entry["categoryId"];
+    const rawYearMonth = entry["yearMonth"];
     return {
       id,
-      categoryId:
-        typeof entry.categoryId === "string" ? entry.categoryId : undefined,
-      yearMonth:
-        typeof entry.yearMonth === "string" ? entry.yearMonth : undefined,
+      categoryId: typeof rawCategoryId === "string" ? rawCategoryId : undefined,
+      yearMonth: typeof rawYearMonth === "string" ? rawYearMonth : undefined,
       limitAmount,
     };
   });
@@ -450,25 +477,28 @@ export function validateAppSettings(
     if (!isPlainRecord(entry)) {
       throw new Error(`appSettings[${idx}] の形式が不正です。`);
     }
+    const rawPinIterations = entry["pinIterations"];
+    const rawPinHash = entry["pinHash"];
+    const rawPinSalt = entry["pinSalt"];
     if (
-      entry.pinIterations !== undefined &&
-      !isValidPinIterations(entry.pinIterations)
+      rawPinIterations !== undefined &&
+      !isValidPinIterations(rawPinIterations)
     ) {
       throw new Error(
         `appSettings[${idx}].pinIterations が許容範囲（${PIN_MIN_ITERATIONS.toLocaleString()}〜${PIN_MAX_ITERATIONS.toLocaleString()} の整数）外です。`,
       );
     }
     const hasAnyPinField =
-      entry.pinHash !== undefined ||
-      entry.pinSalt !== undefined ||
-      entry.pinIterations !== undefined;
+      rawPinHash !== undefined ||
+      rawPinSalt !== undefined ||
+      rawPinIterations !== undefined;
     if (hasAnyPinField) {
       if (
-        typeof entry.pinHash !== "string" ||
-        entry.pinHash.length === 0 ||
-        typeof entry.pinSalt !== "string" ||
-        entry.pinSalt.length === 0 ||
-        !isValidPinIterations(entry.pinIterations)
+        typeof rawPinHash !== "string" ||
+        rawPinHash.length === 0 ||
+        typeof rawPinSalt !== "string" ||
+        rawPinSalt.length === 0 ||
+        !isValidPinIterations(rawPinIterations)
       ) {
         throw new Error(
           `appSettings[${idx}] の PIN 設定（pinHash / pinSalt / pinIterations）が不完全または不正です。`,
@@ -493,24 +523,29 @@ function validateMarkdownWidgets(
       );
     }
     const id = assertNonEmptyString(
-      entry.id,
+      entry["id"],
       `customPages[${pageIdx}].widgets[${wIdx}].id`,
     );
+    const rawSpan = entry["span"];
     const span: MarkdownWidgetSpan =
-      typeof entry.span === "string" &&
-      VALID_WIDGET_SPANS.has(entry.span as MarkdownWidgetSpan)
-        ? (entry.span as MarkdownWidgetSpan)
+      typeof rawSpan === "string" &&
+      VALID_WIDGET_SPANS.has(rawSpan as MarkdownWidgetSpan)
+        ? (rawSpan as MarkdownWidgetSpan)
         : "half";
+    const rawTitle = entry["title"];
+    const rawMarkdown = entry["markdown"];
+    const rawSortOrder = entry["sortOrder"];
+    const rawEnabled = entry["enabled"];
     return {
       id,
-      title: typeof entry.title === "string" ? entry.title : "",
+      title: typeof rawTitle === "string" ? rawTitle : "",
       span,
-      markdown: typeof entry.markdown === "string" ? entry.markdown : "",
+      markdown: typeof rawMarkdown === "string" ? rawMarkdown : "",
       sortOrder:
-        typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
-          ? entry.sortOrder
+        typeof rawSortOrder === "number" && Number.isFinite(rawSortOrder)
+          ? rawSortOrder
           : wIdx,
-      enabled: typeof entry.enabled === "boolean" ? entry.enabled : true,
+      enabled: typeof rawEnabled === "boolean" ? rawEnabled : true,
     };
   });
 }
@@ -530,25 +565,32 @@ export function validateCustomPages(
     if (!isPlainRecord(entry)) {
       throw new Error(`customPages[${idx}] の形式が不正です。`);
     }
-    const id = assertNonEmptyString(entry.id, `customPages[${idx}].id`);
-    const slug = assertNonEmptyString(entry.slug, `customPages[${idx}].slug`);
+    const id = assertNonEmptyString(entry["id"], `customPages[${idx}].id`);
+    const slug = assertNonEmptyString(
+      entry["slug"],
+      `customPages[${idx}].slug`,
+    );
     const title = assertNonEmptyString(
-      entry.title,
+      entry["title"],
       `customPages[${idx}].title`,
     );
-    const widgets = validateMarkdownWidgets(entry.widgets, idx);
+    const widgets = validateMarkdownWidgets(entry["widgets"], idx);
+    const rawIcon = entry["icon"];
+    const rawSortOrder = entry["sortOrder"];
+    const rawCreatedAt = entry["createdAt"];
+    const rawUpdatedAt = entry["updatedAt"];
     return {
       id,
       slug,
       title,
-      icon: typeof entry.icon === "string" ? entry.icon : "article",
+      icon: typeof rawIcon === "string" ? rawIcon : "article",
       widgets,
       sortOrder:
-        typeof entry.sortOrder === "number" && Number.isFinite(entry.sortOrder)
-          ? entry.sortOrder
+        typeof rawSortOrder === "number" && Number.isFinite(rawSortOrder)
+          ? rawSortOrder
           : idx,
-      createdAt: typeof entry.createdAt === "string" ? entry.createdAt : now,
-      updatedAt: typeof entry.updatedAt === "string" ? entry.updatedAt : now,
+      createdAt: typeof rawCreatedAt === "string" ? rawCreatedAt : now,
+      updatedAt: typeof rawUpdatedAt === "string" ? rawUpdatedAt : now,
     };
   });
 }
@@ -561,34 +603,39 @@ function validateSingleImportMappingRule(
   if (!isPlainRecord(entry)) {
     throw new Error(`importMappingRules[${idx}] の形式が不正です。`);
   }
-  const id = assertNonEmptyString(entry.id, `importMappingRules[${idx}].id`);
+  const id = assertNonEmptyString(entry["id"], `importMappingRules[${idx}].id`);
   const sourceKey = assertNonEmptyString(
-    entry.sourceKey,
+    entry["sourceKey"],
     `importMappingRules[${idx}].sourceKey`,
   );
-  if (entry.kind !== "account" && entry.kind !== "category") {
+  const rawKind = entry["kind"];
+  if (rawKind !== "account" && rawKind !== "category") {
     throw new Error(`importMappingRules[${idx}].kind が不正です。`);
   }
-  const targetId = parseNullableOrOptionalString(entry.targetId);
-  const icon = typeof entry.icon === "string" ? entry.icon : undefined;
-  const color = typeof entry.color === "string" ? entry.color : undefined;
-  const updatedAt = typeof entry.updatedAt === "string" ? entry.updatedAt : now;
+  const targetId = parseNullableOrOptionalString(entry["targetId"]);
+  const rawIcon = entry["icon"];
+  const rawColor = entry["color"];
+  const rawUpdatedAt = entry["updatedAt"];
+  const icon = typeof rawIcon === "string" ? rawIcon : undefined;
+  const color = typeof rawColor === "string" ? rawColor : undefined;
+  const updatedAt = typeof rawUpdatedAt === "string" ? rawUpdatedAt : now;
+  const rawAction = entry["action"];
 
-  if (entry.kind === "account") {
+  if (rawKind === "account") {
     if (
-      entry.action !== "create" &&
-      entry.action !== "merge" &&
-      entry.action !== "unlinked"
+      rawAction !== "create" &&
+      rawAction !== "merge" &&
+      rawAction !== "unlinked"
     ) {
       throw new Error(`importMappingRules[${idx}].action が不正です。`);
     }
     const accountCategoryId =
-      parseNullableTrimmedString(entry.accountCategoryId) ?? undefined;
+      parseNullableTrimmedString(entry["accountCategoryId"]) ?? undefined;
     return {
       id,
       kind: "account",
       sourceKey,
-      action: entry.action,
+      action: rawAction,
       targetId,
       accountCategoryId,
       icon,
@@ -598,24 +645,25 @@ function validateSingleImportMappingRule(
   }
 
   if (
-    entry.action !== "merge" &&
-    entry.action !== "custom_name" &&
-    entry.action !== "uncategorized"
+    rawAction !== "merge" &&
+    rawAction !== "custom_name" &&
+    rawAction !== "uncategorized"
   ) {
     throw new Error(`importMappingRules[${idx}].action が不正です。`);
   }
+  const rawCategoryKind = entry["categoryKind"];
   const categoryKind =
-    entry.categoryKind === "expense" || entry.categoryKind === "income"
-      ? entry.categoryKind
+    rawCategoryKind === "expense" || rawCategoryKind === "income"
+      ? rawCategoryKind
       : undefined;
   const customCategoryName =
-    parseNullableTrimmedString(entry.customCategoryName) ?? undefined;
+    parseNullableTrimmedString(entry["customCategoryName"]) ?? undefined;
   return {
     id,
     kind: "category",
     sourceKey,
     categoryKind,
-    action: entry.action,
+    action: rawAction,
     targetId,
     customCategoryName,
     icon,

@@ -9,9 +9,9 @@
  *   として確定する設計とする。
  */
 
-import type { ConnectorResult, DataConnector } from "./connectorContract";
-import type { ImporterDiscardItem } from "./importerTypes";
-import type { RawEvent } from "./types";
+import type { ConnectorResult, DataConnector } from "./connectorContract.ts";
+import type { ImporterDiscardItem } from "./importerTypes.ts";
+import type { RawEvent } from "./types.ts";
 
 /** OCR エンジン種別 */
 export type OcrEngineMode = "local_tesseract" | "gemini_api";
@@ -111,7 +111,7 @@ function parseAmountFromLine(line: string): {
   // ¥1,280 / -¥210 / +¥3,000 / 1,280円 など
   const yenMatch = line.match(/([+-−]?)\s*[¥￥]\s*([0-9][0-9,]{0,9})/);
   if (yenMatch) {
-    const amount = Number(yenMatch[2].replace(/,/g, ""));
+    const amount = Number(yenMatch[2]!.replace(/,/g, ""));
     if (Number.isFinite(amount) && amount > 0) {
       const sign = yenMatch[1];
       const isIncome =
@@ -128,7 +128,7 @@ function parseAmountFromLine(line: string): {
 
   const suffixMatch = line.match(/([+-−]?)\s*([0-9][0-9,]{0,9})\s*円/);
   if (suffixMatch) {
-    const amount = Number(suffixMatch[2].replace(/,/g, ""));
+    const amount = Number(suffixMatch[2]!.replace(/,/g, ""));
     if (Number.isFinite(amount) && amount > 0) {
       const sign = suffixMatch[1];
       const isIncome =

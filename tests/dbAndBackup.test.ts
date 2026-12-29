@@ -8,8 +8,8 @@ import {
   serializeBackupJson,
   summarizeBackupCounts,
   validateImportFileSize,
-} from "../src/core/backup";
-import { sanitizeCustomCss } from "../src/core/cssSanitizer";
+} from "../src/core/backup.ts";
+import { sanitizeCustomCss } from "../src/core/cssSanitizer.ts";
 import {
   countActiveSettingsPlacements,
   countEnabledMenuSystems,
@@ -20,12 +20,12 @@ import {
   createDefaultCustomPages,
   findMatchingBudget,
   validateAndNormalizeMenuLayout,
-} from "../src/core/db";
+} from "../src/core/db.ts";
 import {
   DEFAULT_HOME_PAGE_ID,
   DEFAULT_PIN_ITERATIONS,
   DEFAULT_THEME_COLOR,
-} from "../src/core/types";
+} from "../src/core/types.ts";
 
 const NOW = "2026-12-07T10:00:00.000Z";
 
@@ -255,7 +255,7 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
             amount: -1200,
             description: "ランチ",
             payee: "定食屋",
-            accountId: accounts[0].id,
+            accountId: accounts[0]!.id,
             payload: { type: "expense" },
           },
         ],
@@ -265,8 +265,8 @@ describe("backup: JSON エクスポート・バリデーション（単一最新
             date: "2026-12-07",
             type: "expense",
             amount: 1200,
-            accountId: accounts[0].id,
-            categoryId: categories[0].id,
+            accountId: accounts[0]!.id,
+            categoryId: categories[0]!.id,
             payee: "定食屋",
             description: "ランチ",
             rawEventIds: ["raw-1"],

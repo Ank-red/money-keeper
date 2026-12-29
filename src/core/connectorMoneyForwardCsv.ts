@@ -11,16 +11,16 @@ import type {
   DataConnector,
   SuggestedAccount,
   SuggestedCategory,
-} from "./connectorContract";
-import { decodeCsvBytes, parseCsvRows } from "./importerCsv";
-import type { ImporterDiscardItem } from "./importerTypes";
+} from "./connectorContract.ts";
+import { decodeCsvBytes, parseCsvRows } from "./importerCsv.ts";
+import type { ImporterDiscardItem } from "./importerTypes.ts";
 import {
   inferAccountCategoryFromInstitutionName,
   isUncategorizedMajorCategoryDefault,
   isUnlinkedInstitutionDefault,
   pickCategoryColor,
-} from "./importMapping";
-import type { Account, CategoryKind, RawEvent } from "./types";
+} from "./importMapping.ts";
+import type { Account, CategoryKind, RawEvent } from "./types.ts";
 
 /** MoneyForward ME CSV の入力形式 */
 export type MoneyForwardCsvInput =
@@ -430,7 +430,7 @@ function parseSingleMoneyForwardCsv(
     };
   }
 
-  const { columns, hasHeader } = resolveMfColumns(rows[0]);
+  const { columns, hasHeader } = resolveMfColumns(rows[0]!);
   const startIndex = hasHeader ? 1 : 0;
 
   const existingAccountByName = new Map<string, Account>();
@@ -452,7 +452,7 @@ function parseSingleMoneyForwardCsv(
   };
 
   for (let i = startIndex; i < rows.length; i++) {
-    processSingleMfCsvRow(accumulator, rows[i], i);
+    processSingleMfCsvRow(accumulator, rows[i]!, i);
   }
 
   return {

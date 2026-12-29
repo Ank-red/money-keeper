@@ -140,10 +140,10 @@ export function parseCategoryNameSpec(raw: string): {
     return null;
   }
   if (parts.length === 1) {
-    return { parentName: null, name: parts[0] };
+    return { parentName: null, name: parts[0]! };
   }
   return {
-    parentName: parts[0],
+    parentName: parts[0]!,
     name: parts.slice(1).join(" / "),
   };
 }
@@ -295,7 +295,7 @@ export function pickCategoryColor(name: string): string {
   for (let i = 0; i < name.length; i++) {
     hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
   }
-  return SUGGESTED_CATEGORY_COLORS[hash % SUGGESTED_CATEGORY_COLORS.length];
+  return SUGGESTED_CATEGORY_COLORS[hash % SUGGESTED_CATEGORY_COLORS.length]!;
 }
 
 function resolveSingleAccountMappingDraft(
@@ -704,7 +704,7 @@ export function applyMappingsToRawEvents(
   defaultAccountId?: string | null,
 ): RawEvent[] {
   return events.map((ev) => {
-    const nextPayload: Record<string, unknown> = { ...ev.payload };
+    const nextPayload: RawEvent["payload"] = { ...ev.payload };
     let nextAccountId: string | null | undefined = ev.accountId;
 
     const rawAccountHint =

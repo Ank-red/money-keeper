@@ -21,6 +21,7 @@ import type {
   AccountCategory,
   Category,
   RawEvent,
+  RawEventPayload,
   Transaction,
   TransactionType,
 } from "./types.ts";
@@ -56,7 +57,7 @@ export function buildAmountBuckets(
 ): Map<number, number[]> {
   const buckets = new Map<number, number[]>();
   for (let i = 0; i < list.length; i++) {
-    const amt = Math.abs(list[i].amount);
+    const amt = Math.abs(list[i]!.amount);
     const bucket = buckets.get(amt) ?? [];
     bucket.push(i);
     buckets.set(amt, bucket);
@@ -223,7 +224,7 @@ function sumBitmaskSubset(
   let bits = 0;
   for (let b = 0; b < discountIndices.length; b++) {
     if ((mask & (1 << b)) !== 0) {
-      sum += amountsByIdx[discountIndices[b]].amount;
+      sum += amountsByIdx[discountIndices[b]!]!.amount;
       bits += 1;
       if (sum > targetSum) break;
     }
@@ -259,7 +260,7 @@ function findBestBitmaskSubset(
   const matched: number[] = [];
   for (let b = 0; b < n; b++) {
     if ((bestMask & (1 << b)) !== 0) {
-      matched.push(discountIndices[b]);
+      matched.push(discountIndices[b]!);
     }
   }
   return matched;
@@ -276,7 +277,7 @@ export function findDiscountSubsetMatchingSum(
   }
 
   for (const idx of discountIndices) {
-    if (amountsByIdx[idx].amount === targetSum) {
+    if (amountsByIdx[idx]!.amount === targetSum) {
       return [idx];
     }
   }
@@ -288,17 +289,18 @@ export function findDiscountSubsetMatchingSum(
 
   for (let a = 0; a < n; a++) {
     for (let b = a + 1; b < n; b++) {
+      const idxA = discountIndices[a]!;
+      const idxB = discountIndices[b]!;
       if (
-        amountsByIdx[discountIndices[a]].amount +
-          amountsByIdx[discountIndices[b]].amount ===
+        amountsByIdx[idxA]!.amount + amountsByIdx[idxB]!.amount ===
         targetSum
       ) {
-        return [discountIndices[a], discountIndices[b]];
+        return [idxA, idxB];
       }
     }
   }
   const allSum = discountIndices.reduce(
-    (acc, idx) => acc + amountsByIdx[idx].amount,
+    (acc, idx) => acc + amountsByIdx[idx]!.amount,
     0,
   );
   return allSum === targetSum ? [...discountIndices] : null;
@@ -424,7 +426,7 @@ function resolveRawEventAccountId(
 }
 
 function resolveRawEventSubCategory(
-  payload: Record<string, unknown>,
+  payload: RawEventPayload,
 ): string | undefined {
   const majorCategory =
     typeof payload.majorCategory === "string"

@@ -1,9 +1,9 @@
 <script lang="ts">
   import { BarTitle } from "@ankred/toolkit-ui/svelte";
   import type { TitlebarAction } from "@ankred/toolkit-ui/types";
-  import { routeLink, routerState } from "../states/routerState.svelte";
-  import { settingsState } from "../states/settingsState.svelte";
-  import { transactionModal } from "../states/transactionDialogState.svelte";
+  import { routeLink, routerState } from "../states/routerState.svelte.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
+  import { transactionModal } from "../states/transactionDialogState.svelte.ts";
 
   // 左ナビゲーションドロワーを開閉する
   const toggleLeftDrawer = () => {

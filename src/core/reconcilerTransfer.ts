@@ -71,15 +71,15 @@ export function runStep1Duplicates(
     if (bucketIndices.length < 2) continue;
 
     for (let aPos = 0; aPos < bucketIndices.length; aPos++) {
-      const i = bucketIndices[aPos];
+      const i = bucketIndices[aPos]!;
       if (consumedDup.has(i)) continue;
 
       let current = slots[i] as Transaction;
-      let currentDateMs = metaList[i].dateMs;
-      const currentIsMf = metaList[i].isMfTransfer;
+      let currentDateMs = metaList[i]!.dateMs;
+      const currentIsMf = metaList[i]!.isMfTransfer;
 
       for (let bPos = aPos + 1; bPos < bucketIndices.length; bPos++) {
-        const j = bucketIndices[bPos];
+        const j = bucketIndices[bPos]!;
         if (consumedDup.has(j)) continue;
         const candidate = slots[j] as Transaction;
         const exactRawDup = sharesRawEventOrExternalId(
@@ -99,9 +99,9 @@ export function runStep1Duplicates(
             similarityThreshold: ctx.similarityThreshold,
             precomputed: {
               dateMsA: currentDateMs,
-              dateMsB: metaList[j].dateMs,
+              dateMsB: metaList[j]!.dateMs,
               isMfTransferA: currentIsMf,
-              isMfTransferB: metaList[j].isMfTransfer,
+              isMfTransferB: metaList[j]!.isMfTransfer,
             },
           })
         ) {
@@ -164,17 +164,17 @@ function findExplicitTransferPartnerIndex(
   aPos: number,
   dateWindowDays: number,
 ): number {
-  const i = search.bucketIndices[aPos];
-  const txA = search.working[i];
-  const metaA = search.metaList[i];
+  const i = search.bucketIndices[aPos]!;
+  const txA = search.working[i]!;
+  const metaA = search.metaList[i]!;
   let matchedIdx = -1;
   let bestDiff = Number.POSITIVE_INFINITY;
 
   for (let bPos = aPos + 1; bPos < search.bucketIndices.length; bPos++) {
-    const j = search.bucketIndices[bPos];
+    const j = search.bucketIndices[bPos]!;
     if (search.consumed.has(j)) continue;
-    const txB = search.working[j];
-    const metaB = search.metaList[j];
+    const txB = search.working[j]!;
+    const metaB = search.metaList[j]!;
     if (txB.skipAutoReconcile || txB.type === "transfer") continue;
     if (metaA.signedAmount + metaB.signedAmount !== 0) continue;
     if (
@@ -229,10 +229,10 @@ export function runStep3ExplicitTransferPairs(
     };
 
     for (let aPos = 0; aPos < bucketIndices.length; aPos++) {
-      const i = bucketIndices[aPos];
+      const i = bucketIndices[aPos]!;
       if (consumedPair.has(i)) continue;
-      const txA = input[i];
-      const metaA = metaList[i];
+      const txA = input[i]!;
+      const metaA = metaList[i]!;
       if (
         txA.skipAutoReconcile ||
         txA.type === "transfer" ||
@@ -250,7 +250,7 @@ export function runStep3ExplicitTransferPairs(
 
       consumedPair.add(i);
       consumedPair.add(matchedIdx);
-      const txB = input[matchedIdx];
+      const txB = input[matchedIdx]!;
       const txOut = metaA.signedAmount < 0 ? txA : txB;
       const txIn = metaA.signedAmount > 0 ? txA : txB;
       createdPairs.push(buildTransferPairRecord(txOut, txIn, ctx.now));
@@ -269,17 +269,17 @@ function findKeywordTransferPartnerIndex(
   aPos: number,
   ctx: ReconcileContext,
 ): number {
-  const i = search.bucketIndices[aPos];
-  const txA = search.working[i];
-  const metaA = search.metaList[i];
+  const i = search.bucketIndices[aPos]!;
+  const txA = search.working[i]!;
+  const metaA = search.metaList[i]!;
   let matchedIdx = -1;
   let bestScore = -1;
 
   for (let bPos = aPos + 1; bPos < search.bucketIndices.length; bPos++) {
-    const j = search.bucketIndices[bPos];
+    const j = search.bucketIndices[bPos]!;
     if (search.consumed.has(j)) continue;
-    const txB = search.working[j];
-    const metaB = search.metaList[j];
+    const txB = search.working[j]!;
+    const metaB = search.metaList[j]!;
     if (
       txB.skipAutoReconcile ||
       txB.type === "transfer" ||
@@ -330,10 +330,10 @@ export function runStep6KeywordTransferPairs(
     };
 
     for (let aPos = 0; aPos < bucketIndices.length; aPos++) {
-      const i = bucketIndices[aPos];
+      const i = bucketIndices[aPos]!;
       if (consumedPair.has(i)) continue;
-      const txA = input[i];
-      const metaA = metaList[i];
+      const txA = input[i]!;
+      const metaA = metaList[i]!;
       if (
         txA.skipAutoReconcile ||
         txA.type === "transfer" ||
@@ -347,7 +347,7 @@ export function runStep6KeywordTransferPairs(
 
       consumedPair.add(i);
       consumedPair.add(matchedIdx);
-      const txB = input[matchedIdx];
+      const txB = input[matchedIdx]!;
       const txOut = txA.type === "expense" ? txA : txB;
       const txIn = txA.type === "income" ? txA : txB;
       createdPairs.push(buildTransferPairRecord(txOut, txIn, ctx.now));
@@ -398,8 +398,8 @@ function findNextTransferHopIndex(
     }
 
     const diffDays = diffDaysFromMs(
-      state.dateMsSlots[currentIdx],
-      state.dateMsSlots[j],
+      state.dateMsSlots[currentIdx]!,
+      state.dateMsSlots[j]!,
     );
     if (diffDays > state.ctx.dateWindowDays) continue;
 

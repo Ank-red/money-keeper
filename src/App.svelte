@@ -3,10 +3,10 @@
   import BarHeader from "./components/BarHeader.svelte";
   import DialogPinLock from "./components/DialogPinLock.svelte";
   import DialogTransaction from "./components/DialogTransaction.svelte";
-  import { DEFAULT_HOME_PAGE_SLUG } from "./core/types";
-  import { ledgerState } from "./states/ledgerState.svelte";
-  import { routerState } from "./states/routerState.svelte";
-  import { settingsState } from "./states/settingsState.svelte";
+  import { DEFAULT_HOME_PAGE_SLUG } from "./core/types.ts";
+  import { ledgerState } from "./states/ledgerState.svelte.ts";
+  import { routerState } from "./states/routerState.svelte.ts";
+  import { settingsState } from "./states/settingsState.svelte.ts";
   import About from "./views/About.svelte";
   import Accounts from "./views/Accounts.svelte";
   import CustomPage from "./views/CustomPage.svelte";
