@@ -1,6 +1,7 @@
 import { mount } from "svelte";
 import "beercss";
 import "material-dynamic-colors";
+import "@ankred/toolkit-ui/styles.css";
 import "@fontsource-variable/noto-sans-jp";
 import "./app.css";
 import App from "./App.svelte";

@@ -17,12 +17,29 @@ interface PagesFunctionContext {
   request: Request;
 }
 
+function isAllowedCorsOrigin(origin: string, requestUrl: string): boolean {
+  try {
+    const requestOrigin = new URL(requestUrl).origin;
+    if (origin === requestOrigin) {
+      return true;
+    }
+    const parsedOrigin = new URL(origin);
+    return (
+      parsedOrigin.protocol === "http:" &&
+      (parsedOrigin.hostname === "localhost" ||
+        parsedOrigin.hostname === "127.0.0.1")
+    );
+  } catch {
+    return false;
+  }
+}
+
 function buildCorsHeaders(request: Request): Headers {
   const headers = new Headers();
   const origin = request.headers.get("Origin");
-  if (origin) {
+  headers.set("Vary", "Origin");
+  if (origin && isAllowedCorsOrigin(origin, request.url)) {
     headers.set("Access-Control-Allow-Origin", origin);
-    headers.set("Vary", "Origin");
   }
   headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
   headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
@@ -32,8 +49,27 @@ function buildCorsHeaders(request: Request): Headers {
   return headers;
 }
 
+function rejectDisallowedOriginIfPresent(request: Request): Response | null {
+  const origin = request.headers.get("Origin");
+  if (!origin || isAllowedCorsOrigin(origin, request.url)) {
+    return null;
+  }
+  const headers = buildCorsHeaders(request);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  return new Response(
+    JSON.stringify({
+      error: "許可されていない送信元オリジンからのリクエストです。",
+    }),
+    { status: 403, headers },
+  );
+}
+
 /** プリフライト（OPTIONS）応答 */
 export function onRequestOptions(context: PagesFunctionContext): Response {
+  const originRejection = rejectDisallowedOriginIfPresent(context.request);
+  if (originRejection) {
+    return originRejection;
+  }
   return new Response(null, {
     status: 204,
     headers: buildCorsHeaders(context.request),
@@ -46,6 +82,10 @@ export async function onRequestPost(
   fetcher: typeof fetch = fetch,
 ): Promise<Response> {
   const { request } = context;
+  const originRejection = rejectDisallowedOriginIfPresent(request);
+  if (originRejection) {
+    return originRejection;
+  }
   const corsHeaders = buildCorsHeaders(request);
 
   const contentType = request.headers.get("Content-Type") ?? "";

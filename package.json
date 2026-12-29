@@ -43,7 +43,6 @@
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tsconfig/svelte": "^5.0.9",
     "@types/bun": "^1.5.0",
-    "@typescript/native": "npm:typescript@~7.0.2",
     "beercss": "^5.0.4",
     "knip": "^6.58.0",
     "material-dynamic-colors": "^1.2.0",

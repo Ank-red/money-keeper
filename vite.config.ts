@@ -3,6 +3,7 @@ import {
   appHtmlPlaceholdersPlugin,
   createAppDefines,
   extractAppMeta,
+  readmeAssetsPlugin,
 } from "@ankred/toolkit-dev/vite";
 import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
@@ -33,7 +34,9 @@ export default defineConfig(({ mode }) => {
     packageJson,
     cwd: import.meta.dirname,
     includeChangelog: true,
+    changelogFormat: "releases",
     includeReadme: true,
+    rewriteReadmeRelativeLinks: true,
     overrides: {
       APP_TITLE: baseMeta.APP_TITLE,
       APP_VERSION: baseMeta.APP_VERSION,
@@ -66,6 +69,7 @@ export default defineConfig(({ mode }) => {
       port: 3123,
     },
     plugins: [
+      readmeAssetsPlugin({ rootDir: import.meta.dirname }),
       beerCssFontSanitizerPlugin(),
       appHtmlPlaceholdersPlugin({
         meta: baseMeta,

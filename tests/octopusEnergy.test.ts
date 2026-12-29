@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   OCTOPUS_GRAPHQL_UPSTREAM_URL,
   onRequest,
+  onRequestOptions,
   onRequestPost,
 } from "../functions/api/proxy/octopus";
 import {
@@ -63,6 +64,53 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     });
     const res = await onRequest({ request: req });
     expect(res.status).toBe(405);
+  });
+
+  test("外部の第三者 Origin からのリクエストは CORS ヘッダーを反射せず 403 で遮断し、ローカル開発オリジンは許可する", async () => {
+    const evilPost = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+        },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      },
+    );
+    const rejectedPost = await onRequestPost({ request: evilPost });
+    expect(rejectedPost.status).toBe(403);
+    expect(rejectedPost.headers.get("Access-Control-Allow-Origin")).toBeNull();
+
+    const evilOptions = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://evil.example",
+        },
+      },
+    );
+    const rejectedOptions = onRequestOptions({ request: evilOptions });
+    expect(rejectedOptions.status).toBe(403);
+    expect(
+      rejectedOptions.headers.get("Access-Control-Allow-Origin"),
+    ).toBeNull();
+
+    const localDevOptions = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "http://localhost:3123",
+        },
+      },
+    );
+    const allowedOptions = onRequestOptions({ request: localDevOptions });
+    expect(allowedOptions.status).toBe(204);
+    expect(allowedOptions.headers.get("Access-Control-Allow-Origin")).toBe(
+      "http://localhost:3123",
+    );
   });
 
   test("JSON 以外の Content-Type は 415 で拒否する", async () => {
