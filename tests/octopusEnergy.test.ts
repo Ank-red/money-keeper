@@ -123,6 +123,37 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     expect(res.status).toBe(415);
   });
 
+  test("空ボディおよび 256KB 超過ボディは上流へ転送せず 400 で遮断する", async () => {
+    let upstreamCalled = false;
+    const mockFetch = (async () => {
+      upstreamCalled = true;
+      return new Response("{}");
+    }) as unknown as typeof fetch;
+
+    const emptyReq = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "",
+      },
+    );
+    const emptyRes = await onRequestPost({ request: emptyReq }, mockFetch);
+    expect(emptyRes.status).toBe(400);
+
+    const hugeReq = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "x".repeat(256 * 1024 + 1),
+      },
+    );
+    const hugeRes = await onRequestPost({ request: hugeReq }, mockFetch);
+    expect(hugeRes.status).toBe(400);
+    expect(upstreamCalled).toBe(false);
+  });
+
   test("redirect: manual で転送し、上流の 3xx リダイレクト応答を HTTP 502 で遮断する", async () => {
     let capturedRedirect: RequestRedirect | undefined;
     const mockFetch = (async (
