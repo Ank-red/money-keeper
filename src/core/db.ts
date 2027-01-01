@@ -743,7 +743,7 @@ export async function initializeDatabase(
 ): Promise<void> {
   if (database === db) {
     if (!defaultDbInitPromise) {
-      defaultDbInitPromise = seedInitialData(database).catch((err) => {
+      defaultDbInitPromise = seedInitialData(database).catch((err: unknown) => {
         defaultDbInitPromise = null;
         throw err;
       });

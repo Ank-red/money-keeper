@@ -53,7 +53,10 @@ export interface CsvPresetDefinition {
 }
 
 /** 代表的なカード・銀行・移行元向け CSV プリセット一覧 */
-export const CSV_PRESETS: readonly CsvPresetDefinition[] = [
+export const CSV_PRESETS: readonly [
+  CsvPresetDefinition,
+  ...CsvPresetDefinition[],
+] = [
   {
     id: "generic",
     label: "汎用 CSV（ヘッダ自動検出）",
@@ -503,7 +506,7 @@ class CsvImporterAdapter implements ImporterAdapter<
     const now = options.now ?? new Date().toISOString();
     const presetId: CsvPresetId = options.presetId ?? "generic";
     const preset =
-      CSV_PRESETS.find((item) => item.id === presetId) ?? CSV_PRESETS[0]!;
+      CSV_PRESETS.find((item) => item.id === presetId) ?? CSV_PRESETS[0];
 
     const text =
       typeof input === "string"

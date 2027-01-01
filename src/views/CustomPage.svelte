@@ -201,8 +201,12 @@
       return;
     }
     const next = [...widgetsDraft];
-    const tmp = next[index]!;
-    next[index] = next[target]!;
+    const tmp = next[index];
+    const dest = next[target];
+    if (!tmp || !dest) {
+      return;
+    }
+    next[index] = dest;
     next[target] = tmp;
     widgetsDraft = next.map((widget, idx) => ({ ...widget, sortOrder: idx }));
   };

@@ -32,7 +32,7 @@
   let csvFileName = $state<string | null>(null);
   let useCustomMapping = $state(false);
   let customMapping = $state<CsvColumnMapping>({
-    ...CSV_PRESETS[0]!.mapping,
+    ...CSV_PRESETS[0].mapping,
   });
 
   // メール入力状態
@@ -48,8 +48,9 @@
   let isCommitting = $state(false);
 
   $effect(() => {
-    if (!selectedAccountId && ledgerState.activeAccounts.length > 0) {
-      selectedAccountId = ledgerState.activeAccounts[0]!.id;
+    const firstAccount = ledgerState.activeAccounts[0];
+    if (!selectedAccountId && firstAccount) {
+      selectedAccountId = firstAccount.id;
     }
   });
 

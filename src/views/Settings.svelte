@@ -32,22 +32,14 @@
   ];
 
   // ColorPicker との双方向バインディング用ローカル値と開閉状態
-  let pickerHex = $state(settingsState.themeColor);
+  let pickerHex = $derived(settingsState.themeColor);
   let isColorPickerOpen = $state(false);
   let pickerAnchorElement = $state<HTMLDivElement | null>(null);
 
   // カスタム CSS エディタ状態
-  let customCssInput = $state(settingsState.customCss);
+  let customCssInput = $derived(settingsState.customCss);
   let cssWarnings = $state<string[]>([]);
   let cssStatusMessage = $state<string | null>(null);
-
-  $effect(() => {
-    pickerHex = settingsState.themeColor;
-  });
-
-  $effect(() => {
-    customCssInput = settingsState.customCss;
-  });
 
   const handleColorInput = (event: { hex: string | null }) => {
     if (event.hex && event.hex !== settingsState.themeColor) {

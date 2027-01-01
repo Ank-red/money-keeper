@@ -6,7 +6,7 @@
   let categoryKind = $state<CategoryKind>("expense");
   let categoryParentId = $state("");
   let categoryColor = $state("#e57373");
-  let categoryIcon = $state("category");
+  const categoryIcon = "category";
   let categoryMessage = $state<string | null>(null);
 
   let editingCategoryId = $state<string | null>(null);
