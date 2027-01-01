@@ -1,8 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import type { MarkdownBlockData } from "../src/core/markdown";
-import { renderSafeMarkdown, sanitizeMarkdownUrl } from "../src/core/markdown";
-import type { Account, Category, Transaction } from "../src/core/types";
-import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
+import type { MarkdownBlockData } from "../src/core/markdown.ts";
+import {
+  renderSafeMarkdown,
+  sanitizeMarkdownUrl,
+} from "../src/core/markdown.ts";
+import type { Account, Category, Transaction } from "../src/core/types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types.ts";
 
 describe("markdown: XSS 安全サニタイズ描画", () => {
   test("見出し・リスト・コードブロック・強調を正しく変換する", () => {

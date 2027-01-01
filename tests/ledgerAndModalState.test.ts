@@ -1,17 +1,17 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createMemoryStorage } from "@ankred/toolkit-dev/testing";
-import { serializeBackupJson } from "../src/core/backup";
-import type { MoneyKeeperDatabase } from "../src/core/db";
+import { serializeBackupJson } from "../src/core/backup.ts";
+import type { MoneyKeeperDatabase } from "../src/core/db.ts";
 import {
   createDefaultAccountCategories,
   createDefaultAccounts,
   createDefaultAppSettings,
   createDefaultCategories,
   createDefaultCustomPages,
-} from "../src/core/db";
-import { reorderAccountList } from "../src/core/ledgerCatalog";
-import { createPinRecord } from "../src/core/pinLock";
-import type { SettingsPersistenceAdapter } from "../src/core/settingsStorage";
+} from "../src/core/db.ts";
+import { reorderAccountList } from "../src/core/ledgerCatalog.ts";
+import { createPinRecord } from "../src/core/pinLock.ts";
+import type { SettingsPersistenceAdapter } from "../src/core/settingsStorage.ts";
 import type {
   Account,
   AccountCategory,
@@ -22,14 +22,14 @@ import type {
   ImportMappingRule,
   RawEvent,
   Transaction,
-} from "../src/core/types";
-import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
+} from "../src/core/types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types.ts";
 import type {
   LedgerState as LedgerStateClass,
   safeDeepClone as safeDeepCloneFn,
-} from "../src/states/ledgerState.svelte";
-import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte";
-import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionDialogState.svelte";
+} from "../src/states/ledgerState.svelte.ts";
+import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte.ts";
+import type { TransactionModalState as TransactionModalStateClass } from "../src/states/transactionDialogState.svelte.ts";
 
 const NOW = "2026-12-08T00:00:00.000Z";
 
@@ -167,9 +167,10 @@ let sharedLedgerState: LedgerStateClass;
 let safeDeepClone: typeof safeDeepCloneFn;
 
 beforeAll(async () => {
-  const settingsMod = await import("../src/states/settingsState.svelte");
-  const ledgerMod = await import("../src/states/ledgerState.svelte");
-  const modalMod = await import("../src/states/transactionDialogState.svelte");
+  const settingsMod = await import("../src/states/settingsState.svelte.ts");
+  const ledgerMod = await import("../src/states/ledgerState.svelte.ts");
+  const modalMod =
+    await import("../src/states/transactionDialogState.svelte.ts");
 
   SettingsStateCtor = settingsMod.SettingsState;
   LedgerStateCtor = ledgerMod.LedgerState;
@@ -204,7 +205,7 @@ describe("[MK-01] Svelte 5 Proxy × structuredClone / Dexie 書込クラッシ�
         amount: -1280,
         description: "プロキシ経由インポート",
         payee: "カフェ",
-        accountId: ledger.accounts[0].id,
+        accountId: ledger.accounts[0]!.id,
         payload: innerPayloadProxy,
       },
       {},

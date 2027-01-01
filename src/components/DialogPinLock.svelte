@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { settingsState } from "../states/settingsState.svelte";
+  import { settingsState } from "../states/settingsState.svelte.ts";
 
   let pinInput = $state("");
   let errorMessage = $state<string | null>(null);
@@ -53,6 +53,9 @@
     }
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
+    if (!first || !last) {
+      return;
+    }
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();

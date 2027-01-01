@@ -50,8 +50,8 @@ function groupPassthroughBucketsAndAnchors(
   const anchorWithdrawalIndices: number[] = [];
 
   for (let i = 0; i < working.length; i++) {
-    const tx = working[i];
-    const meta = metaList[i];
+    const tx = working[i]!;
+    const meta = metaList[i]!;
     if (tx.skipAutoReconcile) continue;
 
     if (meta.isPassthrough) {
@@ -93,8 +93,8 @@ function selectNearbyAnchorIndices(
   return anchorWithdrawalIndices
     .filter((idx) => {
       if (state.consumed.has(idx)) return false;
-      const aMeta = state.metaList[idx];
-      const aTx = state.working[idx];
+      const aMeta = state.metaList[idx]!;
+      const aTx = state.working[idx]!;
       if (
         diffDaysFromMs(bucket.orderDateMs, aMeta.dateMs) >
         AMAZON_ANCHOR_WINDOW_DAYS
@@ -109,18 +109,18 @@ function selectNearbyAnchorIndices(
     .sort((a, b) => {
       const aLinked =
         bucket.linkedAccountId &&
-        state.working[a].accountId === bucket.linkedAccountId
+        state.working[a]!.accountId === bucket.linkedAccountId
           ? 0
           : 1;
       const bLinked =
         bucket.linkedAccountId &&
-        state.working[b].accountId === bucket.linkedAccountId
+        state.working[b]!.accountId === bucket.linkedAccountId
           ? 0
           : 1;
       if (aLinked !== bLinked) return aLinked - bLinked;
       return (
-        diffDaysFromMs(bucket.orderDateMs, state.metaList[a].dateMs) -
-        diffDaysFromMs(bucket.orderDateMs, state.metaList[b].dateMs)
+        diffDaysFromMs(bucket.orderDateMs, state.metaList[a]!.dateMs) -
+        diffDaysFromMs(bucket.orderDateMs, state.metaList[b]!.dateMs)
       );
     });
 }
@@ -142,7 +142,7 @@ function findAnchorDiscountMatchForItem(
 ): AnchorDiscountMatch | null {
   for (const anchorIdx of candidates.nearbyAnchors) {
     if (state.consumed.has(anchorIdx)) continue;
-    const anchor = state.working[anchorIdx];
+    const anchor = state.working[anchorIdx]!;
 
     const neededDiscount = itemAmount - anchor.amount;
     if (neededDiscount > 0) {
@@ -157,7 +157,7 @@ function findAnchorDiscountMatchForItem(
     }
 
     for (const shipIdx of candidates.availShippings) {
-      const ship = state.working[shipIdx];
+      const ship = state.working[shipIdx]!;
       const neededWithShip = itemAmount + ship.amount - anchor.amount;
       if (neededWithShip <= 0) continue;
       const subset = findDiscountSubsetMatchingSum(
@@ -180,21 +180,21 @@ function applyAnchorDiscountMerge(
   nearbyAnchors: readonly number[],
 ): void {
   const { working, metaList, ctx, consumed } = state;
-  const item = working[itemIdx];
-  const anchor = working[match.anchorIdx];
-  const anchorMeta = metaList[match.anchorIdx];
+  const item = working[itemIdx]!;
+  const anchor = working[match.anchorIdx]!;
+  const anchorMeta = metaList[match.anchorIdx]!;
   const discountTotal = match.discountIdxs.reduce(
-    (sum, dIdx) => sum + working[dIdx].amount,
+    (sum, dIdx) => sum + working[dIdx]!.amount,
     0,
   );
   const shipAmount =
-    match.shippingIdx !== -1 ? working[match.shippingIdx].amount : 0;
+    match.shippingIdx !== -1 ? working[match.shippingIdx]!.amount : 0;
 
   const extraAnchors: number[] = [];
   for (const otherIdx of nearbyAnchors) {
     if (otherIdx === match.anchorIdx || consumed.has(otherIdx)) continue;
-    const other = working[otherIdx];
-    const otherMeta = metaList[otherIdx];
+    const other = working[otherIdx]!;
+    const otherMeta = metaList[otherIdx]!;
     if (
       otherMeta.isMfTransfer &&
       other.amount === anchor.amount &&
@@ -208,10 +208,10 @@ function applyAnchorDiscountMerge(
 
   const allAnchorIdxs = [match.anchorIdx, ...extraAnchors];
   const realAnchorIdx = allAnchorIdxs.find(
-    (idx) => metaList[idx].isRealAccount,
+    (idx) => metaList[idx]!.isRealAccount,
   );
   const primaryAnchor =
-    realAnchorIdx !== undefined ? working[realAnchorIdx] : anchor;
+    realAnchorIdx !== undefined ? working[realAnchorIdx]! : anchor;
   const resolvedAccountId =
     primaryAnchor.accountId ?? anchor.accountId ?? item.accountId;
   const primaryAccountName = resolvedAccountId
@@ -221,7 +221,7 @@ function applyAnchorDiscountMerge(
   const rawViaNames = [
     ...allAnchorIdxs.map((idx) =>
       getTxAccountDisplayName(
-        working[idx],
+        working[idx]!,
         ctx.accountsById,
         ctx.rawEventsById,
       ),
@@ -237,10 +237,10 @@ function applyAnchorDiscountMerge(
     rawEventIds: combineUniqueIds(
       item.rawEventIds,
       ...(match.shippingIdx !== -1
-        ? [working[match.shippingIdx].rawEventIds]
+        ? [working[match.shippingIdx]!.rawEventIds]
         : []),
-      ...match.discountIdxs.map((idx) => working[idx].rawEventIds),
-      ...allAnchorIdxs.map((idx) => working[idx].rawEventIds),
+      ...match.discountIdxs.map((idx) => working[idx]!.rawEventIds),
+      ...allAnchorIdxs.map((idx) => working[idx]!.rawEventIds),
     ),
     reconciliationKind: "transfer_chain",
     reconciliationMeta: {
@@ -276,7 +276,7 @@ function findSubscriptionRateTargetIndex(
   for (const itemIdx of unanchoredItems) {
     if (matchedItems.has(itemIdx)) continue;
     const baseAmt =
-      params.originalAmountByIdx.get(itemIdx) ?? working[itemIdx].amount;
+      params.originalAmountByIdx.get(itemIdx) ?? working[itemIdx]!.amount;
     for (const rate of SUBSCRIPTION_DISCOUNT_RATES) {
       const diff = Math.abs(params.discountAmount - baseAmt * rate);
       if (diff <= 1 && diff < bestError) {
@@ -300,12 +300,12 @@ function applyStep4SubscriptionRateMatches(
 
   const { working, ctx, consumed } = state;
   if (unanchoredItems.length === 1) {
-    const singleIdx = unanchoredItems[0];
-    const singleItem = working[singleIdx];
+    const singleIdx = unanchoredItems[0]!;
+    const singleItem = working[singleIdx]!;
     const origAmt =
       singleItem.reconciliationMeta?.originalAmount ?? singleItem.amount;
     const totalDisc = remainingDiscounts.reduce(
-      (sum, dIdx) => sum + working[dIdx].amount,
+      (sum, dIdx) => sum + working[dIdx]!.amount,
       0,
     );
     working[singleIdx] = {
@@ -313,7 +313,7 @@ function applyStep4SubscriptionRateMatches(
       amount: Math.max(0, singleItem.amount - totalDisc),
       rawEventIds: combineUniqueIds(
         singleItem.rawEventIds,
-        ...remainingDiscounts.map((dIdx) => working[dIdx].rawEventIds),
+        ...remainingDiscounts.map((dIdx) => working[dIdx]!.rawEventIds),
       ),
       reconciliationKind: "transfer_chain",
       reconciliationMeta: {
@@ -333,7 +333,7 @@ function applyStep4SubscriptionRateMatches(
   const matchedSubscriptionItems = new Set<number>();
   for (const dIdx of remainingDiscounts) {
     if (consumed.has(dIdx)) continue;
-    const disc = working[dIdx];
+    const disc = working[dIdx]!;
     const bestItemIdx = findSubscriptionRateTargetIndex(
       working,
       unanchoredItems,
@@ -342,7 +342,7 @@ function applyStep4SubscriptionRateMatches(
     );
     if (bestItemIdx === -1) continue;
 
-    const target = working[bestItemIdx];
+    const target = working[bestItemIdx]!;
     const origAmt = target.reconciliationMeta?.originalAmount ?? target.amount;
     working[bestItemIdx] = {
       ...target,
@@ -378,16 +378,16 @@ function deductSingleDiscountAcrossCandidates(
     let maxIdx = -1;
     let maxAmount = 0;
     for (const itemIdx of fallbackCandidates) {
-      if (working[itemIdx].amount > maxAmount) {
-        maxAmount = working[itemIdx].amount;
+      if (working[itemIdx]!.amount > maxAmount) {
+        maxAmount = working[itemIdx]!.amount;
         maxIdx = itemIdx;
       }
     }
 
     if (maxIdx === -1) {
       if (!appliedOnce && fallbackCandidates.length > 0) {
-        const headIdx = fallbackCandidates[0];
-        const target = working[headIdx];
+        const headIdx = fallbackCandidates[0]!;
+        const target = working[headIdx]!;
         const origAmt =
           target.reconciliationMeta?.originalAmount ?? target.amount;
         working[headIdx] = {
@@ -409,8 +409,8 @@ function deductSingleDiscountAcrossCandidates(
       break;
     }
 
-    const deduct = Math.min(working[maxIdx].amount, remainingToDeduct);
-    const target = working[maxIdx];
+    const deduct = Math.min(working[maxIdx]!.amount, remainingToDeduct);
+    const target = working[maxIdx]!;
     const origAmt = target.reconciliationMeta?.originalAmount ?? target.amount;
     working[maxIdx] = {
       ...target,
@@ -440,7 +440,7 @@ function processPassthroughOrderBucket(
   let mergedCount = 0;
   const originalAmountByIdx = new Map<number, number>();
   for (const itemIdx of bucket.items) {
-    originalAmountByIdx.set(itemIdx, state.working[itemIdx].amount);
+    originalAmountByIdx.set(itemIdx, state.working[itemIdx]!.amount);
   }
 
   const unusedDiscounts = () =>
@@ -462,7 +462,7 @@ function processPassthroughOrderBucket(
 
     const match = findAnchorDiscountMatchForItem(
       state,
-      state.working[itemIdx].amount,
+      state.working[itemIdx]!.amount,
       {
         nearbyAnchors,
         availDiscounts,
@@ -492,7 +492,7 @@ function processPassthroughOrderBucket(
     if (
       deductSingleDiscountAcrossCandidates(
         state,
-        state.working[dIdx],
+        state.working[dIdx]!,
         fallbackCandidates,
       )
     ) {

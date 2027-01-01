@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { Category, CategoryKind } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  import type { Category, CategoryKind } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   let categoryName = $state("");
   let categoryKind = $state<CategoryKind>("expense");
   let categoryParentId = $state("");
   let categoryColor = $state("#e57373");
-  let categoryIcon = $state("category");
+  const categoryIcon = "category";
   let categoryMessage = $state<string | null>(null);
 
   let editingCategoryId = $state<string | null>(null);

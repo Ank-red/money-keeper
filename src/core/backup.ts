@@ -146,43 +146,52 @@ export function parseAndValidateBackup(jsonText: string): MoneyKeeperBackup {
   if (!isPlainRecord(parsed)) {
     throw new Error("バックアップのルートオブジェクトが不正です。");
   }
-  if (parsed.appName !== undefined && parsed.appName !== "MoneyKeeper") {
+  const rawAppName = parsed["appName"];
+  if (rawAppName !== undefined && rawAppName !== "MoneyKeeper") {
     throw new Error("MoneyKeeper 以外のバックアップファイルは復元できません。");
   }
 
-  const schemaVersion = parsed.schemaVersion;
+  const schemaVersion = parsed["schemaVersion"];
   if (schemaVersion !== BACKUP_SCHEMA_VERSION) {
     throw new Error(
       `未対応のバックアップスキーマバージョンです（version=${String(schemaVersion)}、必要=${BACKUP_SCHEMA_VERSION}）。`,
     );
   }
 
-  if (!isPlainRecord(parsed.data)) {
+  const rawData = parsed["data"];
+  if (!isPlainRecord(rawData)) {
     throw new Error("バックアップ内の data セクションが見つかりません。");
   }
 
   const now = new Date().toISOString();
-  const data = parsed.data;
-  const accountCategories = validateAccountCategories(data.accountCategories);
+  const data = rawData;
+  const accountCategories = validateAccountCategories(
+    data["accountCategories"],
+  );
   const validCategoryIds = new Set(accountCategories.map((c) => c.id));
-  const accounts = validateAccounts(data.accounts, validCategoryIds);
-  const categories = validateCategories(data.categories);
-  const rawEvents = validateRawEvents(data.rawEvents);
-  const transactions = validateTransactions(data.transactions);
-  const budgets = validateBudgets(data.budgets);
-  const customPages = validateCustomPages(data.customPages, now);
-  const appSettings = validateAppSettings(data.appSettings, customPages, now);
+  const accounts = validateAccounts(data["accounts"], validCategoryIds);
+  const categories = validateCategories(data["categories"]);
+  const rawEvents = validateRawEvents(data["rawEvents"]);
+  const transactions = validateTransactions(data["transactions"]);
+  const budgets = validateBudgets(data["budgets"]);
+  const customPages = validateCustomPages(data["customPages"], now);
+  const appSettings = validateAppSettings(
+    data["appSettings"],
+    customPages,
+    now,
+  );
   const importMappingRules = validateImportMappingRules(
-    data.importMappingRules,
+    data["importMappingRules"],
     now,
   );
 
+  const rawExportedAt = parsed["exportedAt"];
   return {
     schemaVersion: BACKUP_SCHEMA_VERSION,
     appName: "MoneyKeeper",
     exportedAt:
-      typeof parsed.exportedAt === "string" && parsed.exportedAt.length > 0
-        ? parsed.exportedAt
+      typeof rawExportedAt === "string" && rawExportedAt.length > 0
+        ? rawExportedAt
         : now,
     data: {
       accountCategories,

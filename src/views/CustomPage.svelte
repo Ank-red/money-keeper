@@ -80,7 +80,7 @@
         return matched;
       }
     }
-    return pages[0];
+    return pages[0] ?? null;
   });
 
   const activeVisibleWidgets = $derived<MarkdownWidget[]>(
@@ -202,7 +202,11 @@
     }
     const next = [...widgetsDraft];
     const tmp = next[index];
-    next[index] = next[target];
+    const dest = next[target];
+    if (!tmp || !dest) {
+      return;
+    }
+    next[index] = dest;
     next[target] = tmp;
     widgetsDraft = next.map((widget, idx) => ({ ...widget, sortOrder: idx }));
   };

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { PIN_PBKDF2_ITERATIONS, validatePinFormat } from "../core/pinLock";
-  import { settingsState } from "../states/settingsState.svelte";
+  import { PIN_PBKDF2_ITERATIONS, validatePinFormat } from "../core/pinLock.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
 
   let newPin = $state("");
   let newPinConfirm = $state("");

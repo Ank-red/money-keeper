@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { routeLink, routerState } from "../states/routerState.svelte";
-  import { settingsState } from "../states/settingsState.svelte";
-  import { transactionModal } from "../states/transactionDialogState.svelte";
-  import FieldThemeToggle from "./FieldThemeToggle.svelte";
+  import { BarTitle } from "@ankred/toolkit-ui/svelte";
+  import type { TitlebarAction } from "@ankred/toolkit-ui/types";
+  import { routeLink, routerState } from "../states/routerState.svelte.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
+  import { transactionModal } from "../states/transactionDialogState.svelte.ts";
 
   // 左ナビゲーションドロワーを開閉する
   const toggleLeftDrawer = () => {
@@ -19,15 +20,65 @@
     transactionModal.open("expense");
   };
 
-  const lockWithDrawerClose = (side: "left" | "right") => {
-    if (side === "left") {
-      toggleLeftDrawer();
-    } else {
-      toggleRightDrawer();
+  const titlebarActions = $derived.by<readonly TitlebarAction[]>(() => {
+    const actions: TitlebarAction[] = [];
+    if (settingsState.menuLayout.enableLeftDrawer) {
+      actions.push({
+        id: "left-drawer",
+        icon: "menu",
+        title: "左メニューを開く",
+        ariaLabel: "左メニューを開く",
+        onClick: toggleLeftDrawer,
+      });
     }
-    settingsState.lockNow();
-  };
+    if (!settingsState.menuLayout.enableTabBar) {
+      actions.push({
+        id: "add-transaction",
+        icon: "add",
+        label: "取引を追加",
+        variant: "chip",
+        tone: "primary",
+        title: "取引を追加",
+        ariaLabel: "取引を追加",
+        onClick: openTransactionDialog,
+      });
+    }
+    if (settingsState.hasPinConfigured) {
+      actions.push({
+        id: "lock-screen",
+        icon: "lock",
+        title: "画面をロック",
+        ariaLabel: "画面をロック",
+        onClick: () => settingsState.lockNow(),
+      });
+    }
+    if (settingsState.menuLayout.enableRightDrawer) {
+      actions.push({
+        id: "right-drawer",
+        icon: "menu_open",
+        title: "右メニューを開く",
+        ariaLabel: "右メニューを開く",
+        onClick: toggleRightDrawer,
+      });
+    }
+    return actions;
+  });
 </script>
+
+<!-- 共通アプリタイトルバー（Window Controls Overlay 対応・ドロワー開閉・ロック・テーマ切替を集約） -->
+<BarTitle
+  title={APP_TITLE}
+  version={APP_VERSION}
+  icon="account_balance_wallet"
+  titleAlign="left"
+  visibility="always"
+  position="sticky"
+  actions={titlebarActions}
+  showThemeToggle={true}
+  themeMode={settingsState.resolvedThemeMode}
+  onToggleTheme={() => void settingsState.toggleLightDark()}
+  syncBeerCssTop={true}
+/>
 
 <!-- 全画面共通の下タブバー -->
 {#if settingsState.menuLayout.enableTabBar}
@@ -56,65 +107,11 @@
   </nav>
 {/if}
 
-<!-- スリム上部ヘッダー（Window Controls Overlay ドラッグ領域・左右ドロワー開閉・ロック・テーマ切替） -->
-<header class="app-header">
-  <nav>
-    {#if settingsState.menuLayout.enableLeftDrawer}
-      <button
-        type="button"
-        class="circle transparent"
-        aria-label="左メニューを開く"
-        title="左メニューを開く"
-        onclick={toggleLeftDrawer}
-      >
-        <i aria-hidden="true">menu</i>
-      </button>
-    {/if}
-    <div class="max">
-      <h6 class="small no-margin">{APP_TITLE}</h6>
-    </div>
-    {#if !settingsState.menuLayout.enableTabBar}
-      <button
-        type="button"
-        class="circle primary"
-        aria-label="取引を追加"
-        title="取引を追加"
-        onclick={openTransactionDialog}
-      >
-        <i aria-hidden="true">add</i>
-      </button>
-    {/if}
-    {#if settingsState.hasPinConfigured}
-      <button
-        type="button"
-        class="circle transparent"
-        aria-label="画面をロック"
-        title="画面をロック"
-        onclick={() => settingsState.lockNow()}
-      >
-        <i aria-hidden="true">lock</i>
-      </button>
-    {/if}
-    <FieldThemeToggle />
-    {#if settingsState.menuLayout.enableRightDrawer}
-      <button
-        type="button"
-        class="circle transparent"
-        aria-label="右メニューを開く"
-        title="右メニューを開く"
-        onclick={toggleRightDrawer}
-      >
-        <i aria-hidden="true">menu_open</i>
-      </button>
-    {/if}
-  </nav>
-</header>
-
 <!-- 左ナビゲーションドロワー -->
 {#if settingsState.menuLayout.enableLeftDrawer}
   <dialog id="nav-drawer-left" class="left app-nav-drawer">
     <nav>
-      <h5 class="max no-margin">{APP_TITLE}</h5>
+      <h5 class="max no-margin">メニュー</h5>
       <button
         type="button"
         class="circle transparent"
@@ -140,18 +137,6 @@
           </a>
         </li>
       {/each}
-      {#if settingsState.hasPinConfigured}
-        <li>
-          <button
-            type="button"
-            class="wave transparent max left-align"
-            onclick={() => lockWithDrawerClose("left")}
-          >
-            <i aria-hidden="true">lock</i>
-            <span>画面をロック</span>
-          </button>
-        </li>
-      {/if}
     </ul>
   </dialog>
 {/if}
@@ -160,7 +145,7 @@
 {#if settingsState.menuLayout.enableRightDrawer}
   <dialog id="nav-drawer-right" class="right app-nav-drawer">
     <nav>
-      <h5 class="max no-margin">{APP_TITLE}</h5>
+      <h5 class="max no-margin">サブメニュー</h5>
       <button
         type="button"
         class="circle transparent"
@@ -186,18 +171,6 @@
           </a>
         </li>
       {/each}
-      {#if settingsState.hasPinConfigured}
-        <li>
-          <button
-            type="button"
-            class="wave transparent max left-align"
-            onclick={() => lockWithDrawerClose("right")}
-          >
-            <i aria-hidden="true">lock</i>
-            <span>画面をロック</span>
-          </button>
-        </li>
-      {/if}
     </ul>
   </dialog>
 {/if}

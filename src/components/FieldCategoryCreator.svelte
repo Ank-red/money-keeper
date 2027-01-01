@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { Category, CategoryKind } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  import type { Category, CategoryKind } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   interface Props {
     /** 作成するカテゴリの収支区分（支出 / 収入） */

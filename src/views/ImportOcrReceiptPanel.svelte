@@ -3,19 +3,19 @@
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
-  } from "../core/backup";
+  } from "../core/backup.ts";
   import type {
     OcrDraftItem,
     OcrEngineMode,
-  } from "../core/connectorOcrReceipt";
+  } from "../core/connectorOcrReceipt.ts";
   import {
     loadLocalGeminiApiKey,
     ocrReceiptConnector,
     runGeminiVisionOcr,
     runLocalTesseractOcr,
     saveLocalGeminiApiKey,
-  } from "../core/connectorOcrReceipt";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  } from "../core/connectorOcrReceipt.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   interface Props {
     defaultAccountId?: string;

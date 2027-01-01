@@ -15,8 +15,8 @@ import type {
   DailyCashflowSummary,
   MonthlySummary,
   Transaction,
-} from "./types";
-import { UNCATEGORIZED_CATEGORY_ID } from "./types";
+} from "./types.ts";
+import { UNCATEGORIZED_CATEGORY_ID } from "./types.ts";
 
 /** 親子カテゴリ構造を考慮した表示用ラベル（例: `食費 / 外食` または `給与`）を生成する */
 export function formatCategoryDisplayName(

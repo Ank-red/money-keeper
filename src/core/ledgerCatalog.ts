@@ -205,7 +205,7 @@ export function reorderAccountList(
       cursor >= 0 && cursor < sorted.length;
       cursor += step
     ) {
-      if (!sorted[cursor].archived) {
+      if (!sorted[cursor]!.archived) {
         targetIdx = cursor;
         break;
       }
@@ -217,8 +217,8 @@ export function reorderAccountList(
   }
 
   const next = [...sorted];
-  const temp = next[idx];
-  next[idx] = next[targetIdx];
+  const temp = next[idx]!;
+  next[idx] = next[targetIdx]!;
   next[targetIdx] = temp;
 
   return next.map((acc, index) => ({
@@ -657,8 +657,8 @@ export async function persistMovedCategories(
   }
 
   const nextSameKind = [...sameKind];
-  const tmp = nextSameKind[idx];
-  nextSameKind[idx] = nextSameKind[swapIdx];
+  const tmp = nextSameKind[idx]!;
+  nextSameKind[idx] = nextSameKind[swapIdx]!;
   nextSameKind[swapIdx] = tmp;
 
   const baseOffset = target.kind === "income" ? 100 : 0;

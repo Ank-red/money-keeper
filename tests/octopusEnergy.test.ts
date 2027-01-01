@@ -2,15 +2,16 @@ import { describe, expect, test } from "bun:test";
 import {
   OCTOPUS_GRAPHQL_UPSTREAM_URL,
   onRequest,
+  onRequestOptions,
   onRequestPost,
-} from "../functions/api/proxy/octopus";
+} from "../functions/api/proxy/octopus.ts";
 import {
   aggregateHalfHourlyToDaily,
   fetchOctopusEnergyDataset,
   formatOctopusAuthHeader,
   octopusEnergyConnector,
   parseOctopusJsonFallback,
-} from "../src/core/connectorOctopusEnergy";
+} from "../src/core/connectorOctopusEnergy.ts";
 
 function resolveFetchRequestUrl(input: RequestInfo | URL): string {
   if (typeof input === "string") {
@@ -65,6 +66,53 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     expect(res.status).toBe(405);
   });
 
+  test("外部の第三者 Origin からのリクエストは CORS ヘッダーを反射せず 403 で遮断し、ローカル開発オリジンは許可する", async () => {
+    const evilPost = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Origin: "https://evil.example",
+        },
+        body: JSON.stringify({ query: "{ __typename }" }),
+      },
+    );
+    const rejectedPost = await onRequestPost({ request: evilPost });
+    expect(rejectedPost.status).toBe(403);
+    expect(rejectedPost.headers.get("Access-Control-Allow-Origin")).toBeNull();
+
+    const evilOptions = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "https://evil.example",
+        },
+      },
+    );
+    const rejectedOptions = onRequestOptions({ request: evilOptions });
+    expect(rejectedOptions.status).toBe(403);
+    expect(
+      rejectedOptions.headers.get("Access-Control-Allow-Origin"),
+    ).toBeNull();
+
+    const localDevOptions = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "OPTIONS",
+        headers: {
+          Origin: "http://localhost:3123",
+        },
+      },
+    );
+    const allowedOptions = onRequestOptions({ request: localDevOptions });
+    expect(allowedOptions.status).toBe(204);
+    expect(allowedOptions.headers.get("Access-Control-Allow-Origin")).toBe(
+      "http://localhost:3123",
+    );
+  });
+
   test("JSON 以外の Content-Type は 415 で拒否する", async () => {
     const req = new Request("https://money-keeper.example/api/proxy/octopus", {
       method: "POST",
@@ -73,6 +121,37 @@ describe("proxy: オクトパスエナジー ゼロ知識 CORS プロキシ", ()
     });
     const res = await onRequestPost({ request: req });
     expect(res.status).toBe(415);
+  });
+
+  test("空ボディおよび 256KB 超過ボディは上流へ転送せず 400 で遮断する", async () => {
+    let upstreamCalled = false;
+    const mockFetch = (async () => {
+      upstreamCalled = true;
+      return new Response("{}");
+    }) as unknown as typeof fetch;
+
+    const emptyReq = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "",
+      },
+    );
+    const emptyRes = await onRequestPost({ request: emptyReq }, mockFetch);
+    expect(emptyRes.status).toBe(400);
+
+    const hugeReq = new Request(
+      "https://money-keeper.example/api/proxy/octopus",
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "x".repeat(256 * 1024 + 1),
+      },
+    );
+    const hugeRes = await onRequestPost({ request: hugeReq }, mockFetch);
+    expect(hugeRes.status).toBe(400);
+    expect(upstreamCalled).toBe(false);
   });
 
   test("redirect: manual で転送し、上流の 3xx リダイレクト応答を HTTP 502 で遮断する", async () => {
@@ -139,14 +218,14 @@ describe("connectors: オクトパスエナジー コネクター", () => {
 
     const dataset = parseOctopusJsonFallback(sampleJson, 30);
     expect(dataset.dailyUsages).toHaveLength(2);
-    expect(dataset.dailyUsages[0].totalKwh).toBe(4);
-    expect(dataset.dailyUsages[0].estimatedYen).toBe(120);
+    expect(dataset.dailyUsages[0]!.totalKwh).toBe(4);
+    expect(dataset.dailyUsages[0]!.estimatedYen).toBe(120);
 
     const directAgg = aggregateHalfHourlyToDaily(
       dataset.halfHourlyReadings,
       30,
     );
-    expect(directAgg[1].totalKwh).toBe(3);
+    expect(directAgg[1]!.totalKwh).toBe(3);
 
     const result = await octopusEnergyConnector.parse(dataset, {
       accountId: "acc-bank-main",
@@ -239,7 +318,7 @@ describe("connectors: オクトパスエナジー コネクター", () => {
     // 1回目はトークン取得のため Authorization なし、2・3回目は JWT プレフィックス付き
     expect(capturedAuthHeaders).toEqual([null, "JWT tok-xyz", "JWT tok-xyz"]);
     expect(dataset.dailyUsages).toHaveLength(1);
-    expect(dataset.dailyUsages[0].totalKwh).toBe(2.5);
+    expect(dataset.dailyUsages[0]!.totalKwh).toBe(2.5);
     expect(dataset.bills).toHaveLength(0);
     expect(dataset.warnings?.length).toBe(1);
     expect(dataset.warnings?.[0]).toContain("請求データの取得をスキップ");

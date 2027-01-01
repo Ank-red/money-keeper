@@ -1,14 +1,14 @@
 import { beforeAll, describe, expect, test } from "bun:test";
 import { createMemoryStorage as createBaseMemoryStorage } from "@ankred/toolkit-dev/testing";
-import { createDefaultAppSettings } from "../src/core/db";
-import { createPinRecord } from "../src/core/pinLock";
+import { createDefaultAppSettings } from "../src/core/db.ts";
+import { createPinRecord } from "../src/core/pinLock.ts";
 import type {
   SettingsPersistenceAdapter,
   SettingsStorageLike,
-} from "../src/core/settingsStorage";
-import { CACHE_KEY_PIN_ENABLED } from "../src/core/settingsStorage";
-import type { AppSettings } from "../src/core/types";
-import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte";
+} from "../src/core/settingsStorage.ts";
+import { CACHE_KEY_PIN_ENABLED } from "../src/core/settingsStorage.ts";
+import type { AppSettings } from "../src/core/types.ts";
+import type { SettingsState as SettingsStateClass } from "../src/states/settingsState.svelte.ts";
 
 function createMemoryStorage(
   initial: Record<string, string> = {},
@@ -69,7 +69,7 @@ let SettingsStateCtor: typeof SettingsStateClass;
 const CACHE_KEY_PIN_ENABLED_VALUE = CACHE_KEY_PIN_ENABLED;
 
 beforeAll(async () => {
-  const mod = await import("../src/states/settingsState.svelte");
+  const mod = await import("../src/states/settingsState.svelte.ts");
   SettingsStateCtor = mod.SettingsState;
 });
 

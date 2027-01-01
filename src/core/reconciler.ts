@@ -256,7 +256,7 @@ export function mergeTransactions(
   const primary =
     (options.primaryId
       ? transactionsToMerge.find((tx) => tx.id === options.primaryId)
-      : undefined) ?? transactionsToMerge[0];
+      : undefined) ?? transactionsToMerge[0]!;
 
   const mergedRawEventIds = Array.from(
     new Set(transactionsToMerge.flatMap((tx) => tx.rawEventIds)),
@@ -282,13 +282,13 @@ export function mergeTransactions(
   if (options.asTransfer) {
     const outTx =
       transactionsToMerge.find((tx) => tx.type === "expense") ??
-      transactionsToMerge[0];
+      transactionsToMerge[0]!;
     const inTx =
       transactionsToMerge.find(
         (tx) => tx.id !== outTx.id && tx.accountId !== outTx.accountId,
       ) ??
       transactionsToMerge.find((tx) => tx.id !== outTx.id) ??
-      transactionsToMerge[1];
+      transactionsToMerge[1]!;
 
     return {
       id: primary.id,

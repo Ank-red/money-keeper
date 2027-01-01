@@ -3,17 +3,17 @@
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
-  } from "../core/backup";
-  import type { ConnectorResult } from "../core/connectorContract";
-  import type { OctopusEnergyDataset } from "../core/connectorOctopusEnergy";
+  } from "../core/backup.ts";
+  import type { ConnectorResult } from "../core/connectorContract.ts";
+  import type { OctopusEnergyDataset } from "../core/connectorOctopusEnergy.ts";
   import {
     fetchOctopusEnergyDataset,
     loadOctopusLocalConfig,
     octopusEnergyConnector,
     parseOctopusJsonFallback,
     saveOctopusLocalConfig,
-  } from "../core/connectorOctopusEnergy";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  } from "../core/connectorOctopusEnergy.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
 
   interface Props {
     defaultAccountId?: string;

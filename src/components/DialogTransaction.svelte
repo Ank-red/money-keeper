@@ -1,12 +1,12 @@
 <script lang="ts">
   import { tick } from "svelte";
-  import type { Category, TransactionType } from "../core/types";
-  import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
+  import type { Category, TransactionType } from "../core/types.ts";
+  import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
   import {
     TRANSACTION_DIALOG_ID,
     transactionModal,
-  } from "../states/transactionDialogState.svelte";
+  } from "../states/transactionDialogState.svelte.ts";
   import FieldCategoryCreator from "./FieldCategoryCreator.svelte";
 
   let showInlineCategoryCreator = $state(false);
@@ -81,6 +81,9 @@
     }
     const first = focusables[0];
     const last = focusables[focusables.length - 1];
+    if (!first || !last) {
+      return;
+    }
     if (event.shiftKey && document.activeElement === first) {
       event.preventDefault();
       last.focus();

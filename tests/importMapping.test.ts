@@ -2,8 +2,11 @@ import { describe, expect, test } from "bun:test";
 import {
   calculateAllAccountBalances,
   calculateMonthlySummary,
-} from "../src/core/balance";
-import { createDefaultAccounts, createDefaultCategories } from "../src/core/db";
+} from "../src/core/balance.ts";
+import {
+  createDefaultAccounts,
+  createDefaultCategories,
+} from "../src/core/db.ts";
 import {
   applyMappingsToRawEvents,
   buildAccountMappingDrafts,
@@ -15,10 +18,10 @@ import {
   isUncategorizedMajorCategoryDefault,
   isUnlinkedInstitutionDefault,
   parseCategoryNameSpec,
-} from "../src/core/importMapping";
-import { previewRawEventImport } from "../src/core/reconciler";
-import type { ImportMappingRule, RawEvent } from "../src/core/types";
-import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types";
+} from "../src/core/importMapping.ts";
+import { previewRawEventImport } from "../src/core/reconciler.ts";
+import type { ImportMappingRule, RawEvent } from "../src/core/types.ts";
+import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../src/core/types.ts";
 
 const NOW = "2026-12-10T09:00:00.000Z";
 
@@ -99,8 +102,8 @@ describe("importMapping: 口座・カテゴリ推定とルール記憶", () => {
   test("未知の口座・カテゴリを自動推定しつつ、保存済みルールは自動適用（isKnownRule=true）する", () => {
     const accounts = createDefaultAccounts(NOW);
     const categories = createDefaultCategories();
-    const cashAcc = accounts[0];
-    const foodCat = categories[0];
+    const cashAcc = accounts[0]!;
+    const foodCat = categories[0]!;
 
     const savedRules: ImportMappingRule[] = [
       {
@@ -229,20 +232,20 @@ describe("importMapping: 口座・カテゴリ推定とルール記憶", () => {
     const mapped = applyMappingsToRawEvents(
       events,
       new Map([["【廃止】旧カード", null]]),
-      new Map([["expense:食費", categories[0].id]]),
-      accounts[0].id,
+      new Map([["expense:食費", categories[0]!.id]]),
+      accounts[0]!.id,
     );
 
-    expect(mapped[0].accountId).toBeNull();
+    expect(mapped[0]!.accountId).toBeNull();
 
     const preview = previewRawEventImport(mapped, [], [], {
       accounts,
       categories,
-      defaultAccountId: accounts[0].id,
+      defaultAccountId: accounts[0]!.id,
       now: NOW,
     });
     expect(preview.transactionsToCreate).toHaveLength(1);
-    const tx = preview.transactionsToCreate[0];
+    const tx = preview.transactionsToCreate[0]!;
     expect(tx.accountId).toBeNull();
 
     const balances = calculateAllAccountBalances(accounts, [tx]);

@@ -11,13 +11,18 @@ import {
   calculateSpendableBalance,
   calculateTotalAssets,
   filterTransactionsByMonth,
-} from "../src/core/balance";
-import { createDefaultAccountCategories } from "../src/core/db";
-import type { Account, Budget, Category, Transaction } from "../src/core/types";
+} from "../src/core/balance.ts";
+import { createDefaultAccountCategories } from "../src/core/db.ts";
+import type {
+  Account,
+  Budget,
+  Category,
+  Transaction,
+} from "../src/core/types.ts";
 import {
   DEFAULT_ACCOUNT_CATEGORY_IDS,
   UNCATEGORIZED_CATEGORY_ID,
-} from "../src/core/types";
+} from "../src/core/types.ts";
 
 const NOW = "2026-04-01T00:00:00.000Z";
 const sampleAccountCategories = createDefaultAccountCategories();
@@ -198,7 +203,7 @@ const sampleTransactions: Transaction[] = [
 
 describe("balanceEngine: 口座残高算出", () => {
   test("取引が空の場合は初期残高がそのまま現在残高になる", () => {
-    const result = calculateAccountBalance(sampleAccounts[0], []);
+    const result = calculateAccountBalance(sampleAccounts[0]!, []);
     expect(result.currentBalance).toBe(10_000);
     expect(result.incomeTotal).toBe(0);
     expect(result.expenseTotal).toBe(0);
@@ -254,7 +259,7 @@ describe("balanceEngine: 口座残高算出", () => {
       createdAt: NOW,
       updatedAt: NOW,
     };
-    const result = calculateAccountBalance(sampleAccounts[0], [selfTransfer]);
+    const result = calculateAccountBalance(sampleAccounts[0]!, [selfTransfer]);
     expect(result.currentBalance).toBe(10_000);
     expect(result.transferInTotal).toBe(10_000);
     expect(result.transferOutTotal).toBe(10_000);

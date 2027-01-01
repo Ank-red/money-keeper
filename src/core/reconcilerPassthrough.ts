@@ -33,14 +33,14 @@ function findClosestPassthroughMidIndex(
   search: ChargeSearchContext,
   targetIdx: number,
 ): number {
-  const targetMeta = search.metaList[targetIdx];
+  const targetMeta = search.metaList[targetIdx]!;
   let bestMidIdx = -1;
   let bestMidDiff = Number.POSITIVE_INFINITY;
 
   for (const j of search.bucketIndices) {
     if (j === targetIdx || search.consumed.has(j)) continue;
-    const cand = search.working[j];
-    const candMeta = search.metaList[j];
+    const cand = search.working[j]!;
+    const candMeta = search.metaList[j]!;
     if (
       cand.skipAutoReconcile ||
       cand.type === "transfer" ||
@@ -69,15 +69,15 @@ function findClosestChargeSourceIndex(
   targetIdx: number,
   midIdx: number,
 ): number {
-  const targetKey = search.metaList[targetIdx].accountKey;
-  const midMeta = search.metaList[midIdx];
+  const targetKey = search.metaList[targetIdx]!.accountKey;
+  const midMeta = search.metaList[midIdx]!;
   let bestSrcIdx = -1;
   let bestSrcDiff = Number.POSITIVE_INFINITY;
 
   for (const k of search.bucketIndices) {
     if (k === targetIdx || k === midIdx || search.consumed.has(k)) continue;
-    const cand = search.working[k];
-    const candMeta = search.metaList[k];
+    const cand = search.working[k]!;
+    const candMeta = search.metaList[k]!;
     if (
       cand.skipAutoReconcile ||
       cand.type === "transfer" ||
@@ -131,7 +131,7 @@ function buildPassthroughChargeTransfer(
     ),
   );
   const mergedDesc = formatDescriptionWithViaNote(baseDesc, viaNote);
-  const earliestDate = [srcOut.date, midOut.date, targetIn.date].sort()[0];
+  const earliestDate = [srcOut.date, midOut.date, targetIn.date].sort()[0]!;
 
   return {
     id: srcOut.id,
@@ -201,8 +201,8 @@ export function runStep2PassthroughCharge(
 
     for (const i of bucketIndices) {
       if (consumed.has(i)) continue;
-      const targetIn = input[i];
-      const targetMeta = metaList[i];
+      const targetIn = input[i]!;
+      const targetMeta = metaList[i]!;
       if (
         targetIn.skipAutoReconcile ||
         targetIn.type === "transfer" ||
@@ -224,8 +224,8 @@ export function runStep2PassthroughCharge(
       created.push(
         buildPassthroughChargeTransfer(
           {
-            srcOut: input[bestSrcIdx],
-            midOut: input[bestMidIdx],
+            srcOut: input[bestSrcIdx]!,
+            midOut: input[bestMidIdx]!,
             targetIn,
           },
           targetMeta.absAmount,
@@ -259,15 +259,15 @@ function findBestDetailWithdrawalIndex(
     firstMatchedIdx: number | null;
   },
 ): number {
-  const expMeta = search.metaList[expIdx];
+  const expMeta = search.metaList[expIdx]!;
   let bestWIdx = -1;
   let bestDiff = Number.POSITIVE_INFINITY;
   let bestPriority = -1;
 
   for (const wIdx of search.candidateWithdrawals) {
     if (wIdx === expIdx || search.consumedWithdrawals.has(wIdx)) continue;
-    const wTx = search.working[wIdx];
-    const wMeta = search.metaList[wIdx];
+    const wTx = search.working[wIdx]!;
+    const wMeta = search.metaList[wIdx]!;
     if (params.usedAccountKeys.has(wMeta.accountKey)) continue;
 
     const isExactLinkedTarget =
@@ -275,7 +275,7 @@ function findBestDetailWithdrawalIndex(
     if (!isExactLinkedTarget && !wMeta.isMfTransfer) continue;
 
     if (params.firstMatchedIdx !== null) {
-      const firstMeta = search.metaList[params.firstMatchedIdx];
+      const firstMeta = search.metaList[params.firstMatchedIdx]!;
       if (diffDaysFromMs(firstMeta.dateMs, wMeta.dateMs) > 1) continue;
       if (!isExactLinkedTarget && !wMeta.isRealAccount) continue;
     }
@@ -309,7 +309,7 @@ function collectMatchedDetailWithdrawals(
     dateWindowDays: number;
   },
 ): number[] {
-  const expMeta = metaList[expIdx];
+  const expMeta = metaList[expIdx]!;
   const maxWindow =
     expMeta.linkBehavior === "merge_detail"
       ? Math.max(params.dateWindowDays, AMAZON_ANCHOR_WINDOW_DAYS)
@@ -335,14 +335,12 @@ function collectMatchedDetailWithdrawals(
     if (bestWIdx === -1) break;
 
     params.consumedWithdrawals.add(bestWIdx);
-    usedAccountKeys.add(metaList[bestWIdx].accountKey);
+    const matchedMeta = metaList[bestWIdx]!;
+    usedAccountKeys.add(matchedMeta.accountKey);
     matchedWithdrawals.push(bestWIdx);
 
-    if (
-      metaList[bestWIdx].isPassthrough &&
-      metaList[bestWIdx].linkedAccountId
-    ) {
-      targetLinkedId = metaList[bestWIdx].linkedAccountId;
+    if (matchedMeta.isPassthrough && matchedMeta.linkedAccountId) {
+      targetLinkedId = matchedMeta.linkedAccountId;
     } else {
       break;
     }
@@ -361,8 +359,8 @@ function buildStep5AmountBuckets(
   const incomeBuckets = new Map<number, number[]>();
 
   for (let i = 0; i < working.length; i++) {
-    const tx = working[i];
-    const meta = metaList[i];
+    const tx = working[i]!;
+    const meta = metaList[i]!;
     if (tx.skipAutoReconcile || tx.amount <= 0) continue;
     if (tx.type === "income") {
       const incBucket = incomeBuckets.get(meta.absAmount) ?? [];
@@ -392,10 +390,10 @@ function hasCompetingStep5Income(params: {
 }): boolean {
   const { exp, expMeta, candidateIncomes, working, metaList, ctx } = params;
   return candidateIncomes.some((incIdx) => {
-    const inc = working[incIdx];
+    const inc = working[incIdx]!;
     return (
       inc.accountId !== exp.accountId &&
-      diffDaysFromMs(expMeta.dateMs, metaList[incIdx].dateMs) <=
+      diffDaysFromMs(expMeta.dateMs, metaList[incIdx]!.dateMs) <=
         ctx.dateWindowDays &&
       hasTransferHint(exp, inc, ctx.accountsById, ctx.keywords)
     );
@@ -411,13 +409,13 @@ function buildStep5MergedExpense(params: {
 }): Transaction {
   const { exp, matchedWithdrawals, working, metaList, ctx } = params;
   const realWIdx = matchedWithdrawals.find(
-    (idx) => metaList[idx].isRealAccount,
+    (idx) => metaList[idx]!.isRealAccount,
   );
   const primaryW =
     realWIdx !== undefined
-      ? working[realWIdx]
-      : working[matchedWithdrawals[matchedWithdrawals.length - 1]];
-  const wTxs = matchedWithdrawals.map((idx) => working[idx]);
+      ? working[realWIdx]!
+      : working[matchedWithdrawals[matchedWithdrawals.length - 1]!]!;
+  const wTxs = matchedWithdrawals.map((idx) => working[idx]!);
   const resolvedAccountId = primaryW.accountId ?? exp.accountId;
   const primaryAccountName = resolvedAccountId
     ? (ctx.accountsById.get(resolvedAccountId)?.name ?? "")
@@ -471,8 +469,8 @@ export function runStep5MergeDetailChain(
 
   let mergedCount = 0;
   for (let i = 0; i < working.length; i++) {
-    const exp = working[i];
-    const expMeta = metaList[i];
+    const exp = working[i]!;
+    const expMeta = metaList[i]!;
     if (
       exp.skipAutoReconcile ||
       exp.type !== "expense" ||

@@ -8,13 +8,13 @@
  * - OTP（ワンタイムパスワード）・セキュリティ警告・メルマガ・非決済メールは 家計簿へ一切取り込まず、安全に破棄（`discarded` へ分類）する。
  */
 
-import { normalizeCsvDate, parseCsvAmount } from "./importerCsv";
+import { normalizeCsvDate, parseCsvAmount } from "./importerCsv.ts";
 import type {
   ImporterAdapter,
   ImporterDiscardItem,
   ImporterResult,
-} from "./importerTypes";
-import type { RawEvent } from "./types";
+} from "./importerTypes.ts";
+import type { RawEvent } from "./types.ts";
 
 /** メール取り込みオプション */
 export interface EmailImportOptions {
@@ -248,7 +248,7 @@ function collectTextParts(
     const marker = `--${boundary}`;
     const segments = body.split(marker);
     for (let i = 1; i < segments.length; i++) {
-      const seg = segments[i];
+      const seg = segments[i]!;
       if (seg.startsWith("--")) {
         break;
       }
@@ -385,7 +385,7 @@ function extractBillingDate(
       combined,
     );
   if (labeledDateMatch) {
-    const parsed = normalizeCsvDate(labeledDateMatch[1]);
+    const parsed = normalizeCsvDate(labeledDateMatch[1]!);
     if (parsed) {
       return parsed;
     }
@@ -393,7 +393,7 @@ function extractBillingDate(
 
   const anyDateMatch = /(\d{4}[-/.年]\d{1,2}[-/.月]\d{1,2}日?)/.exec(combined);
   if (anyDateMatch) {
-    const parsed = normalizeCsvDate(anyDateMatch[1]);
+    const parsed = normalizeCsvDate(anyDateMatch[1]!);
     if (parsed) {
       return parsed;
     }
@@ -439,13 +439,13 @@ function extractPayee(msg: ParsedEmailMessage): string {
       normalized,
     );
   if (labeledMatch) {
-    return labeledMatch[1].trim();
+    return labeledMatch[1]!.trim();
   }
 
   if (msg.from) {
     const displayNameMatch = /^"?([^"<]+)"?\s*</.exec(msg.from);
     if (displayNameMatch) {
-      return displayNameMatch[1].trim();
+      return displayNameMatch[1]!.trim();
     }
     return msg.from.split("@")[0]?.trim() || msg.from.trim();
   }

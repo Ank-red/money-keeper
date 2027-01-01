@@ -16,7 +16,7 @@ import {
   serializePinLockoutState,
   validatePinFormat,
   verifyPin,
-} from "../src/core/pinLock";
+} from "../src/core/pinLock.ts";
 
 describe("pinLock: PBKDF2-HMAC-SHA-256 認証", () => {
   test("16 バイトランダム salt と 210,000 回反復で PIN ハッシュを生成・検証できる", async () => {

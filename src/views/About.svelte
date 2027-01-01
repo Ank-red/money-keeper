@@ -1,36 +1,32 @@
 <script lang="ts">
+  import { SettingsAboutPanel } from "@ankred/toolkit-ui/svelte";
+  import type { SettingsChangelogRelease } from "@ankred/toolkit-ui/types";
   import assetsIconDeveloper from "../assets/developers/ade.svg";
   import assetsFavicon from "../assets/favicon.webp";
 
   const readmeHtml =
     typeof __APP_README_HTML__ === "string" ? __APP_README_HTML__ : "";
+  const changelog: readonly SettingsChangelogRelease[] = Array.isArray(
+    __APP_CHANGELOG__,
+  )
+    ? (__APP_CHANGELOG__ as readonly SettingsChangelogRelease[])
+    : [];
 </script>
 
 <section id="page-about" class="about-page">
   <div class="grid">
     <div class="s12">
-      <article class="fill">
-        <div class="row">
-          <img class="circle large" src={assetsFavicon} alt="" />
-          <div class="max about-meta">
-            <h6 class="bold no-margin">
-              {APP_TITLE} - {APP_VERSION}
-            </h6>
-            <div>{APP_DESCRIPTION}</div>
-            <div>Copyleft 🄯 ANKRED All Rights Reversed.</div>
-          </div>
-        </div>
-        <nav>
-          <a
-            href={APP_REPOSITORY_URL}
-            class="button ripple"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            リポジトリ
-          </a>
-        </nav>
-      </article>
+      <SettingsAboutPanel
+        appName={APP_TITLE}
+        version={APP_VERSION}
+        description={`${APP_DESCRIPTION} — Copyleft 🄯 ANKRED All Rights Reversed.`}
+        license={APP_LICENSE}
+        author={APP_AUTHOR_NAME}
+        authorUrl={APP_AUTHOR_URL}
+        repositoryUrl={APP_REPOSITORY_URL}
+        iconSrc={assetsFavicon}
+        {changelog}
+      />
     </div>
 
     <!-- 開発者 -->
@@ -86,13 +82,6 @@
 
 <style>
   .about-page {
-    min-inline-size: 0;
-  }
-
-  .about-meta {
-    display: flex;
-    flex-direction: column;
-    gap: 0.25rem;
     min-inline-size: 0;
   }
 

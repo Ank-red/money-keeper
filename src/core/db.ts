@@ -7,8 +7,8 @@
 
 import type { EntityTable } from "dexie";
 import Dexie from "dexie";
-import { sanitizeCustomCss } from "./cssSanitizer";
-import { isValidPinIterations } from "./pinLock";
+import { sanitizeCustomCss } from "./cssSanitizer.ts";
+import { isValidPinIterations } from "./pinLock.ts";
 import type {
   Account,
   AccountCategory,
@@ -21,7 +21,7 @@ import type {
   MenuLayoutItem,
   RawEvent,
   Transaction,
-} from "./types";
+} from "./types.ts";
 import {
   DEFAULT_ACCOUNT_CATEGORY_IDS,
   DEFAULT_ACCOUNT_IDS,
@@ -31,7 +31,7 @@ import {
   DEFAULT_MENU_LAYOUT_ITEMS,
   DEFAULT_SETTINGS_ID,
   DEFAULT_THEME_COLOR,
-} from "./types";
+} from "./types.ts";
 
 /** データベース名（新スキーマ用に分離し旧開発端末 DB との競合を防止） */
 const MONEY_KEEPER_DB_NAME = "MoneyKeeperDB_v3";
@@ -260,7 +260,7 @@ function ensureSettingsItemVisible(
 ): void {
   const settingsIdx = mergedItems.findIndex((item) => item.id === "settings");
   if (settingsIdx < 0) return;
-  const settingsItem = mergedItems[settingsIdx];
+  const settingsItem = mergedItems[settingsIdx]!;
   const hasVisibleSettings =
     (flags.enableTabBar && settingsItem.showInTabBar) ||
     (flags.enableLeftDrawer && settingsItem.showInLeftDrawer) ||
@@ -743,7 +743,7 @@ export async function initializeDatabase(
 ): Promise<void> {
   if (database === db) {
     if (!defaultDbInitPromise) {
-      defaultDbInitPromise = seedInitialData(database).catch((err) => {
+      defaultDbInitPromise = seedInitialData(database).catch((err: unknown) => {
         defaultDbInitPromise = null;
         throw err;
       });

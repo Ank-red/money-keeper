@@ -7,13 +7,13 @@
  * IDm は保存せず SHA-256 先頭ハッシュのみを重複排除キーとして使用する。
  */
 
-import type { ConnectorResult, DataConnector } from "./connectorContract";
+import type { ConnectorResult, DataConnector } from "./connectorContract.ts";
 import type {
   FelicaCardType,
   IcocaHistoryRecord,
   ImporterDiscardItem,
-} from "./importerTypes";
-import type { RawEvent } from "./types";
+} from "./importerTypes.ts";
+import type { RawEvent } from "./types.ts";
 
 /** Sony PaSoRi 代表デバイスの WebUSB フィルタ */
 const FELICA_WEBUSB_FILTERS: ReadonlyArray<{
@@ -169,9 +169,9 @@ function parseFelicaCyberneHistoryBlock(
     return null;
   }
 
-  const machineTypeCode = block[0];
-  const processCode = block[1];
-  const dateRaw = (block[4] << 8) | block[5];
+  const machineTypeCode = block[0]!;
+  const processCode = block[1]!;
+  const dateRaw = (block[4]! << 8) | block[5]!;
   const year = 2000 + ((dateRaw >> 9) & 0x7f);
   const month = (dateRaw >> 5) & 0x0f;
   const day = dateRaw & 0x1f;
@@ -181,16 +181,16 @@ function parseFelicaCyberneHistoryBlock(
   }
 
   const occurredDate = `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  const entryCode = ((block[6] << 8) | block[7])
+  const entryCode = ((block[6]! << 8) | block[7]!)
     .toString(16)
     .padStart(4, "0")
     .toUpperCase();
-  const exitCode = ((block[8] << 8) | block[9])
+  const exitCode = ((block[8]! << 8) | block[9]!)
     .toString(16)
     .padStart(4, "0")
     .toUpperCase();
-  const balanceAfter = block[10] | (block[11] << 8); // リトルエンディアン
-  const sequenceId = (block[13] << 8) | block[14]; // ビッグエンディアン
+  const balanceAfter = block[10]! | (block[11]! << 8); // リトルエンディアン
+  const sequenceId = (block[13]! << 8) | block[14]!; // ビッグエンディアン
   const processType = classifyCyberneProcess(processCode);
 
   return {
@@ -220,7 +220,7 @@ export function decodeFelicaHistoryBlocks(
 
   const records: IcocaHistoryRecord[] = [];
   for (let i = 0; i < parsed.length; i++) {
-    const current = parsed[i];
+    const current = parsed[i]!;
     const older = parsed[i + 1];
     // 1 つ古い履歴との残高差分から増減額を算出（最古の 1 件は差分算出不可のため 0）
     const amountDelta = older ? current.balanceAfter - older.balanceAfter : 0;
@@ -303,7 +303,7 @@ function extractRcS380ResponsePayload(raw: Uint8Array): Uint8Array | null {
       raw[i + 3] === 0xff &&
       raw[i + 4] === 0xff
     ) {
-      const len = raw[i + 5] | (raw[i + 6] << 8);
+      const len = raw[i + 5]! | (raw[i + 6]! << 8);
       if (i + 8 + len <= raw.length) {
         return raw.slice(i + 8, i + 8 + len);
       }
@@ -435,7 +435,7 @@ async function readRcS380CyberneHistoryBlocks(
     if (readRes[resCodeIdx + 9] !== 0x00 || readRes[resCodeIdx + 10] !== 0x00) {
       break;
     }
-    const numBlocks = readRes[resCodeIdx + 11];
+    const numBlocks = readRes[resCodeIdx + 11]!;
     const dataStart = resCodeIdx + 12;
     for (let b = 0; b < numBlocks; b++) {
       const offset = dataStart + b * 16;

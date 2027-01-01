@@ -3,7 +3,7 @@ import {
   evaluateFormula,
   MAX_FORMULA_DEPTH,
   MAX_FORMULA_TOKENS,
-} from "../src/core/formulaParser";
+} from "../src/core/formulaParser.ts";
 
 describe("formulaParser: 安全な数式評価", () => {
   const vars = new Map<string, number>([

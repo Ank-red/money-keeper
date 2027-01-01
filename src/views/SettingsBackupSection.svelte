@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { BackupSummaryCounts } from "../core/backup";
+  import type { BackupSummaryCounts } from "../core/backup.ts";
   import {
     MAX_IMPORT_FILE_BYTES,
     parseAndValidateBackup,
     summarizeBackupCounts,
     validateImportFileSize,
-  } from "../core/backup";
-  import { ledgerState } from "../states/ledgerState.svelte";
-  import { settingsState } from "../states/settingsState.svelte";
+  } from "../core/backup.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
+  import { settingsState } from "../states/settingsState.svelte.ts";
 
   let pendingJsonText = $state<string | null>(null);
   let pendingCounts = $state<BackupSummaryCounts | null>(null);

@@ -82,6 +82,36 @@ export type RawEventSource =
   | "ocr"
   | "mobiry";
 
+/** 生ログイベントの標準ペイロード項目（インポーター・名寄せエンジン間の共通キー） */
+export interface RawEventPayload {
+  /** 取引種別ヒント */
+  type?: string;
+  /** 振替フラグ（Money Forward CSV 等） */
+  isTransfer?: boolean;
+  /** 振替推定ヒント */
+  isTransferHint?: boolean;
+  /** 計算対象フラグ（`false` の場合は集計除外） */
+  isCalculationTarget?: boolean;
+  /** 元データ上の口座名ヒント */
+  accountNameHint?: string;
+  /** 元データ上の大項目名 */
+  majorCategory?: string;
+  /** 元データ上の中項目名 */
+  minorCategory?: string;
+  /** 正規化前の中項目名 */
+  rawMinorCategory?: string;
+  /** カテゴリ推定ヒント */
+  categoryHint?: string;
+  /** 解決済みカテゴリ ID */
+  categoryId?: string;
+  /** マッピング適用済みカテゴリ ID */
+  mappedCategoryId?: string;
+  /** 振替先口座 ID */
+  toAccountId?: string | null;
+  /** その他のソース固有メタデータ */
+  [key: string]: unknown;
+}
+
 /**
  * 2 層データモデルの 1 層目：生ログイベント
  *
@@ -107,7 +137,7 @@ export interface RawEvent {
   /** 紐づく口座 ID（特定済みの場合、`null` は明示的な「口座なし」枠） */
   accountId?: string | null;
   /** 取り込み元の生ペイロード（JSON シリアライズ可能） */
-  payload: Record<string, unknown>;
+  payload: RawEventPayload;
 }
 
 /** 統合済み取引の種別 */

@@ -1,9 +1,9 @@
 <script lang="ts">
   import Img01 from "../assets/introduction/01.webp";
   import Img02 from "../assets/introduction/02.webp";
-  import { DEFAULT_HOME_PAGE_SLUG } from "../core/types";
-  import { ledgerState } from "../states/ledgerState.svelte";
-  import { routerState } from "../states/routerState.svelte";
+  import { DEFAULT_HOME_PAGE_SLUG } from "../core/types.ts";
+  import { ledgerState } from "../states/ledgerState.svelte.ts";
+  import { routerState } from "../states/routerState.svelte.ts";
 
   const getStart = () => {
     const targetPath = ledgerState.initialized

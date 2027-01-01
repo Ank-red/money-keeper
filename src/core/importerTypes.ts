@@ -5,7 +5,7 @@
  * `RawEvent` を出力する疎結合なアダプター契約を定義する。
  */
 
-import type { RawEvent, RawEventSource } from "./types";
+import type { RawEvent, RawEventSource } from "./types.ts";
 
 /** 取り込み時に安全破棄されたデータの記録 */
 export interface ImporterDiscardItem {
