@@ -2,8 +2,6 @@
 /// <reference types="vite/client" />
 /// <reference types="@ankred/toolkit-dev/env" />
 
-import type {} from "beercss";
-
 declare global {
   const APP_TITLE: string;
   const APP_SHORT_TITLE: string;
@@ -20,3 +18,5 @@ declare global {
   const APP_AUTHOR_URL: string;
   const APP_LICENSE: string;
 }
+
+export {};

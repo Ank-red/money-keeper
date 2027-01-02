@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import type { Account, AccountLinkBehavior } from "../core/types.ts";
   import { DEFAULT_ACCOUNT_CATEGORY_IDS } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
@@ -149,13 +150,13 @@
       class="border"
       onclick={() => (showCategoryPanel = !showCategoryPanel)}
     >
-      <i aria-hidden="true">category</i>
+      <Icon name="category" />
       <span
         >{showCategoryPanel ? "口座カテゴリを閉じる" : "口座カテゴリ管理"}</span
       >
     </button>
     <button type="button" class="primary" onclick={openCreateForm}>
-      <i aria-hidden="true">add</i>
+      <Icon name="add" />
       <span>口座を追加</span>
     </button>
   </header>
@@ -186,7 +187,7 @@
   {#if feedbackMessage}
     <article class="no-margin secondary-container">
       <div class="row">
-        <i class="small" aria-hidden="true">info</i>
+        <Icon name="info" size="1.1rem" />
         <span class="max">{feedbackMessage}</span>
         <button
           type="button"
@@ -194,7 +195,7 @@
           aria-label="通知を閉じる"
           onclick={() => (feedbackMessage = null)}
         >
-          <i aria-hidden="true">close</i>
+          <Icon name="close" />
         </button>
       </div>
     </article>
@@ -221,7 +222,7 @@
           aria-label="閉じる"
           onclick={closeForm}
         >
-          <i aria-hidden="true">close</i>
+          <Icon name="close" />
         </button>
       </nav>
 
@@ -259,7 +260,7 @@
               <label for="account-category-select" class="active">
                 口座カテゴリ
               </label>
-              <i aria-hidden="true">arrow_drop_down</i>
+              <Icon name="arrow_drop_down" />
             </div>
           </div>
 
@@ -286,7 +287,7 @@
                 {/each}
               </select>
               <label for="account-icon-select" class="active">アイコン</label>
-              <i aria-hidden="true">arrow_drop_down</i>
+              <Icon name="arrow_drop_down" />
             </div>
           </div>
 
@@ -322,7 +323,7 @@
               <label for="account-link-behavior-select" class="active">
                 自動名寄せ・連動ルール
               </label>
-              <i aria-hidden="true">arrow_drop_down</i>
+              <Icon name="arrow_drop_down" />
             </div>
           </div>
 
@@ -341,7 +342,7 @@
                 <label for="account-linked-target-select" class="active">
                   連動先口座
                 </label>
-                <i aria-hidden="true">arrow_drop_down</i>
+                <Icon name="arrow_drop_down" />
               </div>
             </div>
           {/if}
@@ -352,7 +353,7 @@
             キャンセル
           </button>
           <button type="submit" class="primary" disabled={isSaving}>
-            <i aria-hidden="true">save</i>
+            <Icon name="save" />
             <span>{editingAccountId ? "更新する" : "作成する"}</span>
           </button>
         </nav>
@@ -376,9 +377,7 @@
             style:background-color={account?.color ??
               "var(--primary-container)"}
           >
-            <i aria-hidden="true">
-              {account?.icon ?? "account_balance_wallet"}
-            </i>
+            <Icon name={account?.icon ?? "account_balance_wallet"} />
           </span>
           <div class="account-title-wrap">
             <div class="account-name-row">
@@ -442,7 +441,7 @@
                   visibleOnly: !showArchived,
                 })}
             >
-              <i aria-hidden="true">arrow_upward</i>
+              <Icon name="arrow_upward" />
             </button>
             <button
               type="button"
@@ -454,7 +453,7 @@
                   visibleOnly: !showArchived,
                 })}
             >
-              <i aria-hidden="true">arrow_downward</i>
+              <Icon name="arrow_downward" />
             </button>
             <div class="max"></div>
             <button
@@ -462,7 +461,7 @@
               class="transparent small"
               onclick={() => openEditForm(account)}
             >
-              <i aria-hidden="true">edit</i>
+              <Icon name="edit" />
               <span>編集</span>
             </button>
             <button
@@ -470,9 +469,7 @@
               class="transparent small"
               onclick={() => void ledgerState.toggleAccountArchived(account.id)}
             >
-              <i aria-hidden="true">
-                {account.archived ? "unarchive" : "archive"}
-              </i>
+              <Icon name={account.archived ? "unarchive" : "archive"} />
               <span>{account.archived ? "復元" : "アーカイブ"}</span>
             </button>
             <button
@@ -480,7 +477,7 @@
               class="transparent small error-text"
               onclick={() => void handleDelete(account.id, account.name)}
             >
-              <i aria-hidden="true">delete</i>
+              <Icon name="delete" />
               <span>削除</span>
             </button>
           </nav>

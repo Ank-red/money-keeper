@@ -1,22 +1,23 @@
 <script lang="ts">
-  import { SettingsAboutPanel } from "@ankred/toolkit-ui/svelte";
-  import type { SettingsChangelogRelease } from "@ankred/toolkit-ui/types";
+  import { AboutPanel, Icon } from "aquarim/svelte";
   import assetsIconDeveloper from "../assets/developers/ade.svg";
   import assetsFavicon from "../assets/favicon.webp";
+  import type { RawChangelogRelease } from "../core/changelog.ts";
+  import { buildAquarimReleaseNotes } from "../core/changelog.ts";
 
   const readmeHtml =
     typeof __APP_README_HTML__ === "string" ? __APP_README_HTML__ : "";
-  const changelog: readonly SettingsChangelogRelease[] = Array.isArray(
-    __APP_CHANGELOG__,
-  )
-    ? (__APP_CHANGELOG__ as readonly SettingsChangelogRelease[])
-    : [];
+  const releases = buildAquarimReleaseNotes(
+    Array.isArray(__APP_CHANGELOG__)
+      ? (__APP_CHANGELOG__ as readonly RawChangelogRelease[])
+      : [],
+  );
 </script>
 
 <section id="page-about" class="about-page">
   <div class="grid">
     <div class="s12">
-      <SettingsAboutPanel
+      <AboutPanel
         appName={APP_TITLE}
         version={APP_VERSION}
         description={`${APP_DESCRIPTION} — Copyleft 🄯 ANKRED All Rights Reversed.`}
@@ -25,7 +26,7 @@
         authorUrl={APP_AUTHOR_URL}
         repositoryUrl={APP_REPOSITORY_URL}
         iconSrc={assetsFavicon}
-        {changelog}
+        {releases}
       />
     </div>
 
@@ -36,7 +37,7 @@
       target="_blank"
       rel="noopener noreferrer"
     >
-      <article class="no-padding border wave developer-card">
+      <article class="no-padding border developer-card">
         <div class="developer-card-inner">
           <img
             class="developer-avatar"
@@ -54,7 +55,7 @@
     <div class="s12 m6 l6">
       <article class="fill contributor-card">
         <div class="row">
-          <i class="circle large" aria-hidden="true">handshake</i>
+          <Icon name="handshake" size="2rem" />
           <div class="max">
             <h6 class="bold no-margin">協力者歓迎</h6>
           </div>
@@ -65,10 +66,10 @@
     {#if readmeHtml}
       <div class="s12">
         <article class="border readme-guide-card">
-          <nav>
-            <i aria-hidden="true">menu_book</i>
+          <div class="row">
+            <Icon name="menu_book" />
             <h5 class="max no-margin">使い方・概要ガイド</h5>
-          </nav>
+          </div>
           <hr class="medium" />
           <!-- __APP_README_HTML__ はビルド時に @ankred/toolkit-dev/readme でサニタイズ生成される -->
           <div class="readme-guide-body">

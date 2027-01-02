@@ -14,9 +14,6 @@ import type {
 import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types.ts";
 import { ledgerState } from "./ledgerState.svelte.ts";
 
-/** ダイアログ要素の固定 ID */
-export const TRANSACTION_DIALOG_ID = "dialog-transaction";
-
 const ISO_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 /** 今日の日付をローカルタイムゾーンで `YYYY-MM-DD` 形式で取得する */
@@ -122,10 +119,6 @@ export class TransactionModalState {
     this.validationError = null;
     this.syncSelectionsForMode(false);
     this.isOpen = true;
-
-    if (!isTransactionDialogElementOpen()) {
-      toggleTransactionBeerDialog();
-    }
   }
 
   /**
@@ -152,10 +145,6 @@ export class TransactionModalState {
     this.validationError = null;
     this.syncSelectionsForMode(true);
     this.isOpen = true;
-
-    if (!isTransactionDialogElementOpen()) {
-      toggleTransactionBeerDialog();
-    }
   }
 
   /** 取引追加・編集ダイアログを閉じる */
@@ -163,9 +152,6 @@ export class TransactionModalState {
     this.validationError = null;
     this.confirmingDelete = false;
     this.isOpen = false;
-    if (isTransactionDialogElementOpen()) {
-      toggleTransactionBeerDialog();
-    }
   }
 
   /** 入力内容を検証し、問題なければ Dexie へ取引を新規登録または更新してダイアログを閉じる */
@@ -379,26 +365,6 @@ function validateDialogAccountSelection(params: {
     return "振替元と振替先には異なる口座を選択してください。";
   }
   return null;
-}
-
-function isTransactionDialogElementOpen(): boolean {
-  if (typeof document === "undefined") {
-    return false;
-  }
-  const element = document.getElementById(TRANSACTION_DIALOG_ID);
-  if (!element) {
-    return false;
-  }
-  return (
-    element.classList.contains("active") ||
-    (element instanceof HTMLDialogElement && element.open)
-  );
-}
-
-function toggleTransactionBeerDialog(): void {
-  if (typeof ui === "function") {
-    void ui(`#${TRANSACTION_DIALOG_ID}`);
-  }
 }
 
 /** アプリ全体で共有する取引追加・編集ダイアログ状態インスタンス */

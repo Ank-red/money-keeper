@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { DEFAULT_HOME_PAGE_SLUG } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
   import { routerState } from "../states/routerState.svelte.ts";
@@ -16,8 +17,8 @@
     <h2 class="no-margin">🌸404 Not Found🌸</h2>
     <p class="no-margin">(´・ω・｀)内容が無いようだ</p>
     <nav class="center-align no-margin">
-      <button type="button" class="ripple primary" onclick={goHome}>
-        <i aria-hidden="true">home</i>
+      <button type="button" class="primary" onclick={goHome}>
+        <Icon name="home" />
         <span>ホームへ戻る</span>
       </button>
     </nav>

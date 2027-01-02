@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { onMount } from "svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
@@ -189,13 +190,13 @@
           </option>
         </select>
         <label for="ocr-engine-select" class="active">解析エンジン</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
     <div class="s12 m6 row middle-align ocr-upload-row">
       <label class="button border max">
-        <i aria-hidden="true">add_photo_alternate</i>
+        <Icon name="add_photo_alternate" />
         <span
           >{imageFile ? imageFile.name : "レシート / スクショ画像を選択"}</span
         >
@@ -213,7 +214,7 @@
         disabled={!imageFile || isRunning}
         onclick={() => void runOcr()}
       >
-        <i aria-hidden="true">document_scanner</i>
+        <Icon name="document_scanner" />
         <span>{isRunning ? "解析中..." : "画像を解析"}</span>
       </button>
     </div>
@@ -270,7 +271,7 @@
     <div class="row wrap">
       <h6 class="bold max no-margin">抽出明細のプレビュー確認・手直し</h6>
       <button type="button" class="border small" onclick={addEmptyDraft}>
-        <i aria-hidden="true">add</i>
+        <Icon name="add" />
         <span>行を手動追加</span>
       </button>
     </div>
@@ -321,7 +322,7 @@
               aria-label="この行を削除"
               onclick={() => removeDraft(draft.id)}
             >
-              <i aria-hidden="true">delete</i>
+              <Icon name="delete" />
             </button>
           </div>
         {/each}
@@ -334,7 +335,7 @@
           disabled={selectedCount === 0 || isRunning}
           onclick={() => void handleCommitDrafts()}
         >
-          <i aria-hidden="true">download_done</i>
+          <Icon name="download_done" />
           <span>確認済みの {selectedCount} 件を確定取り込み</span>
         </button>
       </nav>

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** MoneyForward CSV 取り込み時の口座・カテゴリマッピング確認・編集カード */
+  import { Icon } from "aquarim/svelte";
   import type {
     AccountMappingDraft,
     CategoryMappingDraft,
@@ -70,9 +71,7 @@
       class="border small"
       onclick={() => (showMappingEditor = !showMappingEditor)}
     >
-      <i aria-hidden="true">
-        {showMappingEditor ? "expand_less" : "tune"}
-      </i>
+      <Icon name={showMappingEditor ? "expand_less" : "tune"} />
       <span>
         {showMappingEditor ? "マッピングを閉じる" : "割り当てを見直す"}
       </span>
@@ -121,7 +120,7 @@
                       口座に紐付けない（口座なし）
                     </option>
                   </select>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" />
                 </div>
 
                 {#if draft.action === "create"}
@@ -136,7 +135,7 @@
                         <option value={accCat.id}>{accCat.name}</option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                 {:else if draft.action === "merge"}
                   <div class="field border suffix small no-margin">
@@ -150,7 +149,7 @@
                         <option value={acc.id}>{acc.name}</option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                 {/if}
               </div>
@@ -211,7 +210,7 @@
                       未分類として取り込む
                     </option>
                   </select>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" />
                 </div>
 
                 {#if draft.action === "merge"}
@@ -228,7 +227,7 @@
                         </option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                 {:else if draft.action === "custom_name"}
                   <div class="field border small no-margin">

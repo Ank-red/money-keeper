@@ -1,10 +1,12 @@
-import { mount } from "svelte";
-import "beercss";
-import "material-dynamic-colors";
-import "@ankred/toolkit-ui/styles.css";
+import "aquarim/styles.css";
 import "@fontsource-variable/noto-sans-jp";
+import "@fontsource/monaspace-neon";
 import "./app.css";
+import { mount } from "svelte";
 import App from "./App.svelte";
+import { registerMoneyKeeperIcons } from "./core/moneyKeeperIcons.ts";
+
+registerMoneyKeeperIcons();
 
 // GitHub Pages の 404.html フォールバックからリダイレクトされた SPA パスを復元
 try {
@@ -19,7 +21,6 @@ try {
   // sessionStorage 利用不可環境では無視する
 }
 
-// BeerCSS のレイアウト規則（body 直下の nav / header / main）に合わせて body へ直接マウントする
 const app = mount(App, {
   target: document.body,
 });

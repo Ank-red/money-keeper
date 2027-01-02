@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import type { Category, CategoryKind } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
 
@@ -138,7 +139,7 @@
           <option value="income">収入</option>
         </select>
         <label for="new-category-kind" class="active">区分</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
     <div class="s6 m3">
@@ -150,7 +151,7 @@
           {/each}
         </select>
         <label for="new-category-parent" class="active">親カテゴリ</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
     <div class="s4 m1">
@@ -166,7 +167,7 @@
     </div>
     <div class="s8 m2 row middle-align">
       <button type="submit" class="primary max">
-        <i aria-hidden="true">add</i>
+        <Icon name="add" />
         <span>追加</span>
       </button>
     </div>
@@ -251,7 +252,7 @@
               aria-label={`${item.label} を上へ移動`}
               onclick={() => void ledgerState.moveCategory(category.id, "up")}
             >
-              <i aria-hidden="true">arrow_upward</i>
+              <Icon name="arrow_upward" />
             </button>
             <button
               type="button"
@@ -259,7 +260,7 @@
               aria-label={`${item.label} を下へ移動`}
               onclick={() => void ledgerState.moveCategory(category.id, "down")}
             >
-              <i aria-hidden="true">arrow_downward</i>
+              <Icon name="arrow_downward" />
             </button>
             <button
               type="button"
@@ -267,7 +268,7 @@
               aria-label={`${item.label} を編集`}
               onclick={() => startEditCategory(category)}
             >
-              <i aria-hidden="true">edit</i>
+              <Icon name="edit" />
             </button>
             <button
               type="button"
@@ -332,7 +333,7 @@
           {/each}
         </select>
         <label for="budget-category-select" class="active">対象カテゴリ</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
     <div class="s6 m3">
@@ -387,7 +388,7 @@
             aria-label="予算を削除"
             onclick={() => void ledgerState.deleteBudget(budget.id)}
           >
-            <i aria-hidden="true">delete</i>
+            <Icon name="delete" />
           </button>
         </div>
       {/each}

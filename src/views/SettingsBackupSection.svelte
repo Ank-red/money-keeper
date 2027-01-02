@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import type { BackupSummaryCounts } from "../core/backup.ts";
   import {
     MAX_IMPORT_FILE_BYTES,
@@ -154,12 +155,12 @@
       disabled={isWorking}
       onclick={() => void handleExport()}
     >
-      <i aria-hidden="true">download</i>
+      <Icon name="download" />
       <span>JSON エクスポート</span>
     </button>
 
     <label class="button border">
-      <i aria-hidden="true">upload</i>
+      <Icon name="upload" />
       <span>JSON ファイルから復元</span>
       <input
         type="file"
@@ -175,7 +176,7 @@
       disabled={isWorking}
       onclick={() => (showResetConfirm = !showResetConfirm)}
     >
-      <i aria-hidden="true">delete_sweep</i>
+      <Icon name="delete_sweep" />
       <span>取引・生ログのみ初期化</span>
     </button>
   </div>
@@ -206,7 +207,7 @@
             disabled={isWorking}
             onclick={() => void confirmResetTransactions()}
           >
-            <i aria-hidden="true">delete_forever</i>
+            <Icon name="delete_forever" />
             <span>取引・生ログを初期化</span>
           </button>
         </nav>
@@ -266,7 +267,7 @@
               (settingsState.hasPinConfigured && !restorePinInput.trim())}
             onclick={() => void confirmRestore()}
           >
-            <i aria-hidden="true">restore</i>
+            <Icon name="restore" />
             <span>上書き復元を実行</span>
           </button>
         </nav>

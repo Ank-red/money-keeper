@@ -1,5 +1,6 @@
 <script lang="ts">
   /** MoneyForward ME 互換 CSV インポートおよびローカルフォルダ差分同期パネル */
+  import { Icon } from "aquarim/svelte";
   import { onMount } from "svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
@@ -483,10 +484,10 @@
     ondragleave={() => (isDragging = false)}
     ondrop={(e) => void handleDrop(e)}
   >
-    <i class="large" aria-hidden="true">upload_file</i>
+    <Icon name="upload_file" size="2rem" />
     <div class="bold">CSV ファイルをここにドラッグ＆ドロップ（複数可）</div>
     <label class="button primary">
-      <i aria-hidden="true">folder_open</i>
+      <Icon name="folder_open" />
       <span>CSV ファイルを選択</span>
       <input
         type="file"
@@ -521,7 +522,7 @@
               disabled={isBusy}
               onclick={() => void handleSyncLinkedDirectory()}
             >
-              <i aria-hidden="true">sync</i>
+              <Icon name="sync" />
               <span>フォルダを差分同期</span>
             </button>
             <button
@@ -530,7 +531,7 @@
               disabled={isBusy}
               onclick={() => void handleLinkDirectory()}
             >
-              <i aria-hidden="true">drive_folder_upload</i>
+              <Icon name="drive_folder_upload" />
               <span>変更</span>
             </button>
             <button
@@ -548,7 +549,7 @@
               disabled={isBusy}
               onclick={() => void handleLinkDirectory()}
             >
-              <i aria-hidden="true">create_new_folder</i>
+              <Icon name="create_new_folder" />
               <span>CSV フォルダを連携</span>
             </button>
           {/if}
@@ -590,7 +591,7 @@
             class="border small"
             onclick={() => refreshReconcilePreview(selectedEvents)}
           >
-            <i aria-hidden="true">refresh</i>
+            <Icon name="refresh" />
             <span>名寄せ見込を再計算</span>
           </button>
         {/if}
@@ -688,7 +689,7 @@
             disabled={selectedEvents.length === 0 || isBusy}
             onclick={() => void handleCommit()}
           >
-            <i aria-hidden="true">download_done</i>
+            <Icon name="download_done" />
             <span>
               {isBusy
                 ? "取り込み中..."

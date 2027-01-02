@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import ColorPicker from "svelte-awesome-color-picker";
   import { THEME_COLOR_PRESETS } from "../core/settingsStorage.ts";
   import type {
@@ -99,11 +100,11 @@
       <div class="color-picker-anchor" bind:this={pickerAnchorElement}>
         <button
           type="button"
-          class="ripple primary"
+          class="primary"
           aria-expanded={isColorPickerOpen}
           onclick={toggleColorPicker}
         >
-          <i aria-hidden="true">palette</i>
+          <Icon name="palette" />
           <span>色選択</span>
         </button>
         <menu
@@ -127,10 +128,10 @@
           class:fill={settingsState.themeColor.toLowerCase() ===
             color.hex.toLowerCase()}
           aria-label={`テーマカラーを${color.name}に変更`}
+          title={color.name}
           onclick={() => void settingsState.setThemeColor(color.hex)}
         >
           {color.emoji}
-          <div class="tooltip">{color.name}</div>
         </button>
       {/each}
     </div>
@@ -148,7 +149,7 @@
           aria-pressed={settingsState.themeMode === option.value}
           onclick={() => void settingsState.setThemeMode(option.value)}
         >
-          <i aria-hidden="true">{option.icon}</i>
+          <Icon name={option.icon} />
           <span>{option.label}</span>
         </button>
       {/each}
@@ -217,7 +218,7 @@
         class="primary"
         onclick={() => void handleApplyCustomCss()}
       >
-        <i aria-hidden="true">css</i>
+        <Icon name="css" />
         <span>サニタイズして適用</span>
       </button>
     </nav>

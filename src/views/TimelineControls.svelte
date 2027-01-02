@@ -1,5 +1,6 @@
 <script lang="ts">
   /** タイムライン画面の月切替バー・絞り込みカード・選択統合バー */
+  import { Icon } from "aquarim/svelte";
   import type { MonthlySummary, TransactionType } from "../core/types.ts";
   import { UNLINKED_ACCOUNT_FILTER_VALUE } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
@@ -51,7 +52,7 @@
         disabled={showAllMonths}
         onclick={() => ledgerState.shiftSelectedMonth(-1)}
       >
-        <i aria-hidden="true">chevron_left</i>
+        <Icon name="chevron_left" />
       </button>
       <input
         type="month"
@@ -67,7 +68,7 @@
         disabled={showAllMonths}
         onclick={() => ledgerState.shiftSelectedMonth(1)}
       >
-        <i aria-hidden="true">chevron_right</i>
+        <Icon name="chevron_right" />
       </button>
     </div>
 
@@ -119,7 +120,7 @@
           <option value="transfer">振替</option>
         </select>
         <label for="timeline-filter-type" class="active">種別</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
@@ -135,7 +136,7 @@
           {/each}
         </select>
         <label for="timeline-filter-account" class="active">口座</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
@@ -151,7 +152,7 @@
           {/each}
         </select>
         <label for="timeline-filter-category" class="active">カテゴリ</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
@@ -170,7 +171,7 @@
           class="transparent small"
           onclick={onResetFilters}
         >
-          <i aria-hidden="true">filter_alt_off</i>
+          <Icon name="filter_alt_off" />
           <span>絞り込みを解除</span>
         </button>
       {/if}
@@ -190,7 +191,7 @@
         disabled={selectedCount < 2 || isProcessing}
         onclick={() => onMergeSelected(false)}
       >
-        <i aria-hidden="true">call_merge</i>
+        <Icon name="call_merge" />
         <span>同一取引として統合</span>
       </button>
       <button
@@ -199,7 +200,7 @@
         disabled={selectedCount < 2 || isProcessing}
         onclick={() => onMergeSelected(true)}
       >
-        <i aria-hidden="true">swap_horiz</i>
+        <Icon name="swap_horiz" />
         <span>口座間振替として統合</span>
       </button>
     </div>

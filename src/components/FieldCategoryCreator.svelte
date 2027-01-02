@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import type { Category, CategoryKind } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
 
@@ -57,7 +58,7 @@
 <div class="inline-category-creator surface-container-low round" class:compact>
   <div class="creator-header">
     <span class="creator-title">
-      <i>add_circle</i>
+      <Icon name="add_circle" />
       <span>新規{kind === "income" ? "収入" : "支出"}カテゴリを即時追加</span>
     </span>
     {#if onCancel}
@@ -67,7 +68,7 @@
         onclick={onCancel}
         aria-label="カテゴリ追加を閉じる"
       >
-        <i>close</i>
+        <Icon name="close" />
       </button>
     {/if}
   </div>
@@ -103,7 +104,7 @@
       disabled={isSaving || !nameInput.trim()}
       onclick={() => void handleSubmit()}
     >
-      <i>check</i>
+      <Icon name="check" />
       <span>追加</span>
     </button>
   </div>
