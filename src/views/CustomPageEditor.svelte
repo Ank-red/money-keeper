@@ -1,5 +1,6 @@
 <script lang="ts">
   /** カスタムページのメタ情報・Markdown ウィジェット編集フォーム */
+  import { Icon } from "aquarim/svelte";
   import type { CustomPage, MarkdownWidget } from "../core/types.ts";
 
   interface Props {
@@ -75,7 +76,7 @@
           class="transparent small error-text"
           onclick={() => onRequestDelete(activePage.id)}
         >
-          <i aria-hidden="true">delete</i>
+          <Icon name="delete" />
           <span>このページを削除</span>
         </button>
       {/if}
@@ -152,7 +153,7 @@
         Markdown ウィジェット（{widgetsDraft.length} 件）
       </h6>
       <button type="button" class="border small" onclick={onAddWidget}>
-        <i aria-hidden="true">add</i>
+        <Icon name="add" />
         <span>ウィジェットを追加</span>
       </button>
     </div>
@@ -195,7 +196,7 @@
                   <label for={`widget-span-${widget.id}`} class="active">
                     カード幅
                   </label>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" />
                 </div>
               </div>
               <div class="s12 m4">
@@ -211,7 +212,7 @@
                     disabled={index === 0}
                     onclick={() => onMoveWidget(index, "up")}
                   >
-                    <i aria-hidden="true">arrow_upward</i>
+                    <Icon name="arrow_upward" />
                   </button>
                   <button
                     type="button"
@@ -220,7 +221,7 @@
                     disabled={index === widgetsDraft.length - 1}
                     onclick={() => onMoveWidget(index, "down")}
                   >
-                    <i aria-hidden="true">arrow_downward</i>
+                    <Icon name="arrow_downward" />
                   </button>
                   <button
                     type="button"
@@ -228,7 +229,7 @@
                     aria-label="ウィジェットを削除"
                     onclick={() => onRemoveWidget(widget.id)}
                   >
-                    <i aria-hidden="true">delete</i>
+                    <Icon name="delete" />
                   </button>
                 </div>
               </div>
@@ -307,7 +308,7 @@
         キャンセル
       </button>
       <button type="submit" class="primary">
-        <i aria-hidden="true">save</i>
+        <Icon name="save" />
         <span>保存する</span>
       </button>
     </nav>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
     validateImportFileSize,
@@ -215,7 +216,7 @@
       class="border small"
       onclick={() => routerState.navigate("timeline")}
     >
-      <i aria-hidden="true">receipt_long</i>
+      <Icon name="receipt_long" />
       <span>タイムラインを見る</span>
     </button>
   </header>
@@ -231,7 +232,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">sync_alt</i>
+      <Icon name="sync_alt" />
       <span>MoneyForward CSV</span>
     </button>
     <button
@@ -244,7 +245,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">table_view</i>
+      <Icon name="table_view" />
       <span>汎用 CSV</span>
     </button>
     <button
@@ -257,7 +258,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">mail</i>
+      <Icon name="mail" />
       <span>メール / .eml</span>
     </button>
     <button
@@ -270,7 +271,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">bolt</i>
+      <Icon name="bolt" />
       <span>オクトパスエナジー</span>
     </button>
     <button
@@ -283,7 +284,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">nfc</i>
+      <Icon name="nfc" />
       <span>FeliCa (WebUSB)</span>
     </button>
     <button
@@ -296,7 +297,7 @@
         parseResult = null;
       }}
     >
-      <i aria-hidden="true">document_scanner</i>
+      <Icon name="document_scanner" />
       <span>レシート / OCR</span>
     </button>
   </nav>
@@ -310,7 +311,7 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <div class="row wrap">
-        <i class="small" aria-hidden="true">check_circle</i>
+        <Icon name="check_circle" size="1.1rem" />
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -333,7 +334,7 @@
       <label for="import-target-account" class="active">
         取り込み先の標準口座
       </label>
-      <i aria-hidden="true">arrow_drop_down</i>
+      <Icon name="arrow_drop_down" />
     </div>
   </article>
 
@@ -355,7 +356,7 @@
               {/each}
             </select>
             <label for="csv-preset-select" class="active">形式プリセット</label>
-            <i aria-hidden="true">arrow_drop_down</i>
+            <Icon name="arrow_drop_down" />
           </div>
         </div>
 
@@ -368,14 +369,14 @@
               <option value="utf-16le">UTF-16LE</option>
             </select>
             <label for="csv-encoding-select" class="active">文字コード</label>
-            <i aria-hidden="true">arrow_drop_down</i>
+            <Icon name="arrow_drop_down" />
           </div>
         </div>
       </div>
 
       <div class="row wrap">
         <label class="button border">
-          <i aria-hidden="true">upload_file</i>
+          <Icon name="upload_file" />
           <span
             >{csvFileName
               ? `選択済み: ${csvFileName}`
@@ -469,7 +470,7 @@
 
       <nav class="right-align">
         <button type="button" class="primary" onclick={runCsvPreview}>
-          <i aria-hidden="true">preview</i>
+          <Icon name="preview" />
           <span>解析してプレビュー</span>
         </button>
       </nav>
@@ -484,7 +485,7 @@
 
       <div class="row wrap">
         <label class="button border">
-          <i aria-hidden="true">drafts</i>
+          <Icon name="drafts" />
           <span>
             {emailFileNames.length > 0
               ? `${emailFileNames.length} 件の .eml 選択済み`
@@ -513,7 +514,7 @@
 
       <nav class="right-align">
         <button type="button" class="primary" onclick={runEmailPreview}>
-          <i aria-hidden="true">security</i>
+          <Icon name="security" />
           <span>安全に解析・仕分けプレビュー</span>
         </button>
       </nav>
@@ -612,7 +613,7 @@
             disabled={selectedEvents.length === 0 || isCommitting}
             onclick={() => void commitImport()}
           >
-            <i aria-hidden="true">download_done</i>
+            <Icon name="download_done" />
             <span>
               {isCommitting
                 ? "保存中..."

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { normalizeFormulaIdentifierKey } from "../core/balance.ts";
   import type { MarkdownBlockData } from "../core/markdown.ts";
   import { renderSafeMarkdown } from "../core/markdown.ts";
@@ -263,10 +264,10 @@
   <header class="row wrap no-margin custom-page-header">
     <div class="row no-margin max page-title-row">
       {#if activePage && !isCreatingNew}
-        <i aria-hidden="true">{activePage.icon}</i>
+        <Icon name={activePage.icon} />
         <h3 class="no-margin">{activePage.title}</h3>
       {:else}
-        <i aria-hidden="true">article</i>
+        <Icon name="article" />
         <h3 class="no-margin">カスタムページ</h3>
       {/if}
     </div>
@@ -283,7 +284,7 @@
           aria-label="前の月へ"
           onclick={() => ledgerState.shiftSelectedMonth(-1)}
         >
-          <i aria-hidden="true">chevron_left</i>
+          <Icon name="chevron_left" />
         </button>
         <span class="bold month-label">{ledgerState.selectedYearMonth}</span>
         <button
@@ -292,7 +293,7 @@
           aria-label="次の月へ"
           onclick={() => ledgerState.shiftSelectedMonth(1)}
         >
-          <i aria-hidden="true">chevron_right</i>
+          <Icon name="chevron_right" />
         </button>
       </div>
 
@@ -302,13 +303,13 @@
           class="border small"
           onclick={() => startEdit(activePage)}
         >
-          <i aria-hidden="true">edit</i>
+          <Icon name="edit" />
           <span>ページ編集</span>
         </button>
       {/if}
 
       <button type="button" class="primary small" onclick={startCreate}>
-        <i aria-hidden="true">note_add</i>
+        <Icon name="note_add" />
         <span>新規ページ</span>
       </button>
     </div>
@@ -328,7 +329,7 @@
             routerState.navigate(`pages/${page.slug}`);
           }}
         >
-          <i aria-hidden="true">{page.icon}</i>
+          <Icon name={page.icon} />
           <span>{page.title}</span>
         </button>
       {/each}
@@ -338,7 +339,7 @@
   {#if statusMessage}
     <article class="secondary-container no-margin">
       <div class="row">
-        <i class="small" aria-hidden="true">check_circle</i>
+        <Icon name="check_circle" size="1.1rem" />
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -346,7 +347,7 @@
           aria-label="閉じる"
           onclick={() => (statusMessage = null)}
         >
-          <i aria-hidden="true">close</i>
+          <Icon name="close" />
         </button>
       </div>
     </article>

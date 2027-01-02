@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import {
     countActiveSettingsPlacements,
     countEnabledMenuSystems,
@@ -172,7 +173,7 @@
           </label>
         </div>
         <button type="submit" class="primary">
-          <i aria-hidden="true">lock_open</i>
+          <Icon name="lock_open" />
           <span>編集を解除</span>
         </button>
       </form>
@@ -191,7 +192,7 @@
           class="border small"
           onclick={() => settingsState.lockMenuEditing()}
         >
-          <i aria-hidden="true">lock</i>
+          <Icon name="lock" />
           <span>再ロック</span>
         </button>
       </div>
@@ -200,8 +201,9 @@
     <article class="fill no-margin system-panel">
       <div class="bold">有効にするナビゲーション系統</div>
       <div class="small-text">
-        PC・モバイル共通で「下タブバー」「左ドロワー」「右ドロワー」を自由に組み合わせられます（最低
-        1 系統は常に有効になります）。
+        「ナビバー（PC左レール／モバイル下バー）」「左ドロワー」「右ドロワー」を自由に組み合わせられます（最低
+        1
+        系統は常に有効になり、狭幅で溢れた項目は優先度順に自動畳み込みされます）。
       </div>
       <div class="row wrap system-switches">
         <label class="switch">
@@ -211,7 +213,7 @@
             disabled={isLastEnabledSystem("tabBar")}
             onchange={(e) => void handleSystemToggle("tabBar", e)}
           />
-          <span>下タブバー</span>
+          <span>ナビバー</span>
         </label>
         <label class="switch">
           <input
@@ -244,7 +246,7 @@
         <div class="menu-item-row" role="listitem">
           <div class="menu-item-meta">
             <div class="row wrap no-margin menu-item-head">
-              <i class="small" aria-hidden="true">{item.icon}</i>
+              <Icon name={item.icon} size="1.1rem" />
               <input
                 type="text"
                 class="menu-label-input"
@@ -269,7 +271,7 @@
                     void handleItemSystemToggle(item, "showInTabBar", e)}
                 />
                 <span class:dimmed={!settingsState.menuLayout.enableTabBar}>
-                  下タブバー
+                  ナビバー
                 </span>
               </label>
               <label class="checkbox">
@@ -315,7 +317,7 @@
               disabled={idx === 0}
               onclick={() => void settingsState.moveMenuItem(item.id, "up")}
             >
-              <i aria-hidden="true">arrow_upward</i>
+              <Icon name="arrow_upward" />
             </button>
             <button
               type="button"
@@ -324,7 +326,7 @@
               disabled={idx === sortedItems.length - 1}
               onclick={() => void settingsState.moveMenuItem(item.id, "down")}
             >
-              <i aria-hidden="true">arrow_downward</i>
+              <Icon name="arrow_downward" />
             </button>
           </div>
         </div>
@@ -337,7 +339,7 @@
         class="border small"
         onclick={() => void settingsState.resetMenuLayout()}
       >
-        <i aria-hidden="true">restart_alt</i>
+        <Icon name="restart_alt" />
         <span>メニュー配置を初期値に戻す</span>
       </button>
     </nav>

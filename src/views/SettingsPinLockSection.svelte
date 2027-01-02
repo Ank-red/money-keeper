@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { PIN_PBKDF2_ITERATIONS, validatePinFormat } from "../core/pinLock.ts";
   import { settingsState } from "../states/settingsState.svelte.ts";
 
@@ -110,7 +111,7 @@
         class="border small"
         onclick={() => settingsState.lockNow()}
       >
-        <i aria-hidden="true">lock</i>
+        <Icon name="lock" />
         <span>今すぐ画面をロック</span>
       </button>
     {/if}
@@ -242,7 +243,7 @@
           </label>
         </div>
         <button type="submit" class="error" disabled={isProcessing}>
-          <i aria-hidden="true">no_encryption</i>
+          <Icon name="no_encryption" />
           <span>PIN を解除</span>
         </button>
       </form>

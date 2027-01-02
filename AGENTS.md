@@ -10,12 +10,12 @@
 
 ## 2. プロジェクト概要とディレクトリ構成
 
-**MoneyKeeper** は、「お金を前に差し出す（forward）のを辞めよう」をコンセプトに、財務データを端末内で安全・自由に管理する個人向けローカルファースト家計簿 PWA です（Svelte 5 + TypeScript + Vite + Bun + BeerCSS v5、ライセンス: `GPL-3.0-only`）。
+**MoneyKeeper** は、「お金を前に差し出す（forward）のを辞めよう」をコンセプトに、財務データを端末内で安全・自由に管理する個人向けローカルファースト家計簿 PWA です（Svelte 5 + TypeScript + Vite + Bun + Aquarim UI、ライセンス: `GPL-3.0-only`）。
 
 - `README.md`: 利用者向け概要・使い方（アプリ内蔵ガイドの正本）
-- `src/core/`: Svelte 非依存の純粋 TypeScript（`types.ts`, `db.ts`, `balance.ts`, `reconciler.ts`, `backup.ts`, `formulaParser.ts`, `pinLock.ts`, `markdown.ts`, `cssSanitizer.ts`, `importer*.ts`, `connector*.ts`）
+- `src/core/`: Svelte 非依存の純粋 TypeScript（`types.ts`, `db.ts`, `balance.ts`, `reconciler.ts`, `backup.ts`, `formulaParser.ts`, `pinLock.ts`, `markdown.ts`, `cssSanitizer.ts`, `changelog.ts`, `moneyKeeperIcons.ts`, `importer*.ts`, `connector*.ts`）
 - `src/states/*.svelte.ts`: Svelte 5 Runes 状態層（`routerState.svelte.ts`, `ledgerState.svelte.ts`, `settingsState.svelte.ts`, `transactionDialogState.svelte.ts`）
-- `src/components/`: 汎用 UI 部品（`BarHeader.svelte`, `DialogPinLock.svelte`, `DialogTransaction.svelte`, `FieldCategoryCreator.svelte`, `FieldThemeToggle.svelte`）
+- `src/components/`: 汎用 UI 部品（`BarHeader.svelte`, `DialogPinLock.svelte`, `DialogTransaction.svelte`, `FieldCategoryCreator.svelte`）
 - `src/views/`: 画面単位ビューと専用サブコンポーネント（`Introduction.svelte`, `CustomPage.svelte`, `Timeline.svelte`, `Accounts.svelte`, `Import*.svelte`, `Settings*.svelte`, `About.svelte`, `NotFound.svelte`）
 
 ---

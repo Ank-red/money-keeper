@@ -5,11 +5,12 @@ import {
   extractAppMeta,
   readmeAssetsPlugin,
 } from "@ankred/toolkit-dev/vite";
-import { beerCssFontSanitizerPlugin } from "@ankred/toolkit-ui/vite";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
+import { aquarimVitePlugin } from "aquarim/vite";
 import { defineConfig, loadEnv } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 import packageJson from "./package.json" with { type: "json" };
+import { MONEY_KEEPER_EXTRA_ICONS } from "./src/core/moneyKeeperIcons.ts";
 
 export default defineConfig(({ mode }) => {
   process.env = { ...process.env, ...loadEnv(mode, process.cwd()) };
@@ -70,7 +71,11 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       readmeAssetsPlugin({ rootDir: import.meta.dirname }),
-      beerCssFontSanitizerPlugin(),
+      aquarimVitePlugin({
+        icons: MONEY_KEEPER_EXTRA_ICONS,
+        themeStorageKey: "mk:theme-mode",
+        seedTheme: "#804040",
+      }),
       appHtmlPlaceholdersPlugin({
         meta: baseMeta,
         replacements: legacyMeta,
@@ -174,7 +179,7 @@ export default defineConfig(({ mode }) => {
           skipWaiting: true,
           inlineWorkboxRuntime: true,
           globPatterns: ["**/*.{js,css,html,svg,ico,png,webp,woff2}"],
-          globIgnores: ["**/noto-sans-jp-*.woff2"],
+          globIgnores: ["**/noto-sans-jp-*.woff2", "**/monaspace-neon-*.woff2"],
           runtimeCaching: [
             {
               urlPattern: /\/assets\/.*\.woff2$/,

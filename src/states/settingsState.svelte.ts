@@ -5,6 +5,12 @@
  * CSS・メニューレイアウト設定・PBKDF2 PIN ロックを Dexie v2 に永続化する。
  */
 
+import {
+  applyColorModeToDocument,
+  applySeedThemeToDocument,
+  generateM3ColorPair,
+} from "aquarim";
+import type { ThemeMode } from "aquarim";
 import type { CssSanitizeResult } from "../core/cssSanitizer.ts";
 import { sanitizeCustomCss } from "../core/cssSanitizer.ts";
 import {
@@ -641,12 +647,14 @@ export class SettingsState {
   }
 
   private async applyThemeToDom(): Promise<void> {
-    if (typeof document === "undefined" || typeof ui !== "function") {
+    if (typeof document === "undefined") {
       return;
     }
-    void ui("mode", this.resolvedThemeMode);
-    await ui("theme", this.themeColor);
-    syncDocumentMetaThemeColor();
+    const aqMode: ThemeMode =
+      this.themeMode === "auto" ? "system" : this.themeMode;
+    applyColorModeToDocument(aqMode);
+    applySeedThemeToDocument(this.themeColor);
+    syncDocumentMetaThemeColor(this.themeColor, this.resolvedThemeMode);
   }
 
   private applyReducedMotionToDom(): void {
@@ -724,7 +732,10 @@ export class SettingsState {
   }
 }
 
-function syncDocumentMetaThemeColor(): void {
+function syncDocumentMetaThemeColor(
+  seedColor: string,
+  resolvedMode: "light" | "dark",
+): void {
   if (typeof document === "undefined") {
     return;
   }
@@ -732,12 +743,9 @@ function syncDocumentMetaThemeColor(): void {
   if (!meta) {
     return;
   }
-  const surfaceContainer = getComputedStyle(document.body)
-    .getPropertyValue("--surface-container")
-    .trim();
-  if (surfaceContainer) {
-    meta.setAttribute("content", surfaceContainer);
-  }
+  const pair = generateM3ColorPair(seedColor);
+  const roles = resolvedMode === "dark" ? pair.dark : pair.light;
+  meta.setAttribute("content", roles.surfaceContainer);
 }
 
 /** アプリ全体で共有する設定状態インスタンス */

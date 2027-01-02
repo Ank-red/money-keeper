@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { onMount } from "svelte";
   import {
     MAX_IMPORT_FILE_BYTES,
@@ -216,7 +217,7 @@
           <option value="apikey">Kraken API キー</option>
         </select>
         <label for="octopus-auth-mode" class="active">認証方式</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
@@ -303,7 +304,7 @@
   <div class="row wrap action-row">
     <div class="max"></div>
     <label class="button border">
-      <i aria-hidden="true">data_object</i>
+      <Icon name="data_object" />
       <span>検証用 JSON を読み込む</span>
       <input
         type="file"
@@ -318,7 +319,7 @@
       disabled={isBusy}
       onclick={() => void handleFetchFromApi()}
     >
-      <i aria-hidden="true">bolt</i>
+      <Icon name="bolt" />
       <span>{isBusy ? "取得中..." : "API から電力データを取得"}</span>
     </button>
   </div>
@@ -390,7 +391,7 @@
           disabled={selectedEventIds.size === 0 || isBusy}
           onclick={() => void handleCommit()}
         >
-          <i aria-hidden="true">download_done</i>
+          <Icon name="download_done" />
           <span>選択した {selectedEventIds.size} 件を取り込む</span>
         </button>
       </nav>

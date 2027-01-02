@@ -4,8 +4,8 @@
 
 ## 1. 戦区サマリー & レイヤー別モジュール一覧
 
-- 解析対象モジュール数: **39**
-- 総行数: **17,192** 行
+- 解析対象モジュール数: **41**
+- 総行数: **17,441** 行
 - 800 行超ファイル数: **2**
 - doc 未記載の公開要素数: **0**
 
@@ -16,6 +16,7 @@
 | `src/core`   | `src/core/backup.ts`                          |  349 | MoneyKeeper 全件 JSON バックアップ＆バリデーション付きアトミック復元                               |
 | `src/core`   | `src/core/backupValidation.ts`                |  690 | JSON バックアップ復元時の各テーブル厳格バリデーション・プロトタイプ汚染防御モジュール              |
 | `src/core`   | `src/core/balance.ts`                         |  582 | 残高・月次収支・日別収支・カテゴリ別支出・予算消化率の純粋集計エンジン                             |
+| `src/core`   | `src/core/changelog.ts`                       |  144 | ビルド時注入の変更履歴リリース配列を `aquarim` の `AboutPanel` 用データへ整形する純粋ヘルパー      |
 | `src/core`   | `src/core/connectorContract.ts`               |  169 | MoneyKeeper 共通コネクター契約・取り込みパイプライン型定義                                         |
 | `src/core`   | `src/core/connectorFelicaWebUsb.ts`           |  623 | PC 向け FeliCa（WebUSB）先行コネクター                                                             |
 | `src/core`   | `src/core/connectorFolderSync.ts`             |  227 | File System Access API によるローカル CSV フォルダ同期モジュール                                   |
@@ -33,6 +34,7 @@
 | `src/core`   | `src/core/ledgerImportService.ts`             |  693 | 家計簿台帳の外部データ・コネクター結果インポートおよびマッピング永続化サービス                     |
 | `src/core`   | `src/core/ledgerTransactions.ts`              |  282 | 家計簿台帳の取引作成・編集・手動分割・手動統合・全体再名寄せドメインサービス                       |
 | `src/core`   | `src/core/markdown.ts`                        |  676 | XSS 安全な Markdown サニタイズレンダラー                                                           |
+| `src/core`   | `src/core/moneyKeeperIcons.ts`                |  125 | MoneyKeeper 固有の口座・カテゴリ・インポート・タイムライン用ベクターアイコン辞書                   |
 | `src/core`   | `src/core/pinLock.ts`                         |  291 | Web Crypto API ベースの暗証番号（PIN）ハッシュ生成・定数時間検証・ロックアウト管理モジュール       |
 | `src/core`   | `src/core/reconciler.ts`                      |  331 | MoneyKeeper 非破壊名寄せ・振替チェーン統合エンジン（8 段階オーケストレーター・手動分割／統合）     |
 | `src/core`   | `src/core/reconcilerDiscount.ts`              |  543 | 非破壊名寄せエンジンの通過枠割引・ポイント事前相殺および実請求額アンカー統合ステージ（Step 4）     |
@@ -44,12 +46,12 @@
 | `src/core`   | `src/core/settingsStorage.ts`                 |  163 | アプリ設定の軽量ストレージキャッシュ・永続化アダプター契約・OS 環境判定モジュール                  |
 | `src/core`   | `src/core/transactionDisplay.ts`              |   65 | 取引一覧・タイムライン表示用の純粋フォーマットおよび経由口座表示整形モジュール                     |
 | `src/core`   | `src/core/types.ts`                           |  565 | MoneyKeeper コアデータモデル型定義                                                                 |
-| `src`        | `src/main.ts`                                 |   28 | —                                                                                                  |
+| `src`        | `src/main.ts`                                 |   29 | —                                                                                                  |
 | `src/states` | `src/states/ledgerState.svelte.ts`            |  788 | 家計簿台帳の状態管理（Svelte 5 Runes）                                                             |
 | `src/states` | `src/states/routerState.svelte.ts`            |  240 | ルーター現在パス状態管理・軽量 SPA ルータ（Svelte 5 Runes）                                        |
-| `src/states` | `src/states/settingsState.svelte.ts`          |  745 | アプリ設定状態管理（Svelte 5 Runes）                                                               |
-| `src/states` | `src/states/transactionDialogState.svelte.ts` |  406 | 取引追加・編集・削除ダイアログの状態管理（Svelte 5 Runes）                                         |
-| `root`       | `vite.config.ts`                              |  199 | —                                                                                                  |
+| `src/states` | `src/states/settingsState.svelte.ts`          |  753 | アプリ設定状態管理（Svelte 5 Runes）                                                               |
+| `src/states` | `src/states/transactionDialogState.svelte.ts` |  372 | 取引追加・編集・削除ダイアログの状態管理（Svelte 5 Runes）                                         |
+| `root`       | `vite.config.ts`                              |  204 | —                                                                                                  |
 
 ## 2. モジュール依存関係図
 
@@ -60,8 +62,10 @@ flowchart LR
   n_functions["functions (1)"]
   n_root["root (1)"]
   n_src["src (2)"]
-  n_src_core["src/core (31)"]
+  n_src_core["src/core (33)"]
   n_src_states["src/states (4)"]
+  n_root --> n_src_core
+  n_src --> n_src_core
   n_src_states --> n_src_core
 ```
 
@@ -73,6 +77,7 @@ flowchart LR
 | `interface` | `MoneyKeeperBackup`             | `src/core/backup.ts`                          | スキーマバージョン付き JSON バックアップ構造                                            |
 | `interface` | `BackupSummaryCounts`           | `src/core/backup.ts`                          | バックアップ復元時の件数サマリ                                                          |
 | `interface` | `BuildFormulaVariablesOptions`  | `src/core/balance.ts`                         | `buildFormulaVariables` の集計対象月・口座カテゴリ指定オプション                        |
+| `interface` | `RawChangelogRelease`           | `src/core/changelog.ts`                       | `__APP_CHANGELOG__`（`releases` 形式）の最小互換入力型                                  |
 | `type`      | `ConnectorKind`                 | `src/core/connectorContract.ts`               | コネクター種別                                                                          |
 | `interface` | `SuggestedAccount`              | `src/core/connectorContract.ts`               | 未登録口座の自動補完候補                                                                |
 | `interface` | `SuggestedCategory`             | `src/core/connectorContract.ts`               | 未登録カテゴリーの自動補完候補                                                          |
@@ -215,6 +220,7 @@ flowchart LR
 | `function` | `export function calculateBudgetProgress( budget: Budget, transactions: readonly Transaction[], targetYearMonth?: string, categories?: readonly Category[], ): BudgetProgress`                                                                                                                                                                                                                                                                                                                                                   | `src/core/balance.ts`                  | 単一の予算設定に対する消化状況を算出する                                                              |
 | `function` | `export function calculateAllBudgetProgresses( budgets: readonly Budget[], transactions: readonly Transaction[], targetYearMonth: string, categories?: readonly Category[], ): BudgetProgress[]`                                                                                                                                                                                                                                                                                                                                 | `src/core/balance.ts`                  | 指定年月に適用される全予算の消化状況を一括算出する                                                    |
 | `function` | `export function buildFormulaVariables( accounts: readonly Account[], transactions: readonly Transaction[], categories: readonly Category[], yearMonthOrOptions: string \| BuildFormulaVariablesOptions, ): Map<string, number>`                                                                                                                                                                                                                                                                                                 | `src/core/balance.ts`                  | 数式パーサー（`formulaParser.ts`）へ渡す安全な集計変数マップを構築する                                |
+| `function` | `export function buildAquarimReleaseNotes( rawReleases: readonly RawChangelogRelease[], ): ReleaseNoteEntry[]`                                                                                                                                                                                                                                                                                                                                                                                                                   | `src/core/changelog.ts`                | 変更履歴リリース配列を `aquarim` の `AboutPanel` 用 `ReleaseNoteEntry[]` へカテゴリ分類して変換する   |
 | `function` | `export function buildConnectorImportPreview( result: ConnectorResult, existingTransactions: readonly Transaction[], existingRawEvents: readonly RawEvent[], options: ReconcileOptions = {}, ): ImportReconcilePreview`                                                                                                                                                                                                                                                                                                          | `src/core/connectorContract.ts`        | コネクター出力の `RawEvent[]` を既存の `reconciler.ts` パイプラインでプレビュー評価する               |
 | `function` | `export function filterMissingSuggestedAccounts( suggested: readonly SuggestedAccount[], existingAccounts: readonly Account[], ): SuggestedAccount[]`                                                                                                                                                                                                                                                                                                                                                                            | `src/core/connectorContract.ts`        | 既存口座一覧に存在しない `suggestedAccounts` を抽出し、補完対象のみ返す                               |
 | `function` | `export function filterMissingSuggestedCategories( suggested: readonly SuggestedCategory[], existingCategories: readonly Category[], ): SuggestedCategory[]`                                                                                                                                                                                                                                                                                                                                                                     | `src/core/connectorContract.ts`        | 既存カテゴリー一覧に存在しない `suggestedCategories` を抽出し、補完対象のみ返す                       |
@@ -300,6 +306,7 @@ flowchart LR
 | `function` | `export async function reconcileAllTransactionRecords( database: MoneyKeeperDatabase, state: { readonly transactions: readonly Transaction[]; readonly rawEvents: readonly RawEvent[]; readonly accounts: readonly Account[]; readonly accountCategories: readonly AccountCategory[]; readonly categories: readonly Category[]; }, ): Promise<{ transactions: Transaction[]; duplicatesMergedCount: number; transferChainsMergedCount: number; }>`                                                                               | `src/core/ledgerTransactions.ts`       | 既存取引全体に対して重複名寄せ・振替チェーン統合を実行して永続化する                                  |
 | `function` | `export function sanitizeMarkdownUrl(rawUrl: string): string \| null`                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `src/core/markdown.ts`                 | Markdown 内のリンク / 画像 URL を安全検証する                                                         |
 | `function` | `export function renderSafeMarkdown( markdown: string, options?: RenderMarkdownOptions, ): string`                                                                                                                                                                                                                                                                                                                                                                                                                               | `src/core/markdown.ts`                 | Markdown 文字列を XSS 安全な HTML 文字列へ変換する                                                    |
+| `function` | `export function registerMoneyKeeperIcons(): void`                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `src/core/moneyKeeperIcons.ts`         | MoneyKeeper 固有の追加ベクターアイコンを `aquarim` へ登録する                                         |
 | `function` | `export function isValidPinIterations( iterations: unknown, ): iterations is number`                                                                                                                                                                                                                                                                                                                                                                                                                                             | `src/core/pinLock.ts`                  | `pinIterations` が安全な整数範囲（`PIN_MIN_ITERATIONS`〜`PIN_MAX_ITERATIONS`）内かを判定する          |
 | `function` | `export function calculatePinLockoutDurationMs(failedAttempts: number): number`                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `src/core/pinLock.ts`                  | 連続失敗回数に応じたロックアウト待機時間（ミリ秒）を算出する                                          |
 | `function` | `export function createEmptyPinLockoutState(): PinLockoutState`                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `src/core/pinLock.ts`                  | 初期（未ロック）状態のロックアウトレコードを返す                                                      |

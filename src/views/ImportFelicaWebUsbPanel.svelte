@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import { onMount } from "svelte";
   import type { ConnectorResult } from "../core/connectorContract.ts";
   import type { FelicaReadSnapshot } from "../core/connectorFelicaWebUsb.ts";
@@ -144,7 +145,7 @@
           <option value="other">その他交通系 IC</option>
         </select>
         <label for="felica-card-type" class="active">カード種別</label>
-        <i aria-hidden="true">arrow_drop_down</i>
+        <Icon name="arrow_drop_down" />
       </div>
     </div>
 
@@ -156,7 +157,7 @@
           disabled={isReading}
           onclick={() => void handleReadWebUsb()}
         >
-          <i aria-hidden="true">nfc</i>
+          <Icon name="nfc" />
           <span>
             {isReading
               ? "カード読み取り中..."
@@ -194,7 +195,7 @@
         disabled={isReading}
         onclick={() => void handleParseHexDump()}
       >
-        <i aria-hidden="true">memory</i>
+        <Icon name="memory" />
         <span>HEX ダンプを解析</span>
       </button>
     </nav>
@@ -255,7 +256,7 @@
           disabled={selectedEventIds.size === 0 || isReading}
           onclick={() => void handleCommit()}
         >
-          <i aria-hidden="true">download_done</i>
+          <Icon name="download_done" />
           <span>選択した {selectedEventIds.size} 件を取り込む</span>
         </button>
       </nav>

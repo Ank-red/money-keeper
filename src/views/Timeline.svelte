@@ -1,5 +1,6 @@
 <script lang="ts">
   /** 取引タイムライン画面（月別絞り込み・インライン編集・生ログ展開・手動分割／統合） */
+  import { Icon } from "aquarim/svelte";
   import FieldCategoryCreator from "../components/FieldCategoryCreator.svelte";
   import { calculateMonthlySummary } from "../core/balance.ts";
   import {
@@ -318,7 +319,7 @@
         disabled={isProcessing}
         onclick={() => void handleAutoReconcile()}
       >
-        <i aria-hidden="true">merge_type</i>
+        <Icon name="merge_type" />
         <span>自動名寄せ実行</span>
       </button>
       <button
@@ -328,7 +329,7 @@
         class:border={!selectionMode}
         onclick={toggleSelectionMode}
       >
-        <i aria-hidden="true">checklist</i>
+        <Icon name="checklist" />
         <span>{selectionMode ? "選択モード終了" : "手動再統合"}</span>
       </button>
       <button
@@ -336,7 +337,7 @@
         class="primary small"
         onclick={() => transactionModal.open("expense")}
       >
-        <i aria-hidden="true">add</i>
+        <Icon name="add" />
         <span>取引を追加</span>
       </button>
     </div>
@@ -363,7 +364,7 @@
   {#if statusMessage}
     <article class="no-margin secondary-container">
       <div class="row">
-        <i class="small" aria-hidden="true">info</i>
+        <Icon name="info" size="1.1rem" />
         <span class="max">{statusMessage}</span>
         <button
           type="button"
@@ -371,7 +372,7 @@
           aria-label="通知を閉じる"
           onclick={() => (statusMessage = null)}
         >
-          <i aria-hidden="true">close</i>
+          <Icon name="close" />
         </button>
       </div>
     </article>
@@ -437,7 +438,7 @@
                         </option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                   <button
                     type="button"
@@ -446,7 +447,7 @@
                       (addingCategoryForTxId =
                         addingCategoryForTxId === tx.id ? null : tx.id)}
                   >
-                    <i aria-hidden="true">add</i>
+                    <Icon name="add" />
                     <span>新規</span>
                   </button>
                   <button
@@ -458,7 +459,7 @@
                       addingCategoryForTxId = null;
                     }}
                   >
-                    <i aria-hidden="true">close</i>
+                    <Icon name="close" />
                   </button>
                 </div>
               {:else}
@@ -471,7 +472,7 @@
                   <span class="bold"
                     >{ledgerState.getCategoryName(tx.categoryId)}</span
                   >
-                  <i class="tiny" aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" size="0.95rem" />
                 </button>
               {/if}
               {#if tx.subCategory}
@@ -574,7 +575,7 @@
                 aria-label="メモを素早く編集"
                 onclick={() => startMemoEdit(tx)}
               >
-                <i class="tiny" aria-hidden="true">sticky_note_2</i>
+                <Icon name="sticky_note_2" size="0.95rem" />
                 <span>{visibleDesc ? "メモ編集" : "メモ追加"}</span>
               </button>
             {/if}
@@ -587,9 +588,7 @@
               aria-expanded={isExpanded}
               onclick={() => toggleExpandRawEvents(tx.id)}
             >
-              <i aria-hidden="true"
-                >{isExpanded ? "expand_less" : "expand_more"}</i
-              >
+              <Icon name={isExpanded ? "expand_less" : "expand_more"} />
               <span>生ログ ({rawCount})</span>
             </button>
 
@@ -600,7 +599,7 @@
                 disabled={isProcessing}
                 onclick={() => void handleSplit(tx.id)}
               >
-                <i aria-hidden="true">call_split</i>
+                <Icon name="call_split" />
                 <span>統合解除</span>
               </button>
             {/if}
@@ -611,7 +610,7 @@
               aria-label="取引を編集"
               onclick={() => transactionModal.openEdit(tx)}
             >
-              <i aria-hidden="true">edit</i>
+              <Icon name="edit" />
             </button>
           </div>
 
@@ -632,7 +631,7 @@
                 visibleLimit + RENDER_STEP,
               ))}
           >
-            <i aria-hidden="true">expand_more</i>
+            <Icon name="expand_more" />
             <span>
               さらに表示（残り {filteredTransactions.length -
                 visibleTransactions.length} 件）

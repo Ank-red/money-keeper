@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { Icon } from "aquarim/svelte";
   import Img01 from "../assets/introduction/01.webp";
   import Img02 from "../assets/introduction/02.webp";
   import { DEFAULT_HOME_PAGE_SLUG } from "../core/types.ts";
@@ -90,15 +91,15 @@
 
   <article class="fill large-text center-align no-margin intro-cta">
     <div class="intro-cta-inner">
-      <i class="extra" aria-hidden="true">wallet</i>
+      <Icon name="wallet" size="2.4rem" />
       <h3 class="no-margin">デモアプリを公開中です</h3>
       <p class="no-margin">
         開発中のため、未実装の機能や重大な不具合があります
       </p>
       <nav class="center-align no-margin">
-        <button type="button" class="ripple" onclick={getStart}>
+        <button type="button" class="primary" onclick={getStart}>
           <span>わかった、使ってみる</span>
-          <i aria-hidden="true">arrow_right_alt</i>
+          <Icon name="arrow_right_alt" />
         </button>
       </nav>
     </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** CSV インポート時の口座・カテゴリマッピング永続化ルール管理セクション */
+  import { Icon } from "aquarim/svelte";
   import type {
     AccountMappingAction,
     AccountMappingRule,
@@ -157,7 +158,7 @@
                       口座に紐付けない（口座なし）
                     </option>
                   </select>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" />
                 </div>
 
                 {#if rule.action !== "unlinked"}
@@ -175,7 +176,7 @@
                         <option value={acc.id}>{acc.name}</option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                 {/if}
 
@@ -185,7 +186,7 @@
                   aria-label={`${rule.sourceKey} のルールを削除`}
                   onclick={() => void handleDeleteRule(rule)}
                 >
-                  <i aria-hidden="true">delete</i>
+                  <Icon name="delete" />
                 </button>
               </div>
             </div>
@@ -235,7 +236,7 @@
                     </option>
                     <option value="uncategorized">未分類として取り込む</option>
                   </select>
-                  <i aria-hidden="true">arrow_drop_down</i>
+                  <Icon name="arrow_drop_down" />
                 </div>
 
                 {#if rule.action === "merge"}
@@ -255,7 +256,7 @@
                         </option>
                       {/each}
                     </select>
-                    <i aria-hidden="true">arrow_drop_down</i>
+                    <Icon name="arrow_drop_down" />
                   </div>
                 {:else if rule.action === "custom_name"}
                   <div class="field border small no-margin">
@@ -278,7 +279,7 @@
                   aria-label={`${rule.sourceKey} のルールを削除`}
                   onclick={() => void handleDeleteRule(rule)}
                 >
-                  <i aria-hidden="true">delete</i>
+                  <Icon name="delete" />
                 </button>
               </div>
             </div>

@@ -1,5 +1,6 @@
 <script lang="ts">
   /** 口座カテゴリ（残高表示・総資産算入・使える残高算入）の管理パネル */
+  import { Icon } from "aquarim/svelte";
   import type { AccountCategory } from "../core/types.ts";
   import { ledgerState } from "../states/ledgerState.svelte.ts";
 
@@ -101,7 +102,7 @@
       aria-label="口座カテゴリ管理を閉じる"
       onclick={onClose}
     >
-      <i aria-hidden="true">close</i>
+      <Icon name="close" />
     </button>
   </div>
   <p class="small-text no-margin">
@@ -113,7 +114,7 @@
       <div class="acc-cat-row" role="listitem">
         <div class="acc-cat-info">
           <div class="row no-margin acc-cat-title">
-            <i class="small" aria-hidden="true">{cat.icon}</i>
+            <Icon name={cat.icon} size="1.1rem" />
             <span class="bold">{cat.name}</span>
           </div>
           <div class="acc-cat-chips">
@@ -138,7 +139,7 @@
             class="transparent small"
             onclick={() => startEditAccCategory(cat)}
           >
-            <i aria-hidden="true">edit</i>
+            <Icon name="edit" />
             <span>編集</span>
           </button>
           <button
@@ -146,7 +147,7 @@
             class="transparent small error-text"
             onclick={() => void handleDeleteAccCategory(cat)}
           >
-            <i aria-hidden="true">delete</i>
+            <Icon name="delete" />
             <span>削除</span>
           </button>
         </div>
@@ -194,7 +195,7 @@
             {/each}
           </select>
           <label for="acc-cat-icon-select" class="active">アイコン</label>
-          <i aria-hidden="true">arrow_drop_down</i>
+          <Icon name="arrow_drop_down" />
         </div>
       </div>
     </div>
@@ -227,7 +228,7 @@
         </button>
       {/if}
       <button type="submit" class="primary small" disabled={isSaving}>
-        <i aria-hidden="true">save</i>
+        <Icon name="save" />
         <span>{editingAccCategoryId ? "カテゴリを更新" : "カテゴリを追加"}</span
         >
       </button>
